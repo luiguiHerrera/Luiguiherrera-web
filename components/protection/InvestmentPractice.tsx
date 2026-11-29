@@ -93,7 +93,7 @@ export function InvestmentPractice({ locale }: { locale: PracticeLocale }) {
           <h1>{t("title")}</h1>
           <p>{t("introduction")}</p>
         </div>
-        <div className={styles.heroLines} aria-hidden="true"><i /><i /><i /><i /><i /></div>
+        <div className={styles.panorama} aria-hidden="true" />
       </header>
 
       <div className={styles.index} ref={caseIndex}>
