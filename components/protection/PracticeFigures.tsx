@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import styles from "./Practice.module.css";
 
 export type Datum = { id?: string; label: string; display: string; value?: number; tone?: number };
@@ -69,10 +69,11 @@ export function Waterfall({ title, items, total }: { title: string; items: (Datu
 export function Slider({ label, min = 0, max, step = 1, value, display, onChange }: {
   label: string; min?: number; max: number; step?: number; value: number; display: string; onChange: (value: number) => void;
 }) {
+  const id = useId();
   return (
-    <label className={styles.slider}>
-      <span>{label}</span><output aria-hidden="true">{display}</output>
-      <input type="range" min={min} max={max} step={step} value={value} aria-valuetext={display} onChange={event => onChange(Number(event.currentTarget.value))} />
+    <label className={styles.slider} htmlFor={id}>
+      <span>{label}</span><span className={styles.sliderValue} aria-hidden="true">{display}</span>
+      <input id={id} type="range" min={min} max={max} step={step} value={value} aria-valuetext={display} onChange={event => onChange(Number(event.currentTarget.value))} />
     </label>
   );
 }

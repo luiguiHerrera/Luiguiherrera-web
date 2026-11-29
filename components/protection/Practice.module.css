@@ -179,7 +179,7 @@
 .shell [data-tone="6"] { background: #a5a483; }
 .controlPanel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem 1.3rem; margin: 0.85rem 0; padding: 0.9rem 1.05rem; background: var(--field); }
 .slider { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.35rem 0.6rem; align-items: baseline; font-size: 0.9rem; font-weight: 560; }
-.slider output { color: var(--deep); font-weight: 680; font-variant-numeric: tabular-nums; text-align: right; }
+.sliderValue { color: var(--deep); font-weight: 680; font-variant-numeric: tabular-nums; text-align: right; }
 .slider input { grid-column: 1 / -1; width: 100%; height: 1.4rem; accent-color: #2d6152; cursor: pointer; }
 .note { margin: 0.75rem 0 0; border-left: 2px solid #ad8d59; padding: 0.3rem 0.7rem; color: var(--subtle); font-size: 0.9rem; line-height: 1.57; }
 .incentives { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.65rem; }
