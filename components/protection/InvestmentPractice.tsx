@@ -61,10 +61,10 @@ export function InvestmentPractice({ locale }: { locale: PracticeLocale }) {
   }
 
   function returnToIndex() {
-    const first = caseIndex.current?.querySelector<HTMLElement>('button[aria-pressed="true"], select');
-    const mobile = caseIndex.current?.querySelector<HTMLSelectElement>("select");
+    const mobile = caseIndex.current?.querySelector<HTMLSelectElement>("[data-case-select]");
+    const activeCase = caseIndex.current?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
     if (mobile?.offsetWidth) mobile.focus();
-    else first?.focus();
+    else activeCase?.focus();
   }
 
   const card = (index: Choice, expanded: boolean) => {
@@ -110,7 +110,7 @@ export function InvestmentPractice({ locale }: { locale: PracticeLocale }) {
         </nav>
         <label className={styles.caseSelect}>
           <span className={styles.srOnly}>{t("cases")}</span>
-          <select value={id} onChange={event => chooseCase(event.currentTarget.value as CaseId)}>
+          <select data-case-select value={id} onChange={event => chooseCase(event.currentTarget.value as CaseId)}>
             {caseIds.map(c => <option value={c} key={c}>{copy[c].category}</option>)}
           </select>
         </label>
