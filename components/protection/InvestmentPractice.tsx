@@ -100,7 +100,7 @@ export function InvestmentPractice({ locale }: { locale: PracticeLocale }) {
         <div className={styles.indexTop}>
           <h2 id="practice-index">{t("cases")}</h2>
           <label className={styles.currency}><span>{t("currency")}</span>
-            <select value={currency} onChange={event => setCurrency(event.currentTarget.value as Currency)}>
+            <select autoComplete="off" value={currency} onChange={event => setCurrency(event.currentTarget.value as Currency)}>
               {currencies.map(c => <option key={c}>{c}</option>)}
             </select>
           </label>
@@ -110,7 +110,7 @@ export function InvestmentPractice({ locale }: { locale: PracticeLocale }) {
         </nav>
         <label className={styles.caseSelect}>
           <span className={styles.srOnly}>{t("cases")}</span>
-          <select data-case-select value={id} onChange={event => chooseCase(event.currentTarget.value as CaseId)}>
+          <select autoComplete="off" data-case-select value={id} onChange={event => chooseCase(event.currentTarget.value as CaseId)}>
             {caseIds.map(c => <option value={c} key={c}>{copy[c].category}</option>)}
           </select>
         </label>

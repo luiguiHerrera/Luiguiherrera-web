@@ -73,7 +73,7 @@ export function Slider({ label, min = 0, max, step = 1, value, display, onChange
   return (
     <label className={styles.slider} htmlFor={id}>
       <span>{label}</span><span className={styles.sliderValue} aria-hidden="true">{display}</span>
-      <input id={id} type="range" min={min} max={max} step={step} value={value} aria-valuetext={display} onChange={event => onChange(Number(event.currentTarget.value))} />
+      <input id={id} autoComplete="off" type="range" min={min} max={max} step={step} value={value} aria-valuetext={display} onChange={event => onChange(Number(event.currentTarget.value))} />
     </label>
   );
 }
