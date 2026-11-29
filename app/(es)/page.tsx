@@ -35,7 +35,7 @@ const entryways = [
   {
     title: "¿Qué decisión financiera estoy evaluando?",
     label: "04",
-    href: "/proteccion",
+    href: "/simuladordedecisiones",
     description: "Decisiones y margen de error.",
   },
   {

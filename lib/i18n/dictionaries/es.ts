@@ -18,7 +18,7 @@ export const es = {
       { href: "/diagnostico?mode=complete", label: "Diagnóstico completo", shortLabel: "Completo", description: "Evaluación más profunda por capacidad, objetivos, conducta y consistencia." },
       { href: "/presupuesto", label: "Presupuesto personal", shortLabel: "Presupuesto", description: "Ordena ingresos, gastos, protección, disfrute, inversión y crecimiento." },
       { href: "/deudas", label: "Gestión de deudas", shortLabel: "Deudas", description: "Revisa si tus deudas están compitiendo contra tu flujo y tu capacidad de invertir." },
-      { href: "/proteccion", label: "Simulador de decisiones financieras", shortLabel: "Simulador", description: "Casos cortos para entrenar preguntas antes de poner dinero en riesgo." },
+      { href: "/simuladordedecisiones", label: "Simulador de decisiones financieras", shortLabel: "Simulador", description: "Casos cortos para entrenar preguntas antes de poner dinero en riesgo." },
       { href: "/protege-tu-dinero", label: "Alertas para tu dinero", shortLabel: "Alertas", description: "Señales de alerta antes de entregar capital." },
     ],
     investorItems: [
@@ -37,7 +37,7 @@ export const es = {
       { href: "/diagnostico?mode=complete", label: "Diagnóstico completo", shortLabel: "Completo", description: "Evaluación más profunda por capacidad, objetivos, conducta y consistencia." },
     ],
     protectionItems: [
-      { href: "/proteccion", label: "Simulador de decisiones financieras", shortLabel: "Simulador", description: "Casos cortos para entrenar preguntas antes de poner dinero en riesgo." },
+      { href: "/simuladordedecisiones", label: "Simulador de decisiones financieras", shortLabel: "Simulador", description: "Casos cortos para entrenar preguntas antes de poner dinero en riesgo." },
       { href: "/protege-tu-dinero", label: "Alertas para tu dinero", shortLabel: "Alertas", description: "Señales prácticas antes de evaluar una entidad, producto o propuesta." },
     ],
     resourcesItems: [
@@ -53,4 +53,3 @@ export const es = {
     legal: "Legal",
   },
 };
-

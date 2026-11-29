@@ -170,7 +170,7 @@ export const personalFinanceEntryContent: Record<PersonalFinanceLocale, Personal
           title: "Simulador de decisiones financieras",
           description: "Ensaya escenarios antes de comprometer capital.",
           cta: "Practicar una decisión →",
-          href: "/proteccion",
+          href: "/simuladordedecisiones",
         },
         {
           title: "Protege tu dinero",

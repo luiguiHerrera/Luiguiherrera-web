@@ -156,7 +156,7 @@ const seoRouteContent: readonly Omit<SeoRouteDefinition, "alternatePathname">[] 
       "Analyze portfolio concentration, diversification, correlation, risk contribution, drawdown, and stress with bundled or local historical data.",
   },
   {
-    pathname: "/proteccion",
+    pathname: "/simuladordedecisiones",
     language: "es",
     title: "Simulador de decisiones financieras | Protección",
     description:
@@ -427,4 +427,3 @@ export function getRouteMetadata(pathname: string): Metadata {
   if (!definition) throw new Error(`Missing SEO route definition for ${pathname}`);
   return buildSeoMetadata(definition);
 }
-

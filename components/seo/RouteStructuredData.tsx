@@ -27,7 +27,7 @@ const routes: Record<string, RouteSchema> = {
   "/deudas": { name: "Gestión de deudas", description: "Herramienta educativa para comparar pagos de deuda, avalancha, bola de nieve, flujo mensual y abonos extraordinarios.", kind: "application", category: "FinanceApplication" },
   "/diagnostico": { name: "Diagnóstico del inversionista", description: "Diagnóstico educativo para ordenar horizonte, liquidez, experiencia, comportamiento y capacidad para asumir riesgo.", kind: "application", category: "FinanceApplication" },
   "/inversionista": { name: "Área inversionista", description: "Ruta educativa hacia herramientas de mercado e investigación.", kind: "page" },
-  "/proteccion": { name: "Simulador de decisiones financieras", description: "Simulador educativo de decisiones financieras con casos sobre liquidez, deuda, productos, finca raíz, ETF y portafolio.", kind: "application", category: "FinanceApplication" },
+  "/simuladordedecisiones": { name: "Simulador de decisiones financieras", description: "Simulador educativo de decisiones financieras con casos sobre liquidez, deuda, productos, finca raíz, ETF y portafolio.", kind: "application", category: "FinanceApplication" },
   "/protege-tu-dinero": { name: "Alertas para tu dinero", description: "Checklist educativo de señales de alerta antes de evaluar una entidad, producto o propuesta de inversión.", kind: "application", category: "FinanceApplication" },
   "/dashboard": { name: "Dashboard de régimen de mercado", description: "Dashboard educativo para ordenar señales de régimen de mercado, volatilidad, rotación, amplitud, flujos BTC ETF y proxy GLD.", kind: "application", category: "EducationalApplication" },
   "/analisisyperpectivas": { name: "Análisis y perspectivas", description: "Archivo de informes de mercado multi-activo.", kind: "collection" },
@@ -86,4 +86,3 @@ export function RouteStructuredData() {
   }
   return <JsonLd data={schemas} />;
 }
-

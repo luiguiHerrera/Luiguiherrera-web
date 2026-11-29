@@ -15,7 +15,7 @@ const navHrefs = {
     start: "/empezar",
     investor: "/inversionista",
     research: "/investigacion",
-    protection: "/proteccion",
+    protection: "/simuladordedecisiones",
     resources: "/recursos",
     about: "/sobre-mi",
   },
@@ -187,7 +187,7 @@ function pathMatches(pathname: string, href: string) {
 }
 
 const personalFinancePaths = {
-  es: ["/empezar", "/presupuesto", "/deudas", "/diagnostico", "/proteccion", "/protege-tu-dinero"],
+  es: ["/empezar", "/presupuesto", "/deudas", "/diagnostico", "/simuladordedecisiones", "/protege-tu-dinero"],
   en: ["/en/start", "/en/budget", "/en/debt", "/en/diagnostic", "/en/protection", "/en/protect-your-money"],
 } as const;
 

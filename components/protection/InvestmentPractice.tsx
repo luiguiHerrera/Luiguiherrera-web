@@ -1,82 +1,185 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { investmentPracticeCases, type ControlLevel, type PracticeLocale } from "@/lib/protection/investment-practice-cases";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { practiceCopy } from "@/lib/protection/investment-practice-cases";
+import { copPerCurrency, presentNumber } from "@/lib/protection/money";
+import { translator } from "@/lib/protection/presentation-copy";
+import { caseIds, currencies, type CaseId, type Choice, type Currency, type PracticeLocale } from "@/lib/protection/scenarios";
+import { CaseView, decisionFigures, defaults, formatters, SituationMetrics, type Assumptions } from "./PracticeCaseViews";
+import { Disclosure, Metrics } from "./PracticeFigures";
+import styles from "./Practice.module.css";
 
-type Currency = "COP" | "USD" | "EUR";
-const copPerCurrency: Record<Currency, number> = { COP: 1, USD: 4000, EUR: 4400 };
-const currencies: Currency[] = ["COP", "USD", "EUR"];
-
-const ui = {
-  es: { eyebrow:"Casos guiados", subtitle:"Simulador de decisiones financieras", intro:"Cinco situaciones comunes para entender qué protege cada decisión, qué compromete y qué conviene revisar antes de actuar.", note:"Los casos y las cifras son ilustrativos. Esta experiencia no recomienda productos ni sustituye el análisis de una situación particular.", currency:"Moneda ilustrativa", currencyNote:"Las conversiones son ilustrativas y solo sirven para comparar decisiones dentro del caso.", explore:"Explorar un caso", modules:"Ver los cinco casos", case:"Caso", of:"de 5", situation:"Situación", data:"Datos visibles", decisions:"Tres decisiones", choose:"Elige una decisión para observar sus efectos, no para acertar.", immediate:"Consecuencia inmediata", next:"Ver lo que puede ocurrir después", secondary:"Consecuencia secundaria", reading:"Lectura educativa", review:"Qué conviene revisar", alert:"Alerta principal", learning:"Aprendizaje final", compare:"Comparar decisiones", another:"Explorar otro caso", protect:"Proteges", sacrifice:"Sacrificas", depend:"Dependes de", status:{known:"Conocido",expected:"Esperado",verified:"Verificado",incomplete:"Incompleto",unknown:"No informado"}, levels:{control:"Mayor control",balance:"Equilibrio parcial",exposure:"Exposición alta"} },
-  en: { eyebrow:"Guided cases", subtitle:"Financial decision simulator", intro:"Five common situations to understand what each decision protects, what it compromises, and what should be reviewed before acting.", note:"The cases and figures are illustrative. This experience does not recommend products and does not replace analysis of a specific situation.", currency:"Illustrative currency", currencyNote:"Currency conversions are illustrative and only used to compare decisions within the case.", explore:"Explore a case", modules:"View all five cases", case:"Case", of:"of 5", situation:"Situation", data:"Visible facts", decisions:"Three decisions", choose:"Choose a decision to examine its effects—not to get an answer right.", immediate:"Immediate consequence", next:"See what may happen next", secondary:"What may happen next", reading:"Educational reading", review:"What to review", alert:"Main alert", learning:"Final learning", compare:"Compare decisions", another:"Explore another case", protect:"What you protect", sacrifice:"What you sacrifice", depend:"What you depend on", status:{known:"Known",expected:"Expected",verified:"Verified",incomplete:"Incomplete",unknown:"Not disclosed"}, levels:{control:"Greater control",balance:"Partial balance",exposure:"High exposure"} },
-};
-
-function formatCurrency(copAmount: number, currency: Currency, locale: PracticeLocale) {
-  return new Intl.NumberFormat(locale === "es" ? "es-CO" : "en-US", {
-    style: "currency", currency, currencyDisplay: "code", maximumFractionDigits: 0,
-  }).format(copAmount / copPerCurrency[currency]).replace(/\s+/g, " ");
-}
-
-function formatSelectedAmount(amount: number, currency: Currency, locale: PracticeLocale) {
-  return new Intl.NumberFormat(locale === "es" ? "es-CO" : "en-US", {
-    style: "currency", currency, currencyDisplay: "code", maximumFractionDigits: 0,
-  }).format(amount).replace(/\s+/g, " ");
-}
-
-function parseLocalizedNumber(value: string, decimalComma: boolean) {
-  return decimalComma ? Number(value.replace(/\./g, "").replace(",", ".")) : Number(value.replace(/,/g, ""));
-}
-
-function convertText(text: string, currency: Currency, locale: PracticeLocale) {
-  let converted = text.replace(/\{money:(\d+)\}/g, (_, raw: string) => formatSelectedAmount(Number(raw), currency, locale));
-  converted = converted.replace(/\{cop:(\d+)\}/g, (_, raw: string) => formatCurrency(Number(raw), currency, locale));
-  converted = converted.replace(/COP\s([\d.,]+)\s*(millones?|M)?/gi, (_, raw: string, scale?: string) => {
-    const amount = parseLocalizedNumber(raw, locale === "es") * (scale ? 1_000_000 : 1);
-    return formatCurrency(amount, currency, locale);
-  });
-  converted = converted.replace(/USD\s([\d,]+(?:\.\d+)?)/gi, (_, raw: string) => formatCurrency(parseLocalizedNumber(raw, false) * 4000, currency, locale));
-  return converted;
-}
-
-function levelClasses(level: ControlLevel) {
-  return level === "exposure" ? "border-risk/30 bg-[#f7eeee] text-risk" : level === "balance" ? "border-brass/35 bg-[#f7f1e7] text-brass" : "border-petrol/25 bg-[#eef3f1] text-petrol";
-}
+const choices = [0, 1, 2] as const;
 
 export function InvestmentPractice({ locale }: { locale: PracticeLocale }) {
-  const [caseIndex,setCaseIndex]=useState(0); const [decisionIndex,setDecisionIndex]=useState<number|null>(null); const [expanded,setExpanded]=useState(false);
-  const [currency,setCurrency]=useState<Currency>(locale === "es" ? "COP" : "USD");
-  const simulator=useRef<HTMLDivElement>(null); const labels=ui[locale]; const cases=investmentPracticeCases[locale]; const active=cases[caseIndex]; const decision=decisionIndex===null?null:active.decisions[decisionIndex];
-  const display=(text:string)=>convertText(text,currency,locale);
-  const chooseCase=(index:number)=>{setCaseIndex(index);setDecisionIndex(null);setExpanded(false);};
-  const pick=(index:number)=>{setDecisionIndex(index);setExpanded(false);};
-  const scroll=(target:React.RefObject<HTMLDivElement|null>)=>target.current?.scrollIntoView({behavior:"smooth",block:"start"});
-  return <section className="mt-10 overflow-hidden rounded-[6px] border border-petrol/20 bg-[#f3efe6] shadow-[0_16px_42px_rgba(11,52,54,0.055)] md:mt-12">
-    <div className="border-b border-petrol/15 px-4 py-8 sm:px-6 md:px-8 md:py-10">
-      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-petrol">{labels.eyebrow}</p><h2 className="mt-3 text-2xl font-semibold text-ink sm:text-4xl">{labels.subtitle}</h2>
-      <p className="mt-4 max-w-3xl text-base leading-7 text-muted sm:text-lg">{labels.intro}</p><p className="mt-5 max-w-3xl border-l border-petrol/35 pl-4 text-sm leading-6 text-muted">{labels.note}</p>
-      <div className="mt-5 max-w-md rounded-[4px] border border-petrol/20 bg-white/55 p-3"><div className="flex flex-wrap items-center justify-between gap-3"><span className="text-xs font-semibold uppercase tracking-[0.14em] text-petrol">{labels.currency}</span><div className="flex gap-1" role="group" aria-label={labels.currency}>{currencies.map(item=><button key={item} type="button" onClick={()=>setCurrency(item)} aria-pressed={currency===item} className={`rounded-[3px] border px-3 py-1.5 text-xs font-semibold transition ${currency===item?"border-petrol bg-petrol text-white":"border-line bg-white text-muted hover:border-petrol hover:text-petrol"}`}>{item}</button>)}</div></div><p className="mt-2 text-xs leading-5 text-muted">{labels.currencyNote}</p></div>
-      <div className="mt-6 flex flex-wrap gap-3"><button onClick={()=>scroll(simulator)} className="rounded-[4px] bg-petrol px-4 py-3 text-sm font-semibold text-white">{labels.explore}</button><button onClick={()=>scroll(simulator)} className="rounded-[4px] border border-petrol/30 bg-white/65 px-4 py-3 text-sm font-semibold text-petrol">{labels.modules}</button></div>
-    </div>
-    <div ref={simulator} className="scroll-mt-6 p-3 sm:p-5 md:p-8">
-      <div className="grid gap-2 sm:grid-cols-2">{cases.map((item,index)=><button key={item.slug} onClick={()=>chooseCase(index)} aria-pressed={caseIndex===index} className={`rounded-[4px] border p-4 text-left transition ${caseIndex===index?"border-petrol bg-petrol text-white":"border-line bg-white/75 text-ink hover:border-petrol"}`}><span className={`text-xs font-semibold uppercase tracking-[0.16em] ${caseIndex===index?"text-white/70":"text-petrol"}`}>{labels.case} {index+1} {labels.of}</span><span className="mt-1 block font-semibold">{item.category}</span></button>)}</div>
-      <div className="mt-4 rounded-[6px] border border-line bg-white/85 p-4 sm:p-6">
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-petrol">{labels.case} {caseIndex+1} {labels.of}</p><h3 className="mt-2 text-2xl font-semibold leading-tight text-ink md:text-3xl">{active.title}</h3>
-        <div className="mt-6 grid gap-6 lg:grid-cols-[0.95fr_1.05fr]">
-          <div className="min-w-0"><h4 className="text-xs font-semibold uppercase tracking-[0.18em] text-petrol">{labels.situation}</h4><p className="mt-3 text-base leading-7 text-ink">{display(active.situation)}</p>
-            <h4 className="mt-6 text-xs font-semibold uppercase tracking-[0.18em] text-petrol">{labels.data}</h4><dl className="mt-3 divide-y divide-line rounded-[4px] border border-line bg-paper">{active.facts.map(f=><div key={f.label} className="grid min-w-0 gap-1 px-3 py-2.5 sm:grid-cols-[1fr_auto]"><dt className="min-w-0 break-words text-sm text-muted [overflow-wrap:anywhere]">{f.label}</dt><dd className="min-w-0 max-w-full break-words text-sm font-semibold text-ink [overflow-wrap:anywhere] sm:text-right">{display(f.value)}</dd></div>)}</dl>
-            <div className="mt-4 min-w-0 rounded-[4px] border border-petrol/20 bg-[#eef3f1] p-4"><h4 className="break-words font-semibold text-ink [overflow-wrap:anywhere]">{active.metric.title}</h4><div className="mt-3 grid min-w-0 gap-2">{active.metric.rows.map(row=><div key={row.label} className="flex min-w-0 flex-wrap items-start justify-between gap-2 border-t border-petrol/10 pt-2 text-sm"><span className="min-w-0 break-words text-muted [overflow-wrap:anywhere]">{row.label}</span><span className="min-w-0 max-w-full break-words font-semibold text-ink [overflow-wrap:anywhere] sm:text-right">{display(row.value)}{row.status&&<small className="ml-2 rounded-full border border-current/20 px-2 py-0.5 font-semibold text-muted">{labels.status[row.status]}</small>}</span></div>)}</div></div>
-          </div>
-          <div className="min-w-0"><h4 className="text-xs font-semibold uppercase tracking-[0.18em] text-petrol">{labels.decisions}</h4><p className="mt-2 text-sm leading-6 text-muted">{labels.choose}</p><div className="mt-3 grid gap-3">{active.decisions.map((option,index)=><button key={option.title} onClick={()=>pick(index)} aria-pressed={decisionIndex===index} className={`rounded-[4px] border p-4 text-left transition ${decisionIndex===index?"border-petrol bg-[#eef3f1] shadow-sm":"border-line bg-paper hover:border-petrol"}`}><span className="text-xs font-semibold text-muted">0{index+1}</span><span className="mt-1 block font-semibold text-ink">{option.title}</span>{option.description&&<span className="mt-2 block text-sm leading-6 text-muted">{display(option.description)}</span>}</button>)}</div>
-            {decision&&<div aria-live="polite" className="mt-5 border-t border-line pt-5"><div className={`inline-flex rounded-full border px-3 py-1 text-xs font-semibold ${levelClasses(decision.level)}`}>{labels.levels[decision.level]}</div><h4 className="mt-4 text-xs font-semibold uppercase tracking-[0.18em] text-petrol">{labels.immediate}</h4><p className="mt-2 text-sm leading-7 text-ink">{display(decision.immediate)}</p>{!expanded?<button onClick={()=>setExpanded(true)} className="mt-5 w-full rounded-[4px] bg-petrol px-4 py-3 text-sm font-semibold text-white">{labels.next}</button>:<ResultDetails locale={locale} decision={decision} display={display}/>}</div>}
-          </div>
-        </div>
-        {decision&&expanded&&<div className="mt-6 flex flex-wrap gap-3 border-t border-line pt-5"><button onClick={()=>{setDecisionIndex(null);setExpanded(false)}} className="rounded-[4px] border border-petrol bg-white px-4 py-3 text-sm font-semibold text-petrol">{labels.compare}</button><button onClick={()=>chooseCase((caseIndex+1)%cases.length)} className="rounded-[4px] bg-petrol px-4 py-3 text-sm font-semibold text-white">{labels.another}</button></div>}
-      </div>
-    </div>
-  </section>;
-}
+  const t = translator(locale);
+  const copy = practiceCopy[locale];
+  const [id, setId] = useState<CaseId>("debt");
+  const [currency, setCurrency] = useState<Currency>(locale === "es" ? "COP" : "USD");
+  const [choice, setChoice] = useState<Choice | null>(null);
+  const [compare, setCompare] = useState(false);
+  const [a, setAssumptions] = useState<Assumptions>(defaults);
+  const [announcement, setAnnouncement] = useState("");
+  const heading = useRef<HTMLHeadingElement>(null);
+  const resultHeading = useRef<HTMLHeadingElement>(null);
+  const caseIndex = useRef<HTMLDivElement>(null);
+  const target = useRef<"case" | "results" | null>(null);
+  const current = copy[id];
+  const f = formatters(id, locale, currency);
 
-function ResultDetails({locale,decision,display}:{locale:PracticeLocale;decision:(typeof investmentPracticeCases)[PracticeLocale][number]["decisions"][number];display:(text:string)=>string}) { const l=ui[locale]; return <div className="mt-5 grid gap-4"><Info title={l.secondary} text={display(decision.secondary)}/><Info title={l.reading} text={display(decision.reading)}/><div className="rounded-[4px] border border-line bg-paper p-4"><h4 className="text-xs font-semibold uppercase tracking-[0.18em] text-petrol">{l.review}</h4><ul className="mt-3 grid gap-2 text-sm text-muted">{decision.review.map(item=><li key={item} className="flex gap-2"><span className="text-petrol">—</span>{display(item)}</li>)}</ul></div><div className="rounded-[4px] border border-risk/25 bg-[#f7eeee] p-4"><h4 className="text-xs font-semibold uppercase tracking-[0.18em] text-risk">{l.alert}</h4><p className="mt-2 text-sm leading-6 text-ink">{display(decision.alert)}</p></div><div className="grid gap-3 sm:grid-cols-3"><Trade label={l.protect} text={display(decision.tradeoff.protect)}/><Trade label={l.sacrifice} text={display(decision.tradeoff.sacrifice)}/><Trade label={l.depend} text={display(decision.tradeoff.depend)}/></div><Info title={l.learning} text={display(decision.learning)}/></div> }
-function Info({title,text}:{title:string;text:string}) { return <div><h4 className="text-xs font-semibold uppercase tracking-[0.18em] text-petrol">{title}</h4><p className="mt-2 text-sm leading-7 text-muted">{text}</p></div> }
-function Trade({label,text}:{label:string;text:string}) { return <div className="rounded-[4px] border border-line bg-white p-3"><p className="text-xs font-semibold uppercase tracking-[0.14em] text-petrol">{label}</p><p className="mt-2 text-sm leading-6 text-muted">{text}</p></div> }
+  useEffect(() => {
+    if (target.current === "case") heading.current?.focus();
+    if (target.current === "results") resultHeading.current?.focus();
+    target.current = null;
+  }, [id, choice, compare]);
+
+  function chooseCase(next: CaseId) {
+    if (next === id) return;
+    target.current = "case";
+    setId(next);
+    setChoice(null);
+    setCompare(false);
+    setAssumptions(defaults);
+    setAnnouncement("");
+  }
+
+  function chooseDecision(next: Choice) {
+    if (choice === next) {
+      resultHeading.current?.focus();
+      return;
+    }
+    target.current = "results";
+    setChoice(next);
+  }
+
+  function setScenario(next: Assumptions) {
+    setAssumptions(next);
+    const hypotheticalChoice = id === "debt" ? 2 : id === "portfolio" ? 1 : 0;
+    const summary = decisionFigures(id, hypotheticalChoice, next, f).slice(0, 3);
+    setAnnouncement(summary.map(item => `${item.label} ${item.display}`).join(". "));
+  }
+
+  function returnToIndex() {
+    const first = caseIndex.current?.querySelector<HTMLElement>('button[aria-pressed="true"], select');
+    const mobile = caseIndex.current?.querySelector<HTMLSelectElement>("select");
+    if (mobile?.offsetWidth) mobile.focus();
+    else first?.focus();
+  }
+
+  const card = (index: Choice, expanded: boolean) => {
+    const d = current.decisions[index];
+    return (
+      <article className={styles.decisionResult} key={index} data-compared-choice={expanded ? undefined : index}>
+        <h4>{d.title}</h4>
+        <Metrics items={decisionFigures(id, index, a, f)} />
+        <dl className={styles.tradeoffs}>
+          <div><dt>{t("protect")}</dt><dd>{d.protect}</dd></div>
+          <div><dt>{t("sacrifice")}</dt><dd>{d.sacrifice}</dd></div>
+          <div><dt>{t("depends")}</dt><dd>{d.depends}</dd></div>
+          <div><dt>{t("risk")}</dt><dd>{d.risk}</dd></div>
+          <div><dt>{t("verify")}</dt><dd>{d.verify}</dd></div>
+        </dl>
+        {expanded && <Disclosure title={t("interpretation")}><p>{d.reading}</p></Disclosure>}
+      </article>
+    );
+  };
+
+  return (
+    <div className={styles.shell}>
+      <header className={styles.hero}>
+        <div className={styles.heroText}>
+          <p className={styles.kicker}>{t("educational")}</p>
+          <h1>{t("title")}</h1>
+          <p>{t("introduction")}</p>
+        </div>
+        <div className={styles.heroLines} aria-hidden="true"><i /><i /><i /><i /><i /></div>
+      </header>
+
+      <div className={styles.index} ref={caseIndex}>
+        <div className={styles.indexTop}>
+          <h2 id="practice-index">{t("cases")}</h2>
+          <label className={styles.currency}><span>{t("currency")}</span>
+            <select value={currency} onChange={event => setCurrency(event.currentTarget.value as Currency)}>
+              {currencies.map(c => <option key={c}>{c}</option>)}
+            </select>
+          </label>
+        </div>
+        <nav aria-labelledby="practice-index" className={styles.caseButtons}>
+          {caseIds.map(c => <button key={c} type="button" aria-pressed={c === id} data-case-control={c} onClick={() => chooseCase(c)}>{copy[c].category}</button>)}
+        </nav>
+        <label className={styles.caseSelect}>
+          <span className={styles.srOnly}>{t("cases")}</span>
+          <select value={id} onChange={event => chooseCase(event.currentTarget.value as CaseId)}>
+            {caseIds.map(c => <option value={c} key={c}>{copy[c].category}</option>)}
+          </select>
+        </label>
+        <Disclosure title={t("readingGuide")}>
+          <p>{t("guide")}</p>
+          <p>{t("local")} {t("disclaimer")}</p>
+          <p>{t("illustrativeRates")} · USD 1 = COP {presentNumber(copPerCurrency.USD, locale)} · EUR 1 = COP {presentNumber(copPerCurrency.EUR, locale)}.</p>
+        </Disclosure>
+      </div>
+
+      <div className={styles.caseBody} data-practice-case={id}>
+        <section className={styles.situation} aria-labelledby="practice-case-title">
+          <div>
+            <p className={styles.kicker}>{t("situation")} · {current.category}</p>
+            <h2 id="practice-case-title" ref={heading} tabIndex={-1}>{current.title}</h2>
+            <p>{current.situation}</p>
+          </div>
+          <div>
+            <p className={styles.focus}>{current.focus}</p>
+            <SituationMetrics id={id} f={f} />
+          </div>
+        </section>
+
+        <section className={styles.section} aria-labelledby="practice-analysis-title">
+          <div className={styles.sectionTop}>
+            <h2 id="practice-analysis-title">{t("analysis")}</h2>
+            {id !== "offer" && <button type="button" className={styles.textButton} onClick={() => setScenario(defaults)}>{t("reset")}</button>}
+          </div>
+          <CaseView id={id} a={a} set={setScenario} f={f} />
+          <p className={styles.srOnly} role="status" aria-live="polite" aria-atomic="true">{announcement}</p>
+        </section>
+
+        <section className={styles.section} aria-labelledby="practice-decisions-title">
+          <div className={styles.sectionTop}>
+            <div><h2 id="practice-decisions-title">{t("decisions")}</h2><p>{t("choicesIntro")}</p></div>
+            <button type="button" className={styles.compareButton} aria-expanded={compare} aria-controls="practice-comparison"
+              onClick={() => {
+                if (!compare) target.current = "results";
+                setCompare(!compare);
+              }}>{t(compare ? "hideCompare" : "compare")}</button>
+          </div>
+          <div className={styles.choiceGrid}>
+            {choices.map(index => (
+              <button key={index} type="button" data-decision={index} aria-pressed={choice === index} onClick={() => chooseDecision(index)}>
+                <span>{current.decisions[index].title}</span><i aria-hidden="true" />
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section className={styles.section} aria-labelledby="practice-results-title">
+          <h2 id="practice-results-title" ref={resultHeading} tabIndex={-1}>{t("outcomes")}</h2>
+          {!compare && (choice === null ? <p className={styles.note}>{t("pickDecision")}</p> : (
+            <div data-selected-result={choice}>
+              <h3 className={styles.kicker}>{t("selected")}</h3>{card(choice, true)}
+            </div>
+          ))}
+          <div id="practice-comparison" hidden={!compare}>
+            {compare && <><h3 className={styles.kicker}>{t("compared")}</h3>
+              <div className={styles.comparison} data-active-choice={choice ?? undefined}>{choices.map(index => card(index, false))}</div></>}
+          </div>
+        </section>
+        {id === "portfolio" && <button type="button" className={styles.textButton} onClick={returnToIndex}>{t("returnToCases")}</button>}
+      </div>
+
+      <nav className={styles.related} aria-label={t("related")}>
+        <Link href={locale === "es" ? "/protege-tu-dinero" : "/en/protect-your-money"}>{t("warningSigns")}</Link>
+        <Link href={locale === "es" ? "/dashboard" : "/en/dashboard"}>{t("dashboard")}</Link>
+      </nav>
+    </div>
+  );
+}
