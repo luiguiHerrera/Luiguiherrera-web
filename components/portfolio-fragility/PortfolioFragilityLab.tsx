@@ -30,7 +30,7 @@ const field = "min-h-11 min-w-0 w-full rounded border border-line bg-white px-3 
 const details = "mt-3 text-sm leading-6 text-muted [&_summary]:min-h-11 [&_summary]:cursor-pointer [&_summary]:py-2 [&_summary]:font-semibold";
 
 function Section({ id, title, children, hidden }: { id: string; title: string; children: React.ReactNode; hidden?: boolean }) {
-  return <section id={id} hidden={hidden} aria-labelledby={`${id}-title`} className="min-w-0 scroll-mt-24 border-t border-line py-8"><h2 id={`${id}-title`} tabIndex={-1} className={styles.sectionHeading + " scroll-mt-24 text-3xl text-ink focus:outline-petrol"}>{title}</h2><div className="mt-5 space-y-4">{children}</div></section>;
+  return <section id={id} hidden={hidden} aria-labelledby={`${id}-title`} className="min-w-0 scroll-mt-24 border-t border-line py-8"><h2 id={`${id}-title`} tabIndex={-1} className={styles.sectionHeading + " scroll-mt-24 text-3xl text-ink focus:outline-petrol lg:scroll-mt-36"}>{title}</h2><div className="mt-5 space-y-4">{children}</div></section>;
 }
 function Metric({ label, value, detail }: { label: string; value: string; detail?: string }) {
   return <div className={card}><p className="text-xs font-semibold text-muted">{label}</p><p className="mt-2 break-words text-2xl font-semibold text-ink">{value}</p>{detail && <p className="mt-2 text-sm leading-6 text-muted">{detail}</p>}</div>;
@@ -197,7 +197,7 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
   }
   const sourceLabel = (value: string) => value === "User-supplied local CSV" ? t.sourceUnknown : value;
 
-  return <div className="mx-auto min-w-0 max-w-[86rem] break-words px-4 py-8 text-ink md:px-6" data-pfl-locale={locale}>
+  return <div className={styles.shell + " mx-auto min-w-0 max-w-[86rem] break-words px-4 py-8 text-ink md:px-6"} data-pfl-locale={locale}>
     <header className={styles.hero}>
       <p className="text-xs font-semibold tracking-wide text-brass">{t.eyebrow}</p><h1 className="mt-3">{t.title}</h1><p className="mt-4 max-w-3xl leading-7 text-muted">{t.subtitle}</p>
     </header>
@@ -223,7 +223,7 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
       <nav className={styles.nav} aria-label={locale === "es" ? "Módulos del laboratorio" : "Laboratory modules"}>
         {modules.map(([id,label]) => <button type="button" key={id} data-pfl-module={id} aria-current={module === id ? "location" : undefined} onClick={() => jump(id)}>{v[label]}</button>)}
         <button type="button" data-pfl-module="premortem" aria-current={module === "premortem" ? "location" : undefined} onClick={() => jump("premortem")}>{t.premortem}</button>
-        {synthetic && <span className="self-center px-2 text-xs font-semibold text-brass">{v.synthetic}</span>}
+        {synthetic && <span className={styles.synthetic + " self-center px-2 text-xs font-semibold"}>{v.synthetic}</span>}
       </nav>
       <Section id="first-insight" title={t.first} hidden={module !== "first-insight"}>
         <p className="text-xs font-semibold uppercase tracking-wide text-muted">{state.portfolioSource === "demo" ? t.demoPortfolio : t.personal}</p>{badge}
@@ -334,7 +334,10 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
           <details className={details}><summary>{t.provenance}</summary>{Object.entries(replay.provenance as Record<string, string>).map(([id, value]) => <p key={id}>{id} · {value}</p>)}</details>
           <p>{t.pathModel}</p>
         </div></> : <Limitation reason={replay} t={t} supplied={!!history.length} />}</Section>
-      <Section id="premortem" title={t.premortem} hidden={module !== "premortem"}><div className="grid gap-4 sm:grid-cols-2">{[t.premise, t.concentrationQuestion, t.lossQuestion, t.evidenceQuestion].map((prompt, i) => <label className={card + " text-sm font-semibold"} key={i}>{prompt}<textarea className={field + " mt-3 min-h-24 font-normal"} value={notes[i]} onChange={(e) => setNotes((current) => current.map((value, index) => index === i ? e.target.value : value))} /></label>)}</div><p className="text-xs text-muted">{t.localNotes}</p></Section>
+      <Section id="premortem" title={t.premortem} hidden={module !== "premortem"}><div className="grid gap-4 sm:grid-cols-2">{[t.premise, t.concentrationQuestion, t.lossQuestion, t.evidenceQuestion].map((prompt, i) => <label className={card + " text-sm font-semibold"} key={i}>{prompt}<textarea className={field + " mt-3 min-h-24 font-normal"} value={notes[i]} onChange={(event) => {
+        const next = event.currentTarget.value;
+        setNotes(current => current.map((note, index) => index === i ? next : note));
+      }} /></label>)}</div><p className="text-xs text-muted">{t.localNotes}</p></Section>
     </>}
     <footer className="border-t border-line py-6 text-xs text-muted"><p>{t.methodology}</p><p className="mt-2 break-words">{v.methodology} · {OBSERVED_METRICS_VERSION}</p><p className="mt-2 break-all">SHA-256 · 7688d3fa63fb0b81503c0a8c3cdc3bb92858268d50e4c5f6c0a996b7eefcc9ec</p><p className="mt-2 break-all">{t.digest}: 258ed43a62d88b1f568c0a8bafdbe9f2cc7e7a737a82b8f264bb9a5fa9cb42f6</p><a className="inline-flex min-h-11 min-w-11 items-center underline" href={locale === "en" ? "/fragilidad-de-portafolio" : "/en/portfolio-fragility"}>{locale === "en" ? "Español" : "English"}</a></footer>
   </div>;
