@@ -242,7 +242,8 @@ export function sampleCovariance(ids: readonly string[], returns: readonly (read
     daily[row][column] = value; daily[column][row] = value;
   }
   const annual = daily.map((row) => row.map((value) => value * 252));
-  if (!means.every(finite) || annual.some((row) => !row.every(finite))) return unavailable("INVALID_INPUT", "Sample covariance exceeds the finite numeric range.", [...ids]);
+  const covarianceError = validateCovariance(ids, annual);
+  if (!means.every(finite) || covarianceError) return unavailable("INVALID_INPUT", "Sample covariance cannot be represented as a valid matrix.", [...ids], {}, { matrix_issue: covarianceError });
   return { status: "OK", asset_ids: [...ids], means_daily: means, covariance_daily: daily, covariance_annual: annual, volatility_annual: ids.map((_, index) => Math.sqrt(Math.max(annual[index][index], 0))), observation_count: selected.length, quality_flags: selected.length <= 251 ? ["LOW_SAMPLE"] : [] };
 }
 
@@ -388,6 +389,10 @@ export function covarianceStress(ids: readonly string[], weights: readonly numbe
   const error = validateWeights(ids, weights) ?? validateCorrelation(ids, correlation);
   if (error || volatility.length !== ids.length || multipliers.length !== ids.length || volatility.some((value) => !finite(value) || value < 0) || multipliers.some((value) => !finite(value) || value < 0) || !finite(lambda) || lambda < 0 || lambda > 1) return unavailable("INVALID_INPUT", error ?? "Volatility stress inputs are invalid.", [...ids]);
   const stressedVolatility = volatility.map((value, index) => value * multipliers[index]);
+  if (stressedVolatility.some((value, index) => !finite(value) ||
+    (volatility[index] > 0 && multipliers[index] > 0 && value * value === 0))) {
+    return unavailable("INVALID_INPUT", "Stressed variances exceed the representable numeric range.", [...ids]);
+  }
   const stressedCorrelation = correlation.map((row, rowIndex) => row.map((value, columnIndex) => rowIndex === columnIndex ? 1 : (1 - lambda) * value + lambda));
   const stressedCovariance = ids.map(() => ids.map(() => 0));
   for (let i = 0; i < ids.length; i++) for (let j = i; j < ids.length; j++) {
@@ -395,6 +400,8 @@ export function covarianceStress(ids: readonly string[], weights: readonly numbe
     if (!finite(value)) return unavailable("INVALID_INPUT", "Stressed covariance exceeds the finite numeric range.", [...ids]);
     stressedCovariance[i][j] = stressedCovariance[j][i] = value;
   }
+  const covarianceError = validateCovariance(ids, stressedCovariance);
+  if (covarianceError) return unavailable("INVALID_INPUT", covarianceError, [...ids]);
   const rawVariance = compensatedDot(weights, stressedCovariance.map((row) => compensatedDot(row, weights)));
   if (!finite(rawVariance) || rawVariance < -1e-15) return unavailable("INVALID_INPUT", "Stressed portfolio variance is invalid.", [...ids]);
   const variance = Math.max(0, rawVariance);

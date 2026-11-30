@@ -115,6 +115,7 @@ test("indefinite inputs and floating overflow fail closed; valid singular and ze
   assert.equal(portfolioRisk(["A", "B"], [0.5, 0.5], [[1, 1], [1, 1]]).status, "OK");
   assert.equal(portfolioRisk(["A", "B"], [0.5, 0.5], [[1, 0], [0, 0]]).status, "OK");
   assert.equal(covarianceStress(["A"], [1], [1e308], [[1]], [99], 0).status, "UNAVAILABLE");
+  assert.equal(covarianceStress(["A", "B"], [0.5, 0.5], [1e-200, 1], [[1, 1], [1, 1]], [1, 1], 0).status, "UNAVAILABLE");
   assert.equal(sampleCovariance(["A"], [[1e308], [-1e308]], 2).status, "UNAVAILABLE");
   assert.equal(simpleReturns(five.slice(0, 2), [[1e-320], [1e308]]).status, "UNAVAILABLE");
   assert.equal(staticSharePath(["A"], [1], five, [1, 2, 3, 4, 5].map((x) => [x * 1e-320])).status, "UNAVAILABLE");
@@ -127,6 +128,8 @@ test("CSV rejects undeclared grammars with the physical line and field", () => {
       (error: unknown) => error instanceof HistoryImportError && error.issue.code === "decimal" && error.issue.row === 3 && error.issue.field === "value");
   }
   assert.equal(parseHistoryCsv(header + "\n2024-01-08,A,1.1e2,EUR,TOTAL_RETURN")[0].value, 110);
+  assert.throws(() => parseHistoryCsv(header + "\n2024-01-08,A,100,ZZZ,TOTAL_RETURN"),
+    (error: unknown) => error instanceof HistoryImportError && error.issue.code === "currency");
 });
 
 const step = sessionReducer;

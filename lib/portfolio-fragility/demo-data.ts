@@ -3,6 +3,7 @@ import { ASSET_ID, MAX_ASSET_ID, MAX_POSITIONS } from "./holdings-input.ts";
 
 export const MAX_HISTORY_BYTES = 4 * 1024 * 1024;
 export const MAX_HISTORY_ROWS = 40_000;
+const currencyNames = new Intl.DisplayNames(["en"], { type: "currency", fallback: "none" });
 export type HistoryIssueCode = "header" | "row" | "decimal" | "date" | "asset" | "currency" | "basis" | "inception" | "order" | "metadata" | "frequency" | "limit" | "read";
 export type HistoryIssue = { code: HistoryIssueCode; row?: number; field?: string };
 export class HistoryImportError extends Error {
@@ -98,7 +99,7 @@ export function parseHistoryCsv(value: string): HistoryObservation[] {
     if (!isIsoDate(date)) fail("date", "date");
     const level = Number(decimal);
     if (!/^\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(decimal) || !Number.isFinite(level) || level <= 0) fail("decimal", "value");
-    if (!/^[A-Z]{3}$/.test(currency)) fail("currency", "currency");
+    if (!/^[A-Z]{3}$/.test(currency) || currency === "XXX" || currency === "XTS" || !currencyNames.of(currency)) fail("currency", "currency");
     if (!["TOTAL_RETURN", "PRICE_RETURN_SPLIT_ADJUSTED", "UNADJUSTED_PRICE"].includes(basis)) fail("basis", "return_basis");
     if (inception && (!isIsoDate(inception) || inception > date)) fail("inception", "inception_date");
     if (frequency && !["DAILY", "WEEKLY", "MONTHLY", "IRREGULAR"].includes(frequency)) fail("frequency", "frequency");
