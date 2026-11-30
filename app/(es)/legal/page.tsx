@@ -11,7 +11,7 @@ const legalSections = [
   ],
   [
     "Sin recomendaciones de inversión",
-    "La plataforma no recomienda comprar, vender, mantener ni contratar activos, productos financieros o estrategias. Las lecturas del dashboard son contexto general y no deben usarse como única base para tomar decisiones de inversión.",
+    "La plataforma no recomienda comprar, vender, mantener ni contratar activos, productos financieros o estrategias. Las observaciones del dashboard son contexto general y no deben usarse como única base para tomar decisiones de inversión.",
   ],
   [
     "Datos de terceros",

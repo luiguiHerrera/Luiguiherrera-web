@@ -147,7 +147,7 @@ test("R2 remains reconstruction and the preview does not claim live completeness
     assert.equal(view.methodology.replayClass, "R2");
     assert.match(view.methodology.paragraphs.join(" "), /R2/);
     assert.match(view.labels.fixture, /FIXTURE/);
-    assert.match(view.labels.fixtureNote, locale === "es" ? /No es una lectura del mercado actual/ : /not a current market reading/);
+    assert.match(view.labels.fixtureNote, locale === "es" ? /independiente de la observación del mercado actual/ : /independent of current market observations/);
   }
 });
 test("unknown reason codes use honest human fallback instead of inventing a market interpretation", () => {

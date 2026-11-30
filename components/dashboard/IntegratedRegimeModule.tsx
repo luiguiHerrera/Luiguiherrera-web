@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { DashboardDisclosureButton, DashboardStatus, dashboardModuleEyebrowClassName, dashboardModuleTitleClassName } from "@/components/dashboard/DashboardPrimitives";
 import { RegimeBadge } from "@/components/dashboard/RegimeBadge";
 import { dataStatusLabels } from "@/lib/dashboard/status";
+import { dashboardText } from "@/lib/dashboard/dashboard-localization";
 import { translateDashboardText, translateRegimeLabel } from "@/lib/dashboard/translate-dashboard-copy";
 import type { DataStatus, RegimeBias, RegimeSummary } from "@/lib/dashboard/types";
 
@@ -50,7 +51,7 @@ export function IntegratedRegimeModule({ data, locale, provenance }: IntegratedR
   const [contextOpen, setContextOpen] = useState(false);
   const contextId = useId();
   const isEnglish = locale === "en";
-  const t = (value: string | null | undefined) => isEnglish ? translateDashboardText(value) : value ?? "";
+  const t = (value: string | null | undefined) => isEnglish ? translateDashboardText(value) : dashboardText("es", value ?? "");
   const copy = isEnglish
     ? {
         eyebrow: "Integrated regime",

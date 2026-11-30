@@ -188,7 +188,7 @@ export function buildVixDashboardData(rawHistory: VixHistoryPoint[]): VixDashboa
     historicalReference: indicatorReference(history, latest.date, history.map(point=>point.date)),
     interpretation: {
       lookingAt: "Último cierre disponible del VIX y cambios recientes de volatilidad implícita del S&P 500.",
-      why: "El VIX resume expectativas de volatilidad implícita del S&P 500 a partir de opciones. Es una lectura de presión de riesgo, no una lectura de dirección del mercado.",
+      why: "El VIX resume expectativas de volatilidad implícita del S&P 500 a partir de opciones. Sirve como observación de la presión de riesgo. La dirección del mercado requiere otros datos.",
       how: "Lectura compuesta basada en nivel absoluto, percentil histórico y momentum reciente. Niveles más altos suelen sugerir más tensión de volatilidad.",
       whatItDoesNotMean: "Un VIX alto no significa automáticamente caída futura del mercado. Un VIX bajo tampoco elimina el riesgo. Mide expectativas implícitas de volatilidad, no dirección ni retorno esperado.",
     },

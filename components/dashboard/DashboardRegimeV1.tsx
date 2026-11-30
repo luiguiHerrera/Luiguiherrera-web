@@ -4,6 +4,7 @@ import { MetricCard } from "@/components/ui/MetricCard";
 import { InstitutionalHero } from "@/components/ui/InstitutionalHero";
 import { QuantAnnotation } from "@/components/ui/QuantAnnotation";
 import { dataStatusLabels } from "@/lib/dashboard/status";
+import { dashboardText } from "@/lib/dashboard/dashboard-localization";
 import { translateDashboardText, translateRegimeLabel } from "@/lib/dashboard/translate-dashboard-copy";
 import type { RegimeBias, RegimeSummary } from "@/lib/dashboard/types";
 
@@ -25,18 +26,18 @@ const englishRiskBiasLabels: Record<RegimeBias, string> = {
 /** Private V1 comparison surface; unavailable/null formatting follows the remote V1 contract. */
 export function DashboardRegimeV1({ regimeSummary, locale }: { regimeSummary: RegimeSummary; locale: "es" | "en" }) {
   const biasLabels = locale === "en" ? englishRiskBiasLabels : riskBiasLabels;
-  const t = (value: string | null | undefined) => locale === "en" ? translateDashboardText(value) : value ?? "";
+  const t = (value: string | null | undefined) => locale === "en" ? translateDashboardText(value) : dashboardText("es", value ?? "");
   const unavailable = locale === "en" ? "Unavailable" : "No disponible";
   const scoreValue = regimeSummary.regimeScore === null ? unavailable : `${regimeSummary.regimeScore}/100`;
   const confidenceValue = regimeSummary.confidence === null ? unavailable : `${regimeSummary.confidence}%`;
   const copy = locale === "en"
     ? {
-        eyebrow: "Regime read",
+        eyebrow: "Regime observation",
         title: "Market Regime Dashboard",
         subtitle: "This dashboard organizes volatility, sector rotation and flows into a compact market context view.",
         disclaimer: "Educational market-context reading. It summarizes public data and does not provide execution instructions.",
         integrated: "Integrated regime",
-        composite: "Composite market read",
+        composite: "Composite market observation",
         currentRegime: "Current regime",
         bias: "Bias",
         confidence: "Confidence",
@@ -44,7 +45,7 @@ export function DashboardRegimeV1({ regimeSummary, locale }: { regimeSummary: Re
         updated: "Updated",
         activeSources: "Active sources",
         supports: "Risk supports",
-        cautions: "Caution readings",
+        cautions: "Caution observations",
         noSupports: "No dominant risk-support readings at this moment.",
         finalDisclaimer: "This panel organizes public market readings. It does not forecast prices, recommend trades or replace personalized analysis.",
         capitalFlows: "Capital flows",
@@ -52,12 +53,12 @@ export function DashboardRegimeV1({ regimeSummary, locale }: { regimeSummary: Re
         capitalFlowsSubtitle: "A comparative view of inflows, outflows, and flow pressure across different assets.",
       }
     : {
-        eyebrow: "Lectura de régimen",
+        eyebrow: "Observación de régimen",
         title: "Dashboard de régimen de mercado",
         subtitle: "Ordena volatilidad, rotación sectorial, amplitud, VIX, BTC ETF flows y presión de flujos en GLD en una lectura común.",
         disclaimer: "Esta lectura no anticipa el mercado. Resume datos de fuentes abiertas para entender el contexto.",
         integrated: "Régimen integrado",
-        composite: "Lectura compuesta del mercado",
+        composite: "Observación compuesta del mercado",
         currentRegime: "Régimen actual",
         bias: "Sesgo",
         confidence: "Confianza",
@@ -65,12 +66,12 @@ export function DashboardRegimeV1({ regimeSummary, locale }: { regimeSummary: Re
         updated: "Actualización",
         activeSources: "Fuentes activas",
         supports: "Soportes de riesgo",
-        cautions: "Lecturas de cautela",
+        cautions: "Observaciones de cautela",
         noSupports: "Sin lecturas dominantes a favor del riesgo en este momento.",
         finalDisclaimer: "Este panel organiza lecturas públicas de mercado. No anticipa precios, no recomienda operaciones con activos y no sustituye un análisis personalizado.",
         capitalFlows: "Flujos de capital",
         capitalFlowsTitle: "Mapa de flujos",
-        capitalFlowsSubtitle: "Lectura comparada de entradas, salidas y presión de flujos en distintos activos.",
+        capitalFlowsSubtitle: "Observación comparada de entradas, salidas y presión de flujos en distintos activos.",
       };
 
   return (

@@ -21,7 +21,7 @@ export const fedWatchFallbackModule: DashboardModuleData = {
   interpretation: {
     lookingAt: "Probabilidades implícitas de tasa derivadas de futuros Fed Funds.",
     why: "Importa porque el costo del dinero influye en valoración de activos, liquidez y apetito por riesgo.",
-    how: "Más probabilidad de recortes puede sugerir expectativa de condiciones menos restrictivas; más probabilidad de subidas puede sugerir una lectura de política más exigente.",
+    how: "Más probabilidad de recortes puede sugerir expectativa de condiciones menos restrictivas; más probabilidad de subidas puede sugerir una observación de política monetaria más exigente.",
     whatItDoesNotMean: "No es una instrucción operativa, no anticipa por sí sola el mercado y no sustituye análisis de escenario.",
   },
 };

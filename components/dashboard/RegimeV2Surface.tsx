@@ -49,7 +49,7 @@ export function RegimeV2Surface({ view }: { view: RegimeV2View }) {
     <article className={`${styles.hero} ${view.technical ? styles.incomplete : ""} ${view.state === "STRESS" ? styles.stress : ""}`} aria-labelledby="v2-regime-title" data-v2-primary data-state={view.state}>
       <header className={styles.heroHeader}>
         <div>
-          <p className={styles.eyebrow}>{view.technical ? view.labels.technical : t("Lectura de mercado", "Market reading")}</p>
+          <p className={styles.eyebrow}>{view.technical ? view.labels.technical : t("Observación de mercado", "Market observation")}</p>
           <h1 id="v2-regime-title">{view.title}</h1>
           <p className={styles.interpretation}>{view.interpretation}</p>
         </div>

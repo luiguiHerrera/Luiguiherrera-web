@@ -202,7 +202,7 @@ const seoRouteContent: readonly Omit<SeoRouteDefinition, "alternatePathname">[] 
     language: "es",
     title: "Análisis y perspectivas | Luigui Herrera",
     description: "Archivo de informes de mercado multi-activo con lecturas editoriales por mes.",
-    socialDescription: "Lecturas de mercado cargadas por mes, con informes actuales y archivados.",
+    socialDescription: "Observaciones de mercado cargadas por mes, con informes actuales y archivados.",
   },
   {
     pathname: "/en/reports",

@@ -95,7 +95,7 @@ export async function DashboardContent({ locale = "es", previewMcClellan = false
   }
   const copy = locale === "en"
     ? {
-        eyebrow: "Regime read",
+        eyebrow: "Regime observation",
         title: "Market Regime Dashboard",
         subtitle: "This dashboard organizes volatility, sector rotation and flows into a compact market context view.",
         disclaimer: "I do not anticipate the market. I summarize data from public sources to understand the context.",
@@ -108,13 +108,13 @@ export async function DashboardContent({ locale = "es", previewMcClellan = false
         participationSectionSubtitle: "Sector leadership shows where relative strength is concentrated; breadth helps assess how many areas of the market are participating.",
       }
     : {
-        eyebrow: "Lectura de régimen",
+        eyebrow: "Observación de régimen",
         title: "Dashboard de régimen de mercado",
         subtitle: "Ordena volatilidad, rotación sectorial, amplitud, VIX, BTC ETF flows y presión de flujos en GLD en una lectura común.",
         disclaimer: "No anticipo el mercado. Resumo datos de fuentes públicas para entender el contexto.",
         finalDisclaimer: "Este panel organiza lecturas públicas de mercado. No anticipa precios, no recomienda operaciones con activos y no sustituye un análisis personalizado.",
         capitalFlows: "FLUJOS DE CAPITAL",
-        capitalFlowsSubtitle: "Lectura comparada de entradas, salidas y presión de flujos en activos y vehículos seleccionados.",
+        capitalFlowsSubtitle: "Observación comparada de entradas, salidas y presión de flujos en activos y vehículos seleccionados.",
         vixSection: "Riesgo",
         vixSectionSubtitle: "Nivel actual y estructura temporal de la volatilidad implícita.",
         participationSection: "PARTICIPACIÓN DE MERCADO",

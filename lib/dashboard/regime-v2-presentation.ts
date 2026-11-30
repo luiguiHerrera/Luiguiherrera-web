@@ -215,7 +215,7 @@ export function buildRegimeV2View(output: RegimeOutput, locale: RegimeV2Locale) 
       availableAt: t("Disponible desde", "Available from"), capturedAt: t("Captura", "Captured"), publishedAt: t("Publicación", "Published"),
       unknown: t("No acreditada", "Not established"), technical: t("Estado técnico · sin régimen adjudicado", "Technical status · no regime assigned"),
       fixture: t("PREVIEW INTERNA · FIXTURE DE DISEÑO", "INTERNAL PREVIEW · DESIGN FIXTURE"),
-      fixtureNote: t("Escenario determinístico de prueba. No es una lectura del mercado actual.", "Deterministic test scenario. This is not a current market reading."),
+      fixtureNote: t("Escenario determinístico de prueba, independiente de la observación del mercado actual.", "Deterministic test scenario, independent of current market observations."),
     },
   };
 }

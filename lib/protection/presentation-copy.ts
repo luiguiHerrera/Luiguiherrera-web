@@ -26,7 +26,7 @@ const labels = {
   depends: ["De qué depende", "What it depends on"],
   risk: ["Riesgo o restricción", "Risk or constraint"],
   verify: ["Por verificar", "What to verify"],
-  interpretation: ["Lectura de la decisión", "How to read this decision"],
+  interpretation: ["Observación de la decisión", "Observation on the decision"],
   assumptions: ["Ajustar hipótesis", "Adjust assumptions"],
   reset: ["Restablecer hipótesis", "Reset assumptions"],
   returnToCases: ["Volver al índice de casos", "Back to the case index"],

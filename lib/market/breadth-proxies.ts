@@ -34,7 +34,7 @@ export const breadthProxyPlan: BreadthProxy[] = [
     key: "qqqe-spy",
     label: "QQQE/SPY",
     status: "prepared",
-    description: "Queda preparado como lectura de Nasdaq equal weight cuando se integre proveedor soportado.",
+    description: "Queda preparado como observación de Nasdaq equal weight cuando se integre proveedor soportado.",
   },
 ];
 

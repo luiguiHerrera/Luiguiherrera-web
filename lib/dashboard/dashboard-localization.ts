@@ -236,7 +236,12 @@ export const dashboardEnglishCopy: Record<string,string> = {
 
 
 export function dashboardText(locale:DashboardLocale, value:string):string {
-  if(locale === 'es') return value;
+  if (locale === 'es') {
+    return value.replace(/\b[Ll]ecturas?(?=\s+del?\b)/g, (word) => {
+      if (word.endsWith('s')) return word.startsWith('L') ? 'Observaciones' : 'observaciones';
+      return word.startsWith('L') ? 'Observación' : 'observación';
+    });
+  }
   const normal = value.replace(/&amp;/g,'&');
   const exact = dashboardEnglishCopy[normal.trim()];
   if(exact !== undefined) return normal.replace(normal.trim(),exact);

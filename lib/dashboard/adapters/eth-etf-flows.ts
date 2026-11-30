@@ -325,7 +325,7 @@ function buildEthFlowsFromRows(parsed: ParsedEthFlowTable): EtfFlowsData {
     history: parsed.rows.slice(0, 30).reverse().map<BtcEtfFlowPoint>((row) => ({ date: row.date, totalNetFlow: row.totalNetFlow })),
     interpretation: {
       lookingAt: "Flujos netos publicados para ETFs spot de ETH.",
-      why: "Ayudan a separar demanda vía vehículo ETF de la lectura de precio spot ETH/USDT.",
+      why: "Ayudan a separar demanda vía vehículo ETF de la observación del precio spot ETH/USDT.",
       how: "Lectura aproximada basada en flujos netos diarios y acumulados recientes.",
       whatItDoesNotMean: "No representa una señal directa sobre el precio de ETH ni sustituye niveles estadísticos de ETH/USDT.",
     },
@@ -373,7 +373,7 @@ function buildPendingEthFlows(_reason?: string): EtfFlowsData {
     history: [],
     interpretation: {
       lookingAt: "Flujos netos publicados para ETFs spot de ETH.",
-      why: "Ayudan a separar demanda vía vehículo ETF de la lectura de precio spot ETH/USDT.",
+      why: "Ayudan a separar demanda vía vehículo ETF de la observación del precio spot ETH/USDT.",
       how: "Cuando haya parsing estable, se resumirán último flujo, ventanas acumuladas y contribución por fondo.",
       whatItDoesNotMean: "No representa una señal directa sobre el precio de ETH ni sustituye niveles estadísticos de ETH/USDT.",
     },
