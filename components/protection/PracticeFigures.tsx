@@ -39,14 +39,22 @@ export function Stack({ title, items }: { title: string; items: Datum[] }) {
   );
 }
 
-export function Waterfall({ title, items, total }: { title: string; items: (Datum & { value: number })[]; total: Datum & { value: number } }) {
-  let running = 0;
-  const spans = items.map(item => {
-    const start = running;
-    running += item.value;
-    return { ...item, start, end: running };
-  });
-  spans.push({ ...total, start: 0, end: total.value });
+type WaterfallDatum = Datum & { value: number };
+type WaterfallSegment = WaterfallDatum & { start: number; end: number };
+
+function buildWaterfallSegments(items: readonly WaterfallDatum[], total: WaterfallDatum): WaterfallSegment[] {
+  const segments: WaterfallSegment[] = [];
+  let start = 0;
+  for (const item of items) {
+    const end = start + item.value;
+    segments.push({ ...item, start, end });
+    start = end;
+  }
+  return [...segments, { ...total, start: 0, end: total.value }];
+}
+
+export function Waterfall({ title, items, total }: { title: string; items: readonly WaterfallDatum[]; total: WaterfallDatum }) {
+  const spans = buildWaterfallSegments(items, total);
   const lower = Math.min(0, ...spans.map(item => item.end));
   const width = Math.max(0, ...spans.map(item => item.end)) - lower;
   const scale = width || 1;
