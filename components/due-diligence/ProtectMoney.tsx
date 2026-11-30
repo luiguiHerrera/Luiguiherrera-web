@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { checkCopy, local, type Bilingual } from "@/lib/due-diligence/check-copy";
 import { downloadReport } from "@/lib/due-diligence/export";
 import { fraudPatterns, incidentCases, mifidTopics, responseSteps } from "@/lib/due-diligence/guides";
@@ -19,6 +19,11 @@ import styles from "./ProtectMoney.module.css";
 
 type Mode = "review" | "act";
 type Copy = (es: string, en: string) => string;
+
+function focusWorkspace(title: HTMLHeadingElement | null) {
+  title?.focus({ preventScroll: true });
+  title?.scrollIntoView({ block: "start" });
+}
 
 function Sources({ ids, locale }: { ids: readonly SourceId[]; locale: Locale }) {
   return <ul className={styles.sources}>{ids.map(id => {
@@ -263,6 +268,7 @@ export function ProtectMoney({ locale }: { locale: Locale }) {
   const resetDialog = useRef<HTMLDialogElement>(null);
   const productSelect = useRef<HTMLSelectElement>(null);
   const dimensionTitle = useRef<HTMLHeadingElement>(null);
+  const focusDimension = useRef(false);
   const priority = useRef<HTMLElement>(null);
   const result = review(context, answers);
   const dimensionIndex = dimensions.indexOf(dimension);
@@ -270,23 +276,27 @@ export function ProtectMoney({ locale }: { locale: Locale }) {
   const core = rows.filter(check => !check.follow || answers[check.follow]?.state === "discrepancy");
   const extra = rows.filter(check => !core.includes(check));
 
+  useLayoutEffect(() => {
+    if (mode) focusWorkspace(workTitle.current);
+  }, [mode]);
+
+  useLayoutEffect(() => {
+    if (!focusDimension.current) return;
+    focusDimension.current = false;
+    const heading = dimensionTitle.current;
+    heading?.focus({ preventScroll: true });
+    (priority.current ?? heading)?.scrollIntoView({ block: "nearest" });
+  }, [dimension]);
+
   function navigate(next: Dimension, moveFocus = true) {
     if (dimension === next) return;
+    focusDimension.current = moveFocus;
     setDimension(next);
-    if (!moveFocus) return;
-    window.requestAnimationFrame(() => {
-      const heading = dimensionTitle.current;
-      heading?.focus({ preventScroll: true });
-      (priority.current ?? heading)?.scrollIntoView({ block: "nearest" });
-    });
   }
 
   function show(next: Mode) {
-    setMode(next);
-    window.requestAnimationFrame(() => {
-      workTitle.current?.focus({ preventScroll: true });
-      workTitle.current?.scrollIntoView({ block: "start" });
-    });
+    if (next === mode) focusWorkspace(workTitle.current);
+    else setMode(next);
   }
 
   function updateContext(next: Context) {

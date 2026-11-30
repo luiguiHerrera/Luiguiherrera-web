@@ -64,7 +64,12 @@ for (const engine of browsers) {
       const select = (id, value) => page.locator(id).selectOption(value);
       const row = id => page.locator(`[data-check="${id}"]`);
       const choose = (id, value) => row(id).locator("select").selectOption(value);
-      const display = panel => page.locator(`[data-path="${panel}"]`).press("Enter");
+      const display = async panel => {
+        await page.locator(`[data-path="${panel}"]`).press("Enter");
+        await page.waitForFunction(selected =>
+          document.querySelector(`[data-path="${selected}"]`)?.getAttribute("aria-pressed") === "true" &&
+          document.activeElement?.id === "dd-work-title", panel);
+      };
       const readTotal = async name => Number(await page.locator(`[data-report] dl > div[data-tone="${name}"] dd`).innerText());
       const open = async id => {
         const button = page.locator(`[data-dimension="${id}"]`);
