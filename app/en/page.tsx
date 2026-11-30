@@ -35,7 +35,7 @@ const entryways = [
   {
     title: "What financial decision am I weighing?",
     label: "04",
-    href: "/en/protection",
+    href: "/en/financial-decision-simulator",
     description: "Decisions and margin for error.",
   },
   {

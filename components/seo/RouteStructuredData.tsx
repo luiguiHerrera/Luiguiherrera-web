@@ -48,7 +48,7 @@ Object.assign(enRoutes, {
   "/en/debt": { name: "Debt management", description: "Educational tool for comparing debt payments, avalanche, snowball, monthly cash flow and extra payments.", kind: "application", category: "FinanceApplication" },
   "/en/diagnostic": { name: "Investor diagnostic", description: "Educational diagnostic for organizing horizon, liquidity, experience, behavior and capacity to take risk.", kind: "application", category: "FinanceApplication" },
   "/en/investor": { name: "Investor area", description: "Educational path to market and research tools.", kind: "page" },
-  "/en/protection": { name: "Financial decision simulator", description: "Educational financial-decision simulator covering liquidity, debt, products, real estate, ETFs and portfolios.", kind: "application", category: "FinanceApplication" },
+  "/en/financial-decision-simulator": { name: "Financial decision simulator", description: "Educational financial-decision simulator covering liquidity, debt, products, real estate, ETFs and portfolios.", kind: "application", category: "FinanceApplication" },
   "/en/protect-your-money": { name: "Money warning signs", description: "Educational red-flag checklist for reviewing an entity, product or investment proposal.", kind: "application", category: "FinanceApplication" },
   "/en/dashboard": { name: "Market Regime Dashboard", description: "Educational dashboard organizing market regime, volatility, rotation, breadth, BTC ETF flows and a GLD proxy.", kind: "application", category: "EducationalApplication" },
   "/en/weekly-report": { name: "Weekly market report", description: "Multi-asset market-report archive.", kind: "collection" },

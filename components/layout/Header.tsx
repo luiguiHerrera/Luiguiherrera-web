@@ -24,7 +24,7 @@ const navHrefs = {
     start: "/en/start",
     investor: "/en/investor",
     research: "/en/research",
-    protection: "/en/protection",
+    protection: "/en/financial-decision-simulator",
     resources: "/en/resources",
     about: "/en/about",
   },
@@ -188,7 +188,7 @@ function pathMatches(pathname: string, href: string) {
 
 const personalFinancePaths = {
   es: ["/empezar", "/presupuesto", "/deudas", "/diagnostico", "/simuladordedecisiones", "/protege-tu-dinero"],
-  en: ["/en/start", "/en/budget", "/en/debt", "/en/diagnostic", "/en/protection", "/en/protect-your-money"],
+  en: ["/en/start", "/en/budget", "/en/debt", "/en/diagnostic", "/en/financial-decision-simulator", "/en/protect-your-money"],
 } as const;
 
 function HeaderForPathname({ pathname }: { pathname: string }) {

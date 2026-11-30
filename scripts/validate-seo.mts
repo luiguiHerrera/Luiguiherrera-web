@@ -33,8 +33,8 @@ const expectedStaticRoutes = [
   "/en/portfolio-fragility",
   "/inversionista",
   "/en/investor",
-  "/proteccion",
-  "/en/protection",
+  "/simuladordedecisiones",
+  "/en/financial-decision-simulator",
   "/protege-tu-dinero",
   "/en/protect-your-money",
   "/dashboard",
@@ -63,6 +63,15 @@ const expectedStaticRoutes = [
 ] as const;
 
 const errors: string[] = [];
+const redirects = await nextConfig.redirects?.() ?? [];
+for (const [source, destination] of [
+  ["/proteccion", "/simuladordedecisiones"],
+  ["/en/protection", "/en/financial-decision-simulator"],
+]) {
+  if (!redirects.some((rule) => rule.source === source && rule.destination === destination && "permanent" in rule && rule.permanent)) {
+    errors.push(`Missing permanent redirect from ${source} to ${destination}`);
+  }
+}
 const reportPathnames = marketReports.map(reportHref);
 const staticPathnames = seoRouteDefinitions.map(({ pathname }) => pathname);
 const pathnames = [

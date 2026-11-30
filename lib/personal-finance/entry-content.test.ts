@@ -35,7 +35,7 @@ const routeFiles = new Map([
   ["/en/budget", "app/en/budget/page.tsx"],
   ["/en/debt", "app/en/debt/page.tsx"],
   ["/en/diagnostic", "app/en/diagnostic/page.tsx"],
-  ["/en/protection", "app/en/protection/page.tsx"],
+  ["/en/financial-decision-simulator", "app/en/financial-decision-simulator/page.tsx"],
   ["/en/protect-your-money", "app/en/protect-your-money/page.tsx"],
   ["/en/investor", "app/en/investor/page.tsx"],
 ]);
@@ -185,7 +185,7 @@ test("contains exactly two bridge resources and one subordinate market continuat
     },
     en: {
       titles: ["Financial decision simulator", "Protect your money"],
-      routes: ["/en/protection", "/en/protect-your-money"],
+      routes: ["/en/financial-decision-simulator", "/en/protect-your-money"],
       continuation: ["Know the market →", "/en/investor"],
     },
   } as const;

@@ -8,7 +8,7 @@ export const bilingualRoutePairs = [
   { es: "/diagnostico", en: "/en/diagnostic" },
   { es: "/inversionista", en: "/en/investor" },
   { es: "/fragilidad-de-portafolio", en: "/en/portfolio-fragility" },
-  { es: "/simuladordedecisiones", en: "/en/protection" },
+  { es: "/simuladordedecisiones", en: "/en/financial-decision-simulator" },
   { es: "/protege-tu-dinero", en: "/en/protect-your-money" },
   { es: "/dashboard", en: "/en/dashboard" },
   { es: "/analisisyperpectivas", en: "/en/reports" },

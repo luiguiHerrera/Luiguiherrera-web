@@ -29,6 +29,7 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: "/proteccion", destination: "/simuladordedecisiones", permanent: true },
+      { source: "/en/protection", destination: "/en/financial-decision-simulator", permanent: true },
       { source: "/informes", destination: "/analisisyperpectivas", permanent: true },
       { source: "/niveles-estadisticos", destination: "/analisiscuantitativo", permanent: true },
       { source: "/en/statistical-levels", destination: "/en/quantitative-analysis", permanent: true },

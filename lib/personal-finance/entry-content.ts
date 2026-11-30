@@ -313,7 +313,7 @@ export const personalFinanceEntryContent: Record<PersonalFinanceLocale, Personal
           title: "Financial decision simulator",
           description: "Test scenarios before committing capital.",
           cta: "Practice a decision →",
-          href: "/en/protection",
+          href: "/en/financial-decision-simulator",
         },
         {
           title: "Protect your money",

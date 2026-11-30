@@ -18,7 +18,7 @@ export const en = {
       { href: "/en/diagnostic?mode=complete", label: "Full diagnostic", shortLabel: "Full", description: "Deeper assessment across capacity, goals, behavior and consistency." },
       { href: "/en/budget", label: "Personal budget", shortLabel: "Budget", description: "Organize income, expenses, protection, enjoyment, investing, and growth." },
       { href: "/en/debt", label: "Debt management", shortLabel: "Debt", description: "Check whether your debt is competing with cash flow and your ability to invest." },
-      { href: "/en/protection", label: "Financial decision simulator", shortLabel: "Simulator", description: "Short cases to train better questions before putting money at risk." },
+      { href: "/en/financial-decision-simulator", label: "Financial decision simulator", shortLabel: "Simulator", description: "Short cases to train better questions before putting money at risk." },
       { href: "/en/protect-your-money", label: "Money warning signs", shortLabel: "Warnings", description: "Red flags before committing capital." },
     ],
     investorItems: [
@@ -37,7 +37,7 @@ export const en = {
       { href: "/en/diagnostic?mode=complete", label: "Full diagnostic", shortLabel: "Full", description: "A deeper block-by-block assessment across capacity, goals and behavior." },
     ],
     protectionItems: [
-      { href: "/en/protection", label: "Financial decision simulator", shortLabel: "Simulator", description: "Short cases to train better questions before putting money at risk." },
+      { href: "/en/financial-decision-simulator", label: "Financial decision simulator", shortLabel: "Simulator", description: "Short cases to train better questions before putting money at risk." },
       { href: "/en/protect-your-money", label: "Money warning signs", shortLabel: "Warnings", description: "Practical red flags before reviewing an entity, product or proposal." },
     ],
     resourcesItems: [

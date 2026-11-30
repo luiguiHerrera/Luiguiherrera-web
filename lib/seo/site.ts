@@ -163,7 +163,7 @@ const seoRouteContent: readonly Omit<SeoRouteDefinition, "alternatePathname">[] 
       "Simulador educativo de decisiones financieras para revisar deuda, productos con referidos, finca raíz, ETF, portafolio familiar y señales de alerta antes de invertir.",
   },
   {
-    pathname: "/en/protection",
+    pathname: "/en/financial-decision-simulator",
     language: "en",
     title: "Financial decision simulator | Risk protection",
     description:
