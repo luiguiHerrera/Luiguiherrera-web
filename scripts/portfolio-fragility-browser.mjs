@@ -17,8 +17,10 @@ await mkdir(output, { recursive: true });
 async function click(page, name, scope = "[data-pfl-locale]") {
   await page.locator(scope).getByRole("button", { name }).click();
 }
-async function module(page, id) {
-  await page.locator(`[data-pfl-module="${id}"]`).click();
+async function module(page, id, keyboard = false) {
+  const control = page.locator(`[data-pfl-module="${id}"]`);
+  if (keyboard) await control.press("Enter");
+  else await control.click();
   await page.locator("#" + id).waitFor();
   assert.equal(await page.locator(`[data-pfl-module="${id}"]`).getAttribute("aria-current"), "location");
   assert.equal(await page.evaluate(() => document.activeElement.id), `${id}-title`);
@@ -241,8 +243,11 @@ async function run(page, engine, width, locale) {
   assert.equal(await note.inputValue(), marker + "_NOTE");
   assert.match(await page.locator("#history-import").innerText(), /weekly\.csv/);
   await page.goBack();
+  await page.waitForURL(url => url.pathname === paths[locale]);
   await page.waitForFunction((lang) => document.documentElement.lang === lang, locale);
-  await module(page, "premortem");
+  // Browser history can restore the scroll position after the locale has rendered.
+  // Activate by keyboard so this check also covers navigation after Back.
+  await module(page, "premortem", true);
   assert.equal(await note.inputValue(), `${marker}_NOTE`);
 
   await click(page, /Try the synthetic example|Probar el ejemplo sintético|Cargar.*sintético/i);
