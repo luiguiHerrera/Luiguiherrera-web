@@ -8,7 +8,7 @@ const playwright = requireTool("playwright");
 const axe = requireTool("axe-core");
 const origin = process.env.PFL_URL ?? "http://127.0.0.1:3171";
 const output = process.env.PFL_REPORT_DIR ?? "pfl-browser-report";
-const widths = [1920, 1440, 768, 390, 375];
+const widths = process.env.PFL_TEST_WIDTH ? [Number(process.env.PFL_TEST_WIDTH)] : [1920, 1440, 768, 390, 375];
 const paths = { es: "/fragilidad-de-portafolio", en: "/en/portfolio-fragility" };
 const marker = "PFL_PRIVATE_021862";
 const results = [];
@@ -250,7 +250,7 @@ for (const engine of engines) {
         const result = await run(page, engine, width, locale);
         results.push({ ...result, status: "passed" });
       } catch (error) {
-        results.push({ engine, width, locale, status: "failed", error: String(error) });
+        results.push({ engine, width, locale, status: "failed", error: error instanceof Error ? error.stack ?? error.message : String(error) });
         if (results.filter((row) => row.status === "failed").length <= 2) {
           await page.screenshot({ path: `${output}/failure-${engine}-${locale}-${width}.png`, fullPage: true }).catch(() => {});
         }
