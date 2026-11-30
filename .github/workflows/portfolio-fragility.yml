@@ -10,32 +10,52 @@ permissions:
 jobs:
   quantitative:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - name: Check out the audited Python candidate
+        uses: actions/checkout@v4
+        with:
+          repository: luiguiHerrera/portfolio-fragility-lab
+          ref: 35284e9a5d59489e2bc449bccd98f91c52695598
+          path: audit-python
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Verify the frozen digest and existing TypeScript contract
+      - name: Verify the exact revisions, frozen fixtures and candidate fixtures
         run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/pfl-quantitative"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C audit-python rev-parse HEAD)" = "35284e9a5d59489e2bc449bccd98f91c52695598"
           echo "258ed43a62d88b1f568c0a8bafdbe9f2cc7e7a737a82b8f264bb9a5fa9cb42f6  lib/portfolio-fragility/fixtures/pfl-conformance-fixture-contract-v0.1.json" | sha256sum -c -
           echo "7688d3fa63fb0b81503c0a8c3cdc3bb92858268d50e4c5f6c0a996b7eefcc9ec  lib/portfolio-fragility/fixtures/pfl-observed-metrics-0.1.0-rc.1.json" | sha256sum -c -
-          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test lib/portfolio-fragility/*.test.ts
-      - name: Compare with the independent 10,000-portfolio NumPy oracle
+          cmp lib/portfolio-fragility/fixtures/pfl-conformance-fixture-contract-v0.1.json audit-python/fixtures/contracts/pfl-conformance-fixture-contract-v0.1.json
+          cmp lib/portfolio-fragility/fixtures/pfl-observed-metrics-0.1.0-rc.1.json audit-python/fixtures/contracts/pfl-observed-metrics-0.1.0-rc.1.json
+          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test lib/portfolio-fragility/*.test.ts | tee "$RUNNER_TEMP/pfl-quantitative/typescript-tests.tap"
+          PYTHONPATH=audit-python/src python -B -m unittest discover -s audit-python/tests -v 2>&1 | tee "$RUNNER_TEMP/pfl-quantitative/python-tests.txt"
+          PYTHONPATH=audit-python/src python -B -m portfolio_fragility.conformance audit-python/fixtures/contracts/pfl-conformance-fixture-contract-v0.1.json > "$RUNNER_TEMP/pfl-quantitative/python-conformance.json"
+      - name: Run the NumPy oracle, pinned Python, TypeScript and the prior web engine
         run: |
+          set -euo pipefail
+          export PYTHONPATH="$GITHUB_WORKSPACE/audit-python/src"
           python -m pip install 'numpy==1.26.4'
           python -B scripts/portfolio-fragility-oracle.py > "$RUNNER_TEMP/pfl-oracle.jsonl"
+          python -B audit-python/scripts/check_observed_metrics_oracle.py "$RUNNER_TEMP/pfl-oracle.jsonl" > "$RUNNER_TEMP/pfl-quantitative/python-oracle.json"
+          python -B scripts/portfolio-fragility-python-cross.py "$RUNNER_TEMP/pfl-oracle.jsonl" > "$RUNNER_TEMP/pfl-python.jsonl"
           git fetch --depth=1 origin 32476dfbd36860e38b775d1c60e3a06280941705
+          test "$(git rev-parse FETCH_HEAD)" = "32476dfbd36860e38b775d1c60e3a06280941705"
           git show FETCH_HEAD:lib/portfolio-fragility/engine.ts > "$RUNNER_TEMP/pfl-baseline-engine.ts"
-          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/portfolio-fragility-quantitative.mjs "$RUNNER_TEMP/pfl-oracle.jsonl" "$RUNNER_TEMP/pfl-baseline-engine.ts" > "$RUNNER_TEMP/pfl-quantitative.json"
-          cat "$RUNNER_TEMP/pfl-quantitative.json"
+          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/portfolio-fragility-quantitative.mjs "$RUNNER_TEMP/pfl-oracle.jsonl" "$RUNNER_TEMP/pfl-baseline-engine.ts" "$RUNNER_TEMP/pfl-python.jsonl" | tee "$RUNNER_TEMP/pfl-quantitative/cross-language.json"
       - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
         with:
           name: pfl-quantitative
-          path: ${{ runner.temp }}/pfl-quantitative.json
+          path: ${{ runner.temp }}/pfl-quantitative
 
   browser:
     runs-on: ubuntu-latest

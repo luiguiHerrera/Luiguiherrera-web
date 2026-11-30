@@ -10,8 +10,9 @@ import { activeHistory, hasUnanalyzedChanges, initialSession, scenarioMultiplier
 import { type PortfolioPreview } from "@/lib/portfolio-fragility/holdings-input";
 import { absoluteUrl, getSeoRoute } from "@/lib/seo/site";
 import { p0Copy, type P0Copy } from "./copy";
+import { CANDIDATE_SHA256, CONFORMANCE_SHA256, type ExportContext } from "@/lib/portfolio-fragility/export-csv";
 import { OBSERVED_METRICS_VERSION } from "@/lib/portfolio-fragility/observed-metrics";
-import { visualText } from "./LabVisuals";
+import { ExportScope, visualText } from "./LabVisuals";
 import { Behaviour, Comparisons, Composition, DirectStressVisual, Evidence, Matrix, ObservedPath, PairedWeights, ReviewTable, RiskBreakdown } from "./LabModules";
 import styles from "./LabVisuals.module.css";
 
@@ -29,8 +30,10 @@ const button = "inline-flex min-h-11 min-w-11 items-center justify-center rounde
 const field = "min-h-11 min-w-0 w-full rounded border border-line bg-white px-3 py-2 text-base text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-petrol";
 const details = "mt-3 text-sm leading-6 text-muted [&_summary]:min-h-11 [&_summary]:cursor-pointer [&_summary]:py-2 [&_summary]:font-semibold";
 
-function Section({ id, title, children, hidden }: { id: string; title: string; children: React.ReactNode; hidden?: boolean }) {
-  return <section id={id} hidden={hidden} aria-labelledby={`${id}-title`} className="min-w-0 scroll-mt-24 border-t border-line py-8"><h2 id={`${id}-title`} tabIndex={-1} className={styles.sectionHeading + " scroll-mt-24 text-3xl text-ink focus:outline-petrol lg:scroll-mt-36"}>{title}</h2><div className="mt-5 space-y-4">{children}</div></section>;
+function Section({ id, title, children, hidden, deferred, exportContext }: {
+  id: string; title: string; children: React.ReactNode; hidden?: boolean; deferred?: boolean; exportContext?: ExportContext;
+}) {
+  return <section id={id} hidden={hidden} aria-labelledby={`${id}-title`} className="min-w-0 scroll-mt-24 border-t border-line py-8"><h2 id={`${id}-title`} tabIndex={-1} className={styles.sectionHeading + " scroll-mt-24 text-3xl text-ink focus:outline-petrol lg:scroll-mt-36"}>{title}</h2><div className="mt-5 space-y-4">{!deferred && <ExportScope.Provider value={exportContext ?? null}>{children}</ExportScope.Provider>}</div></section>;
 }
 function Metric({ label, value, detail }: { label: string; value: string; detail?: string }) {
   return <div className={card}><p className="text-xs font-semibold text-muted">{label}</p><p className="mt-2 break-words text-2xl font-semibold text-ink">{value}</p>{detail && <p className="mt-2 text-sm leading-6 text-muted">{detail}</p>}</div>;
@@ -85,6 +88,7 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
   const readToken = useRef(0);
   const fileReader = useRef<FileReader | null>(null);
   const [module, setModule] = useState<Module>("first-insight");
+  const [visited, setVisited] = useState<ReadonlySet<Module>>(() => new Set(["first-insight"]));
   const [notes, setNotes] = useState(["", "", "", ""]);
   const nextFocus = useRef<string | null>(null);
 
@@ -168,6 +172,55 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
   const pendingScenario = state.scenario.applied && (JSON.stringify(state.scenario.shocks) !== JSON.stringify(state.scenarioDraft.shocks) || JSON.stringify(state.scenario.positionMultipliers ?? {}) !== JSON.stringify(state.scenarioDraft.positionMultipliers ?? {}) || state.scenario.multiplier !== state.scenarioDraft.multiplier || state.scenario.lambda !== state.scenarioDraft.lambda);
   const activeIds = new Set(n?.asset_ids ?? []); const loadedIds = [...new Set(history.map((r) => r.assetId))];
   const missingIds = [...activeIds].filter((id) => !loadedIds.includes(id)); const inactiveIds = loadedIds.filter((id) => !activeIds.has(id));
+  const context = useMemo(() => {
+    const composition = n?.asset_ids.map((asset, i) => ({ asset, weight: n.normalized_weights[i] }));
+    const portfolioNature = state.portfolioSource === "demo" ? "SYNTHETIC" : "WEIGHTS_ONLY";
+    const nature = synthetic ? "SYNTHETIC" : history.length ? "USER_LOCAL" : portfolioNature;
+    const series = new Map<string, typeof history[number]>();
+    for (const row of history) if (!series.has(row.assetId)) series.set(row.assetId, row);
+    const metadata = [...series.values()].map(row => ({
+      asset: row.assetId, currency: row.currency, return_basis: row.returnBasis, frequency: row.frequency ?? null,
+      calendar: row.calendar ?? null, source: row.source, provenance: row.provenance,
+    }));
+    const shocks = n && state.scenario.applied ? scenarioValues(state.scenario, n.asset_ids) : null;
+    const multipliers = n && state.scenario.applied ? scenarioMultipliers(state.scenario, n.asset_ids) : null;
+    const appliedStress = n && shocks && multipliers ? {
+      shocks: Object.fromEntries(n.asset_ids.map((id, i) => [id, shocks[i]])),
+      volatility_multipliers: Object.fromEntries(n.asset_ids.map((id, i) => [id, multipliers[i]])),
+      convergence: state.scenario.lambda,
+    } : undefined;
+    const shared: Omit<ExportContext, "module"> = {
+      nature, portfolioNature, composition,
+      currency: evidence?.currency, basis: evidence?.basis,
+      frequency: [...new Set(metadata.map(row => row.frequency))],
+      calendar: [...new Set(metadata.map(row => row.calendar))],
+      provenance: metadata,
+      estimation: evidence?.count ? { start: evidence.start, end: evidence.end, returns_used: evidence.count, annualization: 252,
+        candidate_returns: evidence.candidateCount, excluded_returns: evidence.excludedCount, intervals: evidence.sample } : undefined,
+      trajectory: evidence ? { start: evidence.pathStart, end: evidence.pathEnd, valuations: evidence.pathCount } : undefined,
+      limitations: [...(synthetic ? ["SYNTHETIC history; not market evidence."] : []),
+        ...(h?.status === "UNAVAILABLE" ? [h.reason_code] : h?.status === "OK" && h.covariance.status === "UNAVAILABLE" ? [h.covariance.reason_code] : []),
+        ...(evidence?.lowSample ? ["LOW_SAMPLE"] : [])],
+    };
+    const alternateWeights = experiment?.changed.status === "OK" ? experiment.changed.normalized_weights : null;
+    return {
+      review: { module: "NORMALIZATION", nature: "WEIGHTS_ONLY", composition: state.preview?.rows.map(row => ({ asset: row.assetId, weight: row.normalized })) },
+      capital: { module: "COMPOSITION", nature: portfolioNature, composition },
+      history: { ...shared, module: "HISTORY" },
+      risk: { ...shared, module: "RISK" },
+      stress: { ...shared, module: "STRESS", hypothetical: true, stress: appliedStress },
+      experiment: { ...shared, module: "EXPERIMENT", hypothetical: true, stress: appliedStress, experiment: appliedExperiment ? {
+        ...appliedExperiment, target_weight: appliedExperiment.operation === "change" ? appliedExperiment.target / 100 : 0,
+        result: alternateWeights ? n?.asset_ids.map((asset,i) => ({asset,weight: alternateWeights[i]})) : undefined,
+      } : undefined },
+      replay: { ...shared, module: "REPLAY", estimation: undefined, trajectory: undefined,
+        currency: replay?.status === "OK" ? replay.reporting_currency as string : shared.currency,
+        basis: replay?.status === "OK" ? replay.return_basis as string : shared.basis,
+        replay: replay?.status === "OK" ? { episode: replay.replay_window_id, requested: replay.requested_window,
+          effective: replay.aligned_window, valuations: replay.observation_count } : undefined,
+        limitations: replay?.status === "OK" ? replay.limitations as string[] : shared.limitations },
+    } satisfies Record<string, ExportContext>;
+  }, [n, state.portfolioSource, state.preview, state.scenario, history, synthetic, evidence, h, appliedExperiment, experiment, replay]);
   const badge = synthetic ? <p className="rounded border border-brass/40 bg-[#fbf5e8] p-3 text-xs font-bold text-ink">{t.synthetic}</p> : null;
 
   function preview() {
@@ -182,6 +235,7 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
   }
   function jump(next: Module) {
     const id = `${next}-title`;
+    if (!visited.has(next)) setVisited(current => new Set([...current, next]));
     const heading = next === module ? document.getElementById(id) : null;
     if (heading) {
       focusTarget(heading);
@@ -200,6 +254,7 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
     dispatch({ type: "end-session", locale });
     setNotes(["", "", "", ""]);
     setModule("first-insight");
+    setVisited(new Set(["first-insight"]));
   }
   async function upload(file?: File) {
     if (!file) return;
@@ -240,7 +295,7 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
     </section>
 
     <div className="sr-only" role="status" aria-live="polite">{state.preview && state.preview !== state.committed ? t.previewAnnouncement : state.committed ? t.readyAnnouncement : ""}</div>
-    {state.preview && <Section id="pfl-preview" title={t.previewTitle}>
+    {state.preview && <Section id="pfl-preview" title={t.previewTitle} exportContext={context.review}>
       <ReviewTable preview={state.preview} locale={locale} f={f} />
       <Normalization preview={state.preview} t={t} f={f} />
     </Section>}
@@ -253,12 +308,12 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
         <button type="button" data-pfl-module="premortem" aria-current={module === "premortem" ? "location" : undefined} onClick={() => jump("premortem")}>{t.premortem}</button>
         {synthetic && <span className={styles.synthetic + " self-center px-2 text-xs font-semibold"}>{v.synthetic}</span>}
       </nav>
-      <Section id="first-insight" title={t.first} hidden={module !== "first-insight"}>
+      <Section id="first-insight" exportContext={context.capital} deferred={!visited.has("first-insight")} title={t.first} hidden={module !== "first-insight"}>
         <p className="text-xs font-semibold uppercase tracking-wide text-muted">{state.portfolioSource === "demo" ? t.demoPortfolio : t.personal}</p>{badge}
         <div className="grid gap-3 sm:grid-cols-3">
-          <Metric label={t.largest} value={largest.ids.join(" / ") + " · " + f.pct(largest.weight)} />
-          <Metric label={t.effective} value={f.number(capital.effective_holdings)} />
-          <Metric label={t.hhi} value={f.hhi(capital.hhi)} />
+          <Metric label={t.largest} value={largest.ids.join(" / ") + " · " + f.visiblePct(largest.weight)} />
+          <Metric label={t.effective} value={f.visible(capital.effective_holdings)} />
+          <Metric label={t.hhi} value={f.ratio(capital.hhi)} />
         </div>
         <Composition ids={n.asset_ids} weights={n.normalized_weights} effective={capital.effective_holdings} hhi={capital.hhi} locale={locale} f={f} />
         <details className={details}><summary>{t.technical}</summary><p>{t.hhiExplanation}</p><p>{t.effectiveExplanation}</p><p>{t.capitalEvidence}</p>
@@ -266,40 +321,41 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
         </details>
       </Section>
 
-      <Section id="history-import" title={t.history} hidden={module !== "history-import"}><label htmlFor="pfl-history" className="block text-sm font-semibold">{t.addHistory}</label><input className="block min-h-11 w-full min-w-0 text-sm file:mr-2 file:min-h-11 file:rounded file:border-0 file:bg-petrol file:px-3 file:text-white" id="pfl-history" type="file" accept=".csv,text/csv" aria-describedby="pfl-history-help" onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ""; }} /><p id="pfl-history-help" className="text-sm leading-6 text-muted">{t.historyHint}</p><p className="text-sm leading-6">{t.historyLimit}</p><p className="text-sm leading-6">{t.calendarHelp}</p><p className="text-sm leading-6">{t.inputLimits}</p><div role="status" className="text-sm leading-6">{state.loading ? t.loading : state.historyNotice ? t[state.historyNotice] : ""}</div>{state.loading && <button className={button} type="button" onClick={() => { invalidateRead(); dispatch({ type: "cancel-import" }); }}>{t.cancelImport}</button>}{state.importError && <div role="alert" className="rounded border border-red-300 p-3 text-sm text-red-800"><p>{t.importRejected}</p><p>{state.importError.row ? `${t.line} ${state.importError.row} · ` : ""}{state.importError.field ? `${state.importError.field} · ` : ""}{t.invalidCsv[state.importError.code]}</p></div>}
+      <Section id="history-import" exportContext={context.history} deferred={!visited.has("history-import")} title={t.history} hidden={module !== "history-import"}><label htmlFor="pfl-history" className="block text-sm font-semibold">{t.addHistory}</label><input className="block min-h-11 w-full min-w-0 text-sm file:mr-2 file:min-h-11 file:rounded file:border-0 file:bg-petrol file:px-3 file:text-white" id="pfl-history" type="file" accept=".csv,text/csv" aria-describedby="pfl-history-help" onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ""; }} /><p id="pfl-history-help" className="text-sm leading-6 text-muted">{t.historyHint}</p><p className="text-sm leading-6">{t.historyLimit}</p><p className="text-sm leading-6">{t.calendarHelp}</p><p className="text-sm leading-6">{t.inputLimits}</p><div role="status" className="text-sm leading-6">{state.loading ? t.loading : state.historyNotice ? t[state.historyNotice] : ""}</div>{state.loading && <button className={button} type="button" onClick={() => { invalidateRead(); dispatch({ type: "cancel-import" }); }}>{t.cancelImport}</button>}{state.importError && <div role="alert" className="rounded border border-red-300 p-3 text-sm text-red-800"><p>{t.importRejected}</p><p>{state.importError.row ? `${t.line} ${state.importError.row} · ` : ""}{state.importError.field ? `${state.importError.field} · ` : ""}{t.invalidCsv[state.importError.code]}</p></div>}
         {state.historyKind === "local" && state.importedHistory && <p className="text-sm">{t.imported}: {state.importedHistory.name}</p>}{state.portfolioSource === "demo" && state.importedHistory && state.historyNotice !== "storedPersonal" && <p className="text-sm">{t.storedPersonal}</p>}
         {!!history.length && <div className={card + " space-y-2 text-sm"}><p>{t.activeSeries}: {loadedIds.filter((id) => activeIds.has(id)).join(" · ") || t.noMissing}</p><p>{t.missingSeries}: {missingIds.join(" · ") || t.noMissing}</p>{!!inactiveIds.length && <p>{t.inactiveSeries}: {inactiveIds.join(" · ")}</p>}<button className={button + " mt-2"} type="button" onClick={() => { invalidateRead(); dispatch({ type: "clear-history" }); }}>{t.clear}</button></div>}
         {historyFailure && <Limitation reason={historyFailure} t={t} supplied={!!history.length} />}
-        <Evidence ids={n.asset_ids} history={history} qualified={!!covariance} synthetic={synthetic} locale={locale} f={f} />
+        <Evidence ids={n.asset_ids} history={history} qualified={!!covariance} synthetic={synthetic} sample={evidence?.sample ?? []} locale={locale} f={f} />
         <Behaviour ids={n.asset_ids} weights={n.normalized_weights} sigma={covariance?.volatility_annual} count={covariance?.observation_count} clusters={group?.clusters} locale={locale} f={f} />
         {badge}
         {pairs && <Matrix ids={n.asset_ids} matrix={pairs.matrix} title={v.correlation} filename="pfl-correlation" locale={locale} f={f} />}
         {evidence && <details className={details}><summary>{t.provenance}</summary>
-          <p>{t.sample} · {evidence.start ?? "—"} → {evidence.end ?? "—"} · {evidence.count} / {evidence.candidateCount} {t.availableReturns}</p>
+          <p data-pfl-sample-counts>{locale === "es" ? "Valoraciones / retornos candidatos / utilizados / excluidos por huecos" : "Valuations / candidate returns / used returns / excluded across gaps"} · {evidence.pathCount} / {evidence.candidateCount} / {evidence.count} / {evidence.excludedCount ?? "—"}</p>
+          <p>{t.sample} · {evidence.count ? `${evidence.start} → ${evidence.end} · ${v.annualized}` : t.unavailable}</p>
           <p>{t.basis} · {evidence.currency} · {t.totalReturn}</p><p>{t.source} · {evidence.sources.map(sourceLabel).join(" · ")}</p>
           {evidence.provenance.map(source => <p key={source}>{source}</p>)}
           {evidence.gaps.length > 0 && <p>{t.gaps} · {evidence.gaps.join(", ")}</p>}
           {evidence.lowSample && <p>{t.lowSample}</p>}
         </details>}
       </Section>
-      {h?.status === "OK" && <Section id="observed-path" title={t.pathTitle} hidden={module !== "history-import"}>
+      {h?.status === "OK" && <Section id="observed-path" exportContext={context.history} deferred={!visited.has("history-import")} title={t.pathTitle} hidden={module !== "history-import"}>
         <p className="text-sm leading-6">{t.pathModel}</p>
         {h.path.status === "OK" ? <>
-          <p className="text-sm">{t.pathWindow} · {evidence?.pathStart} → {evidence?.pathEnd} · {evidence?.pathCount} {t.observations}</p>
+          <p className="text-sm">{t.pathWindow} · {evidence?.pathStart} → {evidence?.pathEnd} · {evidence?.pathCount} {v.valuations}</p>
           <ObservedPath key={state.historyKind + ":" + h.dates.join("|")} dates={h.dates} wealth={h.path.wealth as number[]} drawdown={drawdown} locale={locale} f={f} synthetic={synthetic} />
-          {!drawdown && <p className="text-sm">{t.drawdown} · {t.unavailable} ({t.observations}: 3)</p>}
+          {!drawdown && <p className="text-sm">{t.drawdown} · {t.unavailable} ({v.valuations}: 3)</p>}
         </> : <Limitation reason={h.path} t={t} supplied={!!history.length} />}
       </Section>}
-      <Section id="risk" title={t.riskTitle} hidden={module !== "risk"}>{badge}<p className="text-sm leading-6">{t.riskModel}</p>
+      <Section id="risk" exportContext={context.risk} deferred={!visited.has("risk")} title={t.riskTitle} hidden={module !== "risk"}>{badge}<p className="text-sm leading-6">{t.riskModel}</p>
         {covariance ? <RiskBreakdown locale={locale} f={f} ids={n.asset_ids} weights={n.normalized_weights} sigma={covariance.volatility_annual}
           marginal={value(metrics?.marginal) ?? undefined} component={value(metrics?.component) ?? undefined}
           contribution={value(metrics?.percentage) ?? undefined} vol={volatility} ratio={ratio}
-          window={evidence && evidence.count ? `${evidence.start} → ${evidence.end} · ${evidence.count} ${t.observations}` : undefined} />
+          window={evidence && evidence.count ? `${evidence.start} → ${evidence.end} · ${evidence.count} ${t.availableReturns}` : undefined} />
           : <Limitation t={t} supplied={!!history.length} reason={h?.status === "UNAVAILABLE" ? h : h?.status === "OK" && h.covariance.status === "UNAVAILABLE" ? h.covariance : null} />}
         <details className={details}><summary>{t.technical}</summary><p>{t.riskExplanation}</p><p>{t.pathModel}</p></details>
       </Section>
 
-      <Section id="stress" title={t.stress} hidden={module !== "stress"}><p className="font-semibold text-brass">{t.hypothetical}</p>{badge}<p className="text-sm">{t.neutral}</p><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{n.asset_ids.map((id) => <label className="text-sm" key={id}>{id} · {t.shock}<input data-shock={id} className={field + " mt-2"} type="text" inputMode="decimal" value={state.scenarioDraft.shocks[id] ?? "0"} onChange={(e) => dispatch({ type: "scenario-draft", scenario: { ...state.scenarioDraft, shocks: { ...state.scenarioDraft.shocks, [id]: e.target.value } } })} /></label>)}</div><div className="grid gap-3 sm:grid-cols-2"><label className="text-sm">{t.volMultiplier}: {f.multiplier(state.scenarioDraft.multiplier)}<input className="block min-h-11 w-full accent-petrol" type="range" min="0" max="3" step="0.05" value={state.scenarioDraft.multiplier} onChange={(e) => dispatch({ type: "scenario-draft", scenario: { ...state.scenarioDraft, multiplier: Number(e.target.value) } })} /></label><label className="text-sm">{t.convergence}: {f.pct(state.scenarioDraft.lambda)}<input className="block min-h-11 w-full accent-petrol" type="range" min="0" max="1" step="0.05" value={state.scenarioDraft.lambda} onChange={(e) => dispatch({ type: "scenario-draft", scenario: { ...state.scenarioDraft, lambda: Number(e.target.value) } })} /></label></div>
+      <Section id="stress" exportContext={context.stress} deferred={!visited.has("stress")} title={t.stress} hidden={module !== "stress"}><p className="font-semibold text-brass">{t.hypothetical}</p>{badge}<p className="text-sm">{t.neutral}</p><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{n.asset_ids.map((id) => <label className="text-sm" key={id}>{id} · {t.shock}<input data-shock={id} className={field + " mt-2"} type="text" inputMode="decimal" value={state.scenarioDraft.shocks[id] ?? "0"} onChange={(e) => dispatch({ type: "scenario-draft", scenario: { ...state.scenarioDraft, shocks: { ...state.scenarioDraft.shocks, [id]: e.target.value } } })} /></label>)}</div><div className="grid gap-3 sm:grid-cols-2"><label className="text-sm">{t.volMultiplier}: {f.multiplier(state.scenarioDraft.multiplier)}<input className="block min-h-11 w-full accent-petrol" type="range" min="0" max="3" step="0.05" value={state.scenarioDraft.multiplier} onChange={(e) => dispatch({ type: "scenario-draft", scenario: { ...state.scenarioDraft, multiplier: Number(e.target.value) } })} /></label><label className="text-sm">{t.convergence}: {f.pct(state.scenarioDraft.lambda)}<input className="block min-h-11 w-full accent-petrol" type="range" min="0" max="1" step="0.05" value={state.scenarioDraft.lambda} onChange={(e) => dispatch({ type: "scenario-draft", scenario: { ...state.scenarioDraft, lambda: Number(e.target.value) } })} /></label></div>
         <details className={details}><summary>{locale === "es" ? "Multiplicadores por activo" : "Per-asset multipliers"}</summary>
           <p>{locale === "es" ? "Si dejas el campo vacío, se aplica el multiplicador común. Escribe un valor entre 0 y 3 con punto decimal." : "Leave blank to use the common multiplier. Enter a value between 0 and 3 with a decimal point."}</p>
           <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{n.asset_ids.map(id => <label className="text-sm" key={id}>{id} ×
@@ -327,7 +383,7 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
         </>}
       </Section>
 
-      <Section id="what-if" title={t.whatIf} hidden={module !== "what-if"}><p className="font-semibold text-brass">{t.experiment}</p>{badge}<p className="text-sm leading-6">{t.experimentHelp}</p><div className="grid gap-3 sm:grid-cols-3"><label className="text-sm">{t.action}<select className={field + " mt-2"} value={state.experiment.operation} onChange={(e) => dispatch({ type: "experiment", experiment: { ...state.experiment, operation: e.target.value as "remove" | "change" } })}><option value="change">{t.setWeight}</option><option value="remove">{t.remove}</option></select></label><label className="text-sm">{t.asset}<select className={field + " mt-2"} value={state.experiment.selected} onChange={(e) => dispatch({ type: "experiment", experiment: { ...state.experiment, selected: e.target.value } })}>{n.asset_ids.map((id) => <option key={id}>{id}</option>)}</select></label>{state.experiment.operation === "change" && <label className="text-sm">{t.target}: {f.pct(state.experiment.target / 100)}<input className="min-h-11 w-full accent-petrol" type="range" min="0" max="100" step="any" value={state.experiment.target} onChange={(e) => dispatch({ type: "experiment", experiment: { ...state.experiment, target: Number(e.target.value) } })} /></label>}</div><p className="text-sm leading-6">{t.redistribution}</p>
+      <Section id="what-if" exportContext={context.experiment} deferred={!visited.has("what-if")} title={t.whatIf} hidden={module !== "what-if"}><p className="font-semibold text-brass">{t.experiment}</p>{badge}<p className="text-sm leading-6">{t.experimentHelp}</p><div className="grid gap-3 sm:grid-cols-3"><label className="text-sm">{t.action}<select className={field + " mt-2"} value={state.experiment.operation} onChange={(e) => dispatch({ type: "experiment", experiment: { ...state.experiment, operation: e.target.value as "remove" | "change" } })}><option value="change">{t.setWeight}</option><option value="remove">{t.remove}</option></select></label><label className="text-sm">{t.asset}<select className={field + " mt-2"} value={state.experiment.selected} onChange={(e) => dispatch({ type: "experiment", experiment: { ...state.experiment, selected: e.target.value } })}>{n.asset_ids.map((id) => <option key={id}>{id}</option>)}</select></label>{state.experiment.operation === "change" && <label className="text-sm">{t.target}: {f.pct(state.experiment.target / 100)}<input className="min-h-11 w-full accent-petrol" type="range" min="0" max="100" step="any" value={state.experiment.target} onChange={(e) => dispatch({ type: "experiment", experiment: { ...state.experiment, target: Number(e.target.value) } })} /></label>}</div><p className="text-sm leading-6">{t.redistribution}</p>
         <div className="flex flex-wrap gap-3"><button type="button" className={button} onClick={() => dispatch({ type: "apply-experiment" })}>{t.applyExperiment}</button><button type="button" className={button + " bg-white !text-petrol"} onClick={() => dispatch({ type: "reset-experiment" })}>{t.resetExperiment}</button></div>
         {pendingExperiment && <p role="status" className="text-sm">{t.experimentPending}</p>}
         {experiment?.changed.status === "OK" && experiment.concentration?.status === "OK" ? <>
@@ -345,14 +401,20 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
           ]} />
           {metrics?.percentage.status === "OK" && experiment.riskMetrics?.percentage.status === "OK" &&
             <PairedWeights title="PCR (%)" metric="PCR (%)" ids={n.asset_ids} before={metrics.percentage.value} after={experiment.riskMetrics.percentage.value} locale={locale} f={f} contributions />}
+          <p className="text-sm" data-pfl-group-status>
+            {locale === "es" ? "Grupos de comportamiento · Original" : "Behaviour groups · Original"}: {group?.cluster_count ?? t.unavailable}
+            {" · "}{v.target}: {experiment.groups?.status === "OK" ? experiment.groups.cluster_count : t.unavailable}
+          </p>
+          {experiment.groups?.status === "OK" && <Behaviour ids={experiment.groups.clusters.flatMap(cluster => cluster.asset_ids)}
+            weights={[]} clusters={experiment.groups.clusters} groupsOnly locale={locale} f={f} />}
           <p className="text-sm leading-6 text-muted">{t.fixedSample}</p>
         </> : experiment ? <Limitation t={t} supplied={!!history.length} reason={experiment.changed.status === "UNAVAILABLE" ? experiment.changed : null} /> : <p className="text-sm">{t.experimentIdle}</p>}
       </Section>
 
-      <Section id="replay" title={t.replay} hidden={module !== "replay"}>{badge}<p className="text-sm leading-6">{t.replaySemantics}</p><label className="block text-sm">{t.episode}<select className={field + " mt-2"} value={state.episode} onChange={(e) => dispatch({ type: "episode", episode: e.target.value as ReplayWindowId | "" })}><option value="">{t.selectEpisode}</option>{Object.entries(HISTORICAL_REPLAY_WINDOWS).map(([id, window]) => <option value={id} key={id}>{t.windows[id as ReplayWindowId]} · {window.start} → {window.end}</option>)}</select></label><button className={button} disabled={!state.episode} onClick={() => dispatch({ type: "run-replay" })}>{t.runReplay}</button>{!replay ? <p className="text-sm">{t.replayNotRequested}</p> : replay.status === "OK" ? <>
+      <Section id="replay" exportContext={context.replay} deferred={!visited.has("replay")} title={t.replay} hidden={module !== "replay"}>{badge}<p className="text-sm leading-6">{t.replaySemantics}</p><label className="block text-sm">{t.episode}<select className={field + " mt-2"} value={state.episode} onChange={(e) => dispatch({ type: "episode", episode: e.target.value as ReplayWindowId | "" })}><option value="">{t.selectEpisode}</option>{Object.entries(HISTORICAL_REPLAY_WINDOWS).map(([id, window]) => <option value={id} key={id}>{t.windows[id as ReplayWindowId]} · {window.start} → {window.end}</option>)}</select></label><button className={button} disabled={!state.episode} onClick={() => dispatch({ type: "run-replay" })}>{t.runReplay}</button>{!replay ? <p className="text-sm">{t.replayNotRequested}</p> : replay.status === "OK" ? <>
         <ObservedPath key={state.requestedEpisode || "replay"} dates={replay.dates as string[]} wealth={replay.wealth as number[]}
           drawdown={replay.recovery.status === "OK" ? replay.recovery : undefined} locale={locale} f={f} synthetic={synthetic}
-          replay={{episode: state.requestedEpisode ? t.windows[state.requestedEpisode] : "", window:(replay.date_range as string[]).join(" → "), total:replay.total_return as number}} />
+          replay={{episode: state.requestedEpisode ? t.windows[state.requestedEpisode] : "", requested:Object.values(replay.requested_window as {start:string;end:string}).join(" → "), effective:(replay.date_range as string[]).join(" → "), total:replay.total_return as number}} />
         <div className={card + " space-y-2 text-sm"}>
           <p>{t.requestedWindow} · {state.requestedEpisode && `${HISTORICAL_REPLAY_WINDOWS[state.requestedEpisode].start} → ${HISTORICAL_REPLAY_WINDOWS[state.requestedEpisode].end}`}</p>
           <p>{t.alignedWindow} · {(replay.date_range as string[]).join(" → ")}</p>
@@ -367,6 +429,6 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
         setNotes(current => current.map((note, index) => index === i ? next : note));
       }} /></label>)}</div><p className="text-xs text-muted">{t.localNotes}</p></Section>
     </>}
-    <footer className="border-t border-line py-6 text-xs text-muted"><p>{t.methodology}</p><p className="mt-2 break-words">{v.methodology} · {OBSERVED_METRICS_VERSION}</p><p className="mt-2 break-all">SHA-256 · 7688d3fa63fb0b81503c0a8c3cdc3bb92858268d50e4c5f6c0a996b7eefcc9ec</p><p className="mt-2 break-all">{t.digest}: 258ed43a62d88b1f568c0a8bafdbe9f2cc7e7a737a82b8f264bb9a5fa9cb42f6</p><a className="inline-flex min-h-11 min-w-11 items-center underline" href={locale === "en" ? "/fragilidad-de-portafolio" : "/en/portfolio-fragility"}>{locale === "en" ? "Español" : "English"}</a></footer>
+    <footer className="border-t border-line py-6 text-xs text-muted"><p>{t.methodology}</p><p className="mt-2 break-words">{v.methodology} · {OBSERVED_METRICS_VERSION}</p><p className="mt-2 break-all">SHA-256 · {CANDIDATE_SHA256}</p><p className="mt-2 break-all">{t.digest}: {CONFORMANCE_SHA256}</p><a className="inline-flex min-h-11 min-w-11 items-center underline" href={locale === "en" ? "/fragilidad-de-portafolio" : "/en/portfolio-fragility"}>{locale === "en" ? "Español" : "English"}</a></footer>
   </div>;
 }

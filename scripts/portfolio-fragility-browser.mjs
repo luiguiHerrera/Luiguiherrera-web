@@ -63,11 +63,11 @@ async function layout(page) {
   });
 }
 
-async function exportCsv(page, table, name) {
+async function exportCsv(page, table, name, synthetic = false) {
   const downloadEvent = page.waitForEvent("download");
   await table.getByRole("button", { name: /Download CSV|Descargar CSV/i }).click();
   const download = await downloadEvent;
-  assert.equal(download.suggestedFilename(), `${name}.csv`);
+  assert.equal(download.suggestedFilename(), `${name}${synthetic ? "-SYNTHETIC" : ""}.csv`);
   return readFile(await download.path(), "utf8");
 }
 
@@ -104,6 +104,7 @@ async function run(page, engine, width, locale) {
   await track.hover();
   assert.match(await track.getByRole("tooltip").innerText(), /60/);
   const localCsv = await exportCsv(page, composition, "pfl-composition");
+  assert.match(localCsv, /"WEIGHTS_ONLY","COMPOSITION"/);
   assert.match(localCsv, new RegExp(`"CASH",40,[^\\r\\n]+\\r?\\n"${marker}",60,`));
 
   await module(page, "history-import");
@@ -114,7 +115,7 @@ async function run(page, engine, width, locale) {
   await module(page, "risk");
   const contributionTable = page.locator('[data-pfl-table="pfl-risk-contributions"]');
   const cash = contributionTable.getByRole("row").filter({ has: page.getByRole("rowheader", { name: "CASH", exact: true }) });
-  assert.equal(await cash.getByRole("cell").last().innerText(), "0");
+  assert.equal(Number((await cash.getByRole("cell").last().innerText()).replace(",", ".")), 0);
   const riskBars = await page.locator('#risk [data-pfl-chart="bars"] [data-pfl-value]').evaluateAll(
     elements => elements.map(node => Number(node.getAttribute("data-pfl-value"))));
   assert.equal(riskBars.filter(value => Math.abs(value - 1) < 1e-12).length, 1);
@@ -140,6 +141,8 @@ async function run(page, engine, width, locale) {
   const cells = await stressCapital.locator("tbody td").allTextContents();
   assert.deepEqual(cells.map(text => Number(text.replace(",", "."))), [100, 88, -12]);
   const stressCsv = await exportCsv(page, stressCapital, "pfl-stress-capital");
+  assert.match(stressCsv, /"HYPOTHETICAL"/);
+  assert.match(stressCsv, /"pfl_stress"/);
   const [, start, end, delta] = stressCsv.split(/\r?\n/)[1].split(",");
   assert.equal(Number(start), 100);
   assert.equal(Number(end), capital);
@@ -155,6 +158,8 @@ async function run(page, engine, width, locale) {
   assert.match(await page.locator("#history-import").innerText(), /previous\.csv/);
   await upload(page, "weekly.csv", csv("weekly"));
   await page.getByText(/weekly\.csv/).waitFor();
+  assert.equal(await page.locator("[data-pfl-covered]").count(), 0);
+  assert.equal(await page.locator("[data-pfl-observed-points]").count(), 2);
   await module(page, "risk");
   assert.match(await page.locator("#risk").innerText(), /daily weekday calendar|calendario diario común/i);
   assert.equal(await page.locator("#observed-path").count(), 1);
@@ -184,8 +189,20 @@ async function run(page, engine, width, locale) {
     await page.locator("[data-pfl-locale] header").screenshot({ path: `${output}/${locale}-${width}-hero.png` });
     await page.locator("#first-insight").screenshot({ path: `${output}/${locale}-${width}-composition.png` });
   }
+  assert.equal(await page.locator('[data-pfl-chart="pie"] li[data-pfl-value]').count(), 4);
   await module(page, "history-import");
+  const timeline = page.locator('[data-pfl-chart="coverage"]');
+  const gold = timeline.locator('[data-pfl-coverage-asset="GLD"]');
+  assert.deepEqual(await gold.locator("[data-pfl-covered]").evaluateAll(nodes => nodes.map(el => el.getAttribute("data-pfl-covered"))), [
+    "2007-10-09/2009-03-09", "2020-02-19/2020-03-23", "2022-01-03/2022-12-30", "2025-01-02/2026-02-20",
+  ]);
+  assert.equal(await gold.locator("[data-pfl-uncovered]").count(), 3);
+  assert.equal(await gold.locator("[data-pfl-sample]").count(), 1);
+  assert.match(await page.locator("[data-pfl-sample-counts]").textContent(), /253 \/ 252 \/ 252 \/ 0/);
   if (captures) {
+    const evidenceCsv = await exportCsv(page, page.locator('[data-pfl-table="pfl-data-evidence"]'), "pfl-data-evidence", true);
+    await writeFile(`${output}/${locale}-${width}-coverage-SYNTHETIC.csv`, evidenceCsv);
+    await timeline.screenshot({path: `${output}/${locale}-${width}-coverage.png`});
     await page.locator("#history-import").screenshot({ path: `${output}/${locale}-${width}-evidence.png` });
     const observed = page.locator('[data-pfl-series="pfl-history-dates"]');
     await observed.locator("summary").click();
@@ -194,7 +211,33 @@ async function run(page, engine, width, locale) {
     await observed.locator("summary").click();
   }
   await module(page, "risk");
-  if (captures) await page.locator("#risk").screenshot({ path: `${output}/${locale}-${width}-risk.png` });
+  const divergent = page.locator('#risk [data-pfl-chart="bars"]').filter({has: page.locator('[data-pfl-value^="-"]')}).first();
+  const geometry = await divergent.evaluate(figure => {
+    const zeroTick = figure.querySelector('[data-pfl-tick="0"]').getBoundingClientRect().left;
+    return [...figure.querySelectorAll('[data-pfl-value]')].map(track => {
+      const origin = track.querySelector("[data-pfl-origin]").getBoundingClientRect().left;
+      const bar = track.querySelector("[data-pfl-bar]").getBoundingClientRect();
+      const value = Number(track.getAttribute("data-pfl-value"));
+      return { origin, zeroTick, edge: value < 0 ? bar.right : bar.left, value };
+    });
+  });
+  assert.ok(geometry.some(item => item.value < 0));
+  for (const item of geometry) {
+    assert.ok(Math.abs(item.origin - item.zeroTick) < 1.25, JSON.stringify(item));
+    assert.ok(Math.abs(item.edge - item.origin) < 1.25, JSON.stringify(item));
+  }
+  const demoRisk = page.locator('[data-pfl-table="pfl-risk-contributions"]');
+  const negativeCell = demoRisk.locator("tbody td:last-child[data-negative]").first();
+  const rawRisk = await negativeCell.getAttribute("data-pfl-raw");
+  assert.notEqual((await negativeCell.innerText()).replace(",", "."), rawRisk);
+  const auditCsv = await exportCsv(page, demoRisk, "pfl-risk-contributions", true);
+  assert.ok(auditCsv.includes(rawRisk));
+  assert.match(auditCsv, /"SYNTHETIC","RISK"/);
+  if (captures) {
+    await writeFile(`${output}/${locale}-${width}-risk-SYNTHETIC.csv`, auditCsv);
+    await divergent.screenshot({ path: `${output}/${locale}-${width}-diverging.png` });
+    await page.locator("#risk").screenshot({ path: `${output}/${locale}-${width}-risk.png` });
+  }
   await module(page, "stress");
   await page.locator('#stress input[type="range"]').nth(1).fill("0.35");
   await page.locator("#stress details").first().locator("summary").click();
@@ -204,7 +247,10 @@ async function run(page, engine, width, locale) {
   const stressed = page.locator('[data-pfl-table="pfl-stress-correlation"]');
   await stressed.waitFor();
   assert.ok(await stressed.locator("td[data-unavailable]").count() > 0);
-  if (captures) await page.locator("#stress").screenshot({ path: `${output}/${locale}-${width}-stress.png` });
+  if (captures) {
+    await writeFile(`${output}/${locale}-${width}-stress-SYNTHETIC.csv`, await exportCsv(page, stressed, "pfl-stress-correlation", true));
+    await page.locator("#stress").screenshot({ path: `${output}/${locale}-${width}-stress.png` });
+  }
   await module(page, "what-if");
   await target.fill("35");
   await click(page, /Apply experiment|Aplicar experimento/i, "#what-if");
@@ -224,7 +270,13 @@ async function run(page, engine, width, locale) {
   await replay.locator("summary").click();
   const displayed = Number((await replay.locator("tbody tr").first().getByRole("cell").first().innerText()).replace(",", "."));
   assert.equal(displayed, indexed);
-  if (captures) await page.locator("#replay").screenshot({ path: `${output}/${locale}-${width}-replay.png` });
+  const replaySummary = page.locator('[data-pfl-table="pfl-episode"]');
+  assert.equal(await replaySummary.locator("th[scope=col]").count(), 8);
+  assert.match(await replaySummary.locator("tbody").innerText(), /2022-01-03.*2022-12-30/s);
+  if (captures) {
+    await writeFile(`${output}/${locale}-${width}-replay-SYNTHETIC.csv`, await exportCsv(page, replaySummary, "pfl-episode", true));
+    await page.locator("#replay").screenshot({ path: `${output}/${locale}-${width}-replay.png` });
+  }
   await page.evaluate(axe.source);
   const reports = [];
   for (const id of ["first-insight", "history-import", "risk", "stress", "what-if", "replay", "premortem"]) {

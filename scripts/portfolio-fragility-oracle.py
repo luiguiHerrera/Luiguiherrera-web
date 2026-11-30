@@ -1,5 +1,6 @@
 """Deterministic independent NumPy oracle. Emits JSON Lines, no app imports."""
 
+from datetime import date
 import json
 import sys
 
@@ -26,6 +27,44 @@ def assess(weights, covariance):
         "percentage": (components / volatility).tolist(),
         "diversification": float((weights @ np.sqrt(np.diag(covariance))) / volatility),
     }
+
+
+def history_case(index):
+    """Deterministic paths and calendar variants independent of either engine."""
+    paths = ([100, 115, 90, 118, 105], [100, 110, 90, 92, 95], [100, 101, 105, 105, 106], [100, 100, 100, 100, 100])
+    grids = (
+        (["08", "09", "10", "11", "12"], [], "DAILY", None),
+        (["08", "09", "11", "12", "15"], ["10"], "DAILY", None),
+        (["08", "09", "11", "12", "15"], [], "DAILY", "MISSING_SESSION"),
+        (["09", "10", "11", "12", "13"], [], "DAILY", "UNEXPECTED_SESSION"),
+        (["08", "09", "10", "11", "12"], [], "WEEKLY", "UNQUALIFIED_CALENDAR"),
+    )
+    wealth = np.array(paths[index % len(paths)], dtype=float)
+    days, closures, frequency, issue = grids[index % len(grids)]
+    dates = [f"2024-01-{day}" for day in days]
+    drawdown = wealth / np.maximum.accumulate(wealth) - 1
+    minimum = float(drawdown.min())
+    if minimum == 0:
+        summary = dict(recovery_status="NO_DRAWDOWN", peak_date=None, trough_date=None,
+                       recovery_date=None, time_to_trough=None, recovery_time=None, total_underwater=None)
+    else:
+        trough = int(drawdown.argmin())
+        peak = max(i for i in range(trough) if wealth[i] == max(wealth[:trough]))
+        recovery = next((i for i in range(trough + 1, len(dates)) if wealth[i] >= wealth[peak]), None)
+        end = recovery if recovery is not None else len(dates) - 1
+
+        def duration(first, last):
+            return {"calendar_days": (date.fromisoformat(dates[last]) - date.fromisoformat(dates[first])).days,
+                    "observations": last - first}
+
+        summary = dict(recovery_status="RECOVERED" if recovery is not None else "NOT_RECOVERED_BY_AS_OF",
+                       peak_date=dates[peak], trough_date=dates[trough],
+                       recovery_date=dates[recovery] if recovery is not None else None,
+                       time_to_trough=duration(peak, trough), recovery_time=duration(trough, recovery) if recovery is not None else None,
+                       total_underwater=duration(peak, end))
+    return {"dates": dates, "wealth": wealth.tolist(), "declarations": [
+                {"frequency": frequency, "calendar": "WEEKDAYS", "closed_dates": [f"2024-01-{day}" for day in closures]}
+            ], "calendar_issue": issue, "drawdown": drawdown.tolist(), "maximum_drawdown": minimum, "summary": summary}
 
 
 def cases():
@@ -63,6 +102,7 @@ def cases():
         hhi = float(weights @ weights)
         yield {
             "id": index,
+            "history": history_case(index),
             "raw": raw.tolist(),
             "weights": weights.tolist(),
             "covariance": covariance.tolist(),

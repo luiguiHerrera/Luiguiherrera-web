@@ -1,4 +1,4 @@
-import { analyzePortfolio, behaviourClusters, changeHolding, concentrationMetrics, directStress, historicalReplay, removeHolding, type Analysis, type HistoryObservation, type Holding, type ReplayWindowId, type Unavailable } from "./engine.ts";
+import { analyzePortfolio, behaviourClusters, changeHolding, concentrationMetrics, correlationFromCovariance, directStress, historicalReplay, removeHolding, type Analysis, type HistoryObservation, type Holding, type ReplayWindowId, type Unavailable } from "./engine.ts";
 import { observedCorrelations, observedCovarianceStress, observedDrawdown, observedRisk } from "./observed-metrics.ts";
 import { scenarioMultipliers, scenarioValues, type Scenario } from "./session.ts";
 
@@ -49,11 +49,20 @@ export function historyEvidence(analysis: Analysis | Unavailable | null, rows: H
   const h = analysis.history; const returns = h.returns;
   const count = h.covariance.status === "OK" ? h.covariance.observation_count : 0;
   const usedDates = count && returns.status === "OK" ? returns.dates.slice(-count) : [];
-  const firstEndIndex = usedDates.length ? h.dates.indexOf(usedDates[0]) : -1;
+  const used = new Set(usedDates);
+  const sample: { start: string; end: string }[] = [];
+  for (let i = 1; i < h.dates.length; i++) {
+    if (!used.has(h.dates[i])) continue;
+    const tail = sample.at(-1);
+    if (tail?.end === h.dates[i - 1]) tail.end = h.dates[i];
+    else sample.push({ start: h.dates[i - 1], end: h.dates[i] });
+  }
   const active = rows.filter((row) => analysis.normalization.status === "OK" && analysis.normalization.asset_ids.includes(row.assetId));
   return {
-    start: firstEndIndex > 0 ? h.dates[firstEndIndex - 1] : undefined, end: usedDates.at(-1), count,
-    candidateCount: returns.status === "OK" ? returns.dates.length : 0,
+    start: sample[0]?.start, end: sample.at(-1)?.end, count, sample,
+    candidateCount: Math.max(0, h.dates.length - 1),
+    excludedCount: returns.status === "OK" ? returns.excluded_gap_end_dates.length : null,
+    eligibleCount: returns.status === "OK" ? returns.dates.length : null,
     pathCount: h.dates.length, pathStart: h.dates[0], pathEnd: h.dates.at(-1),
     currency: h.currency, basis: h.returnBasis,
     sources: [...new Set(active.map((row) => row.source))], provenance: [...new Set(active.map((row) => row.provenance))],
@@ -83,7 +92,15 @@ export function experimentResult(analysis: Analysis | Unavailable | null, operat
   const risk = riskMetrics?.risk ?? null;
   // The kernel retains zero rows in counterfactuals. Project its active submatrix for groups only.
   const active = ids.map((id, i) => ({ id, i })).filter(({ i }) => w[i] > 0);
-  const groups = h.status === "OK" && h.correlation.status === "OK" && h.covariance.status === "OK"
-    ? behaviourClusters(active.map(({ id }) => id), active.map(({ i }) => w[i]), active.map(({ i }) => active.map(({ i: j }) => h.correlation.status === "OK" ? h.correlation.correlation[i][j] : 0)), h.covariance.observation_count) : null;
+  let groups: ReturnType<typeof behaviourClusters> | null = null;
+  if (h.status === "OK" && h.covariance.status === "OK") {
+    const { covariance_daily, observation_count } = h.covariance;
+    const activeIds = active.map(({ id }) => id);
+    const submatrix = active.map(({ i }) => active.map(({ i: j }) => covariance_daily[i][j]));
+    const correlation = correlationFromCovariance(activeIds, submatrix);
+    groups = correlation.status === "OK"
+      ? behaviourClusters(activeIds, active.map(({ i }) => w[i]), correlation.correlation, observation_count)
+      : correlation;
+  }
   return { changed, concentration, risk, riskMetrics, groups, largest: largestPositions(ids, w), stress: scenarioResult(ids, w, scenario, h) };
 }

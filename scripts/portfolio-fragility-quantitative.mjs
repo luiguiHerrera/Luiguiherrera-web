@@ -1,20 +1,43 @@
 import assert from "node:assert/strict";
-import { createReadStream } from "node:fs";
+import { createReadStream, readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
 import {
-  changeHolding, concentrationMetrics, covarianceStress, directStress, normalizeWeights,
+  changeHolding, concentrationMetrics, dailySampleAdmission, covarianceStress, directStress, normalizeWeights,
   portfolioRisk, staticSharePath,
 } from "../lib/portfolio-fragility/engine.ts";
-import { observedCorrelations, observedCovarianceStress, observedRisk } from "../lib/portfolio-fragility/observed-metrics.ts";
+import { observedCorrelations, observedCovarianceStress, observedDrawdown, observedRisk } from "../lib/portfolio-fragility/observed-metrics.ts";
 
 const fixture = process.argv[2];
 assert.ok(fixture, "Pass the independent NumPy JSONL corpus.");
-const baseline = process.argv[3] ? await import(pathToFileURL(process.argv[3])) : null;
-const python = process.argv[4] ? createInterface({ input: createReadStream(process.argv[4]), crlfDelay: Infinity })[Symbol.asyncIterator]() : null;
+assert.ok(process.argv[3] && process.argv[4], "Both the pinned baseline engine and complete Python JSONL corpus are required.");
+const baseline = await import(pathToFileURL(process.argv[3]));
+const python = createInterface({ input: createReadStream(process.argv[4]), crlfDelay: Infinity })[Symbol.asyncIterator]();
 const maximum = {};
 const stats = { cases: 0, constantCases: 0, candidateComparable: 0, crossLanguage: 0, baselineExecuted: baseline !== null, undefinedStressed: 0, undefinedAlternate: 0, legacyStressedRejected: 0, legacyComparable: 0 };
 let caseId = "";
+const digest = path => createHash("sha256").update(readFileSync(path)).digest("hex");
+const references = {
+  web: process.env.GITHUB_SHA ?? null,
+  auditedWeb: "be3d7e1d950042249d1d9576b75034da4ed00f18",
+  python: "35284e9a5d59489e2bc449bccd98f91c52695598",
+  baseline: "32476dfbd36860e38b775d1c60e3a06280941705",
+};
+const sha256 = {
+  oracle: digest(fixture), pythonOutput: digest(process.argv[4]), baselineEngine: digest(process.argv[3]),
+  frozen: digest(new URL("../lib/portfolio-fragility/fixtures/pfl-conformance-fixture-contract-v0.1.json", import.meta.url)),
+  candidate: digest(new URL("../lib/portfolio-fragility/fixtures/pfl-observed-metrics-0.1.0-rc.1.json", import.meta.url)),
+};
+const tolerances = { general: { absolute: 1e-10, relative: 1e-9 }, weights: { absolute: 1e-12, relative: 1e-12 }, identities: { absolute: 1e-10 } };
+function report(divergences) {
+  console.log(JSON.stringify({ seed: 20261130, references, sha256, tolerances, ...stats, maximumAbsoluteErrors: maximum, divergences }, null, 2));
+}
+process.on("uncaughtException", error => {
+  report([{ case: caseId || null, message: String(error.message ?? error) }]);
+  console.error(error);
+  process.exit(1);
+});
 
 function close(label, actual, expected, identity = false) {
   assert.ok(Number.isFinite(actual) && Number.isFinite(expected), `${caseId} ${label}: non-finite`);
@@ -48,14 +71,26 @@ function checkRisk(result, expected, label) {
   close("Euler percentage", risk.percentage_contribution.reduce((a, b) => a + b), 1, true);
   assert.ok(risk.diversification_ratio >= 1 - 1e-10, caseId);
 }
-function comparePython(web, reference) {
-  assert.equal(web.status, reference.status, caseId);
-  if (web.status !== "OK") {
-    assert.equal(web.reason_code, reference.reason_code, caseId);
+function compareStructure(label, web, reference) {
+  if (typeof reference === "number") return close(label, web, reference);
+  if (Array.isArray(reference)) {
+    assert.ok(Array.isArray(web), `${caseId} ${label}`);
+    assert.equal(web.length, reference.length, `${caseId} ${label}`);
+    return reference.forEach((value, i) => compareStructure(label, web[i], value));
+  }
+  if (reference === null || typeof reference !== "object") {
+    assert.equal(web, reference, `${caseId} ${label}`);
     return;
   }
-  for (const key of ["portfolio_variance","portfolio_volatility","diversification_ratio"]) close("cross " + key, web[key], reference[key]);
-  for (const key of ["marginal_contribution","component_contribution","percentage_contribution"]) vector("cross " + key, web[key], reference[key]);
+  assert.ok(web && typeof web === "object", `${caseId} ${label}`);
+  if ("status" in reference) {
+    assert.equal(web.status, reference.status, `${caseId} ${label}`);
+    if (reference.status !== "OK") {
+      assert.equal(web.reason_code, reference.reason_code, `${caseId} ${label}`);
+      return;
+    }
+  }
+  for (const key of Object.keys(reference)) compareStructure(`${label}.${key}`, web[key], reference[key]);
 }
 
 for await (const line of createInterface({ input: createReadStream(fixture), crlfDelay: Infinity })) {
@@ -111,18 +146,25 @@ for await (const line of createInterface({ input: createReadStream(fixture), crl
   vector("counterfactual weight", alternate, c.alternate);
   if (!c.alternate_risk) stats.undefinedAlternate++;
   checkRisk(portfolioRisk(ids, alternate, c.covariance), c.alternate_risk, "alternate");
-  const candidateAlternate = observedRisk(ids, alternate, c.covariance).risk;
-  checkRisk(candidateAlternate, c.alternate_risk, "candidate alternate");
-  if (python) {
-    const row = await python.next();
-    assert.ok(!row.done, caseId);
-    const reference = JSON.parse(row.value);
-    assert.equal(reference.id, c.id, caseId);
-    comparePython(observedBase.risk, reference.base);
-    comparePython(candidate.metrics.risk, reference.stress);
-    comparePython(candidateAlternate, reference.alternate);
-    stats.crossLanguage++;
-  }
+  const candidateAlternate = observedRisk(ids, alternate, c.covariance);
+  checkRisk(candidateAlternate.risk, c.alternate_risk, "candidate alternate");
+  const row = await python.next();
+  assert.ok(!row.done, `${caseId}: Python corpus ended before the NumPy corpus`);
+  const reference = JSON.parse(row.value);
+  assert.equal(reference.id, c.id, caseId);
+  compareStructure("cross base", observedBase, reference.base);
+  compareStructure("cross pairs", pairwise, reference.pairs);
+  compareStructure("cross stress", candidate, reference.stress);
+  compareStructure("cross alternate", candidateAlternate, reference.alternate);
+  const drawdown = observedDrawdown(c.history.dates, c.history.wealth);
+  compareStructure("oracle drawdown", drawdown, { ...c.history.summary, drawdown: c.history.drawdown, maximum_drawdown: c.history.maximum_drawdown });
+  compareStructure("cross drawdown", drawdown, reference.drawdown);
+  const declaration = c.history.declarations[0];
+  const admission = dailySampleAdmission(["A"], [{assetId:"A", frequency:declaration.frequency, calendar:declaration.calendar, closedDates:declaration.closed_dates}], c.history.dates);
+  const issue = admission?.observed.frequency_issue ?? null;
+  assert.equal(issue, c.history.calendar_issue, `${caseId}: NumPy calendar case`);
+  assert.equal(issue, reference.calendar, `${caseId}: Python calendar case`);
+  stats.crossLanguage++;
   const dates = ["2024-01-08", "2024-01-09", "2024-01-10"];
   const levels = dates.map((_, t) => ids.map((__, i) => (i + 1) * 2 ** t + 0.25 * t));
   const path = ok(staticSharePath(ids, weights, dates, levels));
@@ -140,6 +182,9 @@ for await (const line of createInterface({ input: createReadStream(fixture), crl
     }
   }
 }
-if (python) assert.ok((await python.next()).done, "Unexpected extra Python comparison rows.");
+assert.ok((await python.next()).done, "Unexpected extra Python comparison rows.");
 assert.equal(stats.cases, 10_000);
-console.log(JSON.stringify({ seed: 20261130, ...stats, maximumAbsoluteErrors: maximum }, null, 2));
+assert.equal(stats.crossLanguage, 10_000);
+assert.equal(stats.baselineExecuted, true);
+assert.ok(stats.legacyComparable > 0);
+report([]);
