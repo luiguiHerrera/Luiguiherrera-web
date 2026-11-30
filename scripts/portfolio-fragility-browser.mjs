@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 
@@ -16,6 +16,11 @@ await mkdir(output, { recursive: true });
 
 async function click(page, name, scope = "[data-pfl-locale]") {
   await page.locator(scope).getByRole("button", { name }).click();
+}
+async function module(page, id) {
+  await page.locator(`[data-pfl-module="${id}"]`).click();
+  await page.locator("#" + id).waitFor();
+  assert.equal(await page.locator(`[data-pfl-module="${id}"]`).getAttribute("aria-current"), "location");
 }
 async function confirmPortfolio(page, locale, text, mode = "percentages") {
   await page.locator("#pfl-weight-unit").selectOption(mode);
@@ -49,6 +54,7 @@ async function layout(page) {
   return page.evaluate(() => {
     const root = document.querySelector("[data-pfl-locale]");
     const outside = [...root.querySelectorAll("button,input,select,textarea,svg")].filter((element) => {
+      if (element.closest("[data-pfl-table] [role=region]")) return false;
       const r = element.getBoundingClientRect();
       return r.width > 0 && (r.left < -1 || r.right > innerWidth + 1);
     }).map((node) => node.id || node.tagName);
@@ -75,11 +81,38 @@ async function run(page, engine, width, locale) {
   const baselineStorage = await page.evaluate(() => [localStorage.length, sessionStorage.length]);
   const decimal = locale === "es" ? "," : ".";
   await confirmPortfolio(page, locale, `${marker} 0${decimal}6\nCASH 0${decimal}4`, "fractions");
+  const composition = page.locator('[data-pfl-table="pfl-composition"]');
+  assert.match(await composition.locator("tbody tr").first().innerText(), new RegExp(marker));
+  const sort = composition.getByRole("button", { name: /Sort by Weight \(%\)|Ordenar por Peso \(%\)/i });
+  await sort.focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  assert.match(await composition.locator("tbody tr").first().innerText(), /CASH/);
+  assert.equal(await sort.locator("..").getAttribute("aria-sort"), "ascending");
+  const track = page.locator('#first-insight [data-pfl-chart="bars"] [data-pfl-value="0.6"]').first();
+  await track.hover();
+  assert.match(await track.getByRole("tooltip").innerText(), /60/);
+  const downloadEvent = page.waitForEvent("download");
+  await composition.getByRole("button", { name: /Download CSV|Descargar CSV/i }).click();
+  const download = await downloadEvent;
+  assert.equal(download.suggestedFilename(), "pfl-composition.csv");
+  const localCsv = await readFile(await download.path(), "utf8");
+  assert.match(localCsv, new RegExp(`"CASH",40,[^\\r\\n]+\\r?\\n"${marker}",60,`));
+
+  await module(page, "history-import");
   await upload(page, "previous.csv", csv("daily"));
   await page.getByText(/previous\.csv/).waitFor();
   await page.locator("#observed-path").waitFor();
-  assert.match(await page.locator("#risk").innerText(), /indefinida|no está definida|undefined/i);
+  assert.equal(await page.locator('[data-pfl-table="pfl-correlation"] td[data-unavailable]').count(), 3);
+  await module(page, "risk");
+  const contributionTable = page.locator('[data-pfl-table="pfl-risk-contributions"]');
+  const cash = contributionTable.getByRole("row").filter({ has: page.getByRole("rowheader", { name: "CASH", exact: true }) });
+  assert.equal(await cash.getByRole("cell").last().innerText(), "0");
+  const riskBars = await page.locator('#risk [data-pfl-chart="bars"] [data-pfl-value]').evaluateAll(
+    elements => elements.map(node => Number(node.getAttribute("data-pfl-value"))));
+  assert.equal(riskBars.filter(value => Math.abs(value - 1) < 1e-12).length, 1);
 
+  await module(page, "what-if");
   const target = page.locator('#what-if input[type="range"]');
   assert.ok([40, 60].includes(Number(await target.inputValue())));
   await target.fill("100");
@@ -89,17 +122,23 @@ async function run(page, engine, width, locale) {
   await target.fill("0");
   assert.match(await page.locator("#what-if").innerText(), /pending|pendientes/i);
   await click(page, /Reset experiment|Restablecer experimento/i, "#what-if");
+  await module(page, "stress");
   await page.locator("#stress input[data-shock]").first().fill("-20");
   await click(page, /Apply these assumptions|Aplicar estos supuestos/i, "#stress");
   assert.match(await page.locator("#stress").innerText(), /Direct shock|Shock directo/i);
+  assert.equal(await page.locator('[data-pfl-chart="waterfall"]').count(), 1);
+  await module(page, "premortem");
   await page.locator("#premortem textarea").first().fill(marker + "_NOTE");
+  await module(page, "history-import");
   await upload(page, "invalid.csv", "date,asset,value,currency,return_basis\n2024-01-01,SPY,0x64,USD,TOTAL_RETURN");
   await page.locator("#history-import [role=alert]").waitFor();
   assert.match(await page.locator("#history-import").innerText(), /previous\.csv/);
   await upload(page, "weekly.csv", csv("weekly"));
   await page.getByText(/weekly\.csv/).waitFor();
+  await module(page, "risk");
   assert.match(await page.locator("#risk").innerText(), /daily weekday calendar|calendario diario común/i);
   assert.equal(await page.locator("#observed-path").count(), 1);
+  await module(page, "replay");
   await page.locator("#replay select").selectOption("INFLATION_RATES_2022");
   await click(page, /Run historical replay|Ejecutar reproducción histórica/i, "#replay");
   assert.match(await page.locator("#replay").innerText(), /inception|lanzamiento/i);
@@ -119,20 +158,67 @@ async function run(page, engine, width, locale) {
 
   await click(page, /Try the synthetic example|Probar el ejemplo sintético|Cargar.*sintético/i);
   await page.locator("#first-insight").getByText(/generated demonstration data|datos.*demostración/i).first().waitFor();
+  const captures = engine === "chromium" && [1440, 768, 390].includes(width);
+  if (captures) {
+    await page.locator("[data-pfl-locale] header").screenshot({ path: `${output}/${locale}-${width}-hero.png` });
+    await page.locator("#first-insight").screenshot({ path: `${output}/${locale}-${width}-composition.png` });
+  }
+  await module(page, "history-import");
+  if (captures) {
+    await page.locator("#history-import").screenshot({ path: `${output}/${locale}-${width}-evidence.png` });
+    await page.locator("#observed-path").screenshot({ path: `${output}/${locale}-${width}-history.png` });
+  }
+  await module(page, "risk");
+  if (captures) await page.locator("#risk").screenshot({ path: `${output}/${locale}-${width}-risk.png` });
+  await module(page, "stress");
   await page.locator('#stress input[type="range"]').nth(1).fill("0.35");
+  await page.locator("#stress details").first().locator("summary").click();
+  await page.locator("#stress details").first().locator("input").first().fill("0");
   await click(page, /Apply these assumptions|Aplicar estos supuestos/i, "#stress");
   assert.match(await page.locator("#stress").innerText(), /Diversification ratio|Ratio de diversificación/i);
+  const stressed = page.locator('[data-pfl-table="pfl-stress-correlation"]');
+  await stressed.waitFor();
+  assert.ok(await stressed.locator("td[data-unavailable]").count() > 0);
+  if (captures) await page.locator("#stress").screenshot({ path: `${output}/${locale}-${width}-stress.png` });
+  await module(page, "what-if");
+  await target.fill("35");
+  await click(page, /Apply experiment|Aplicar experimento/i, "#what-if");
+  await page.locator('[data-pfl-table="pfl-experiment-comparison"]').waitFor();
+  if (captures) await page.locator("#what-if").screenshot({ path: `${output}/${locale}-${width}-experiment.png` });
+  await module(page, "replay");
+  await page.locator("#replay select").selectOption("INFLATION_RATES_2022");
+  await click(page, /Run historical replay|Ejecutar reproducción histórica/i, "#replay");
+  const replay = page.locator('[data-pfl-series="pfl-replay-dates"]');
+  await replay.waitFor();
+  const readout = replay.locator("output");
+  const terminal = await readout.getAttribute("data-pfl-date");
+  await replay.getByRole("slider").fill("0");
+  assert.notEqual(await readout.getAttribute("data-pfl-date"), terminal);
+  const indexed = Number(await readout.getAttribute("data-pfl-wealth"));
+  assert.ok(Math.abs(indexed - 100) < 1e-10);
+  await replay.locator("summary").click();
+  const displayed = Number((await replay.locator("tbody tr").first().getByRole("cell").first().innerText()).replace(",", "."));
+  assert.equal(displayed, indexed);
+  if (captures) await page.locator("#replay").screenshot({ path: `${output}/${locale}-${width}-replay.png` });
+  await page.evaluate(axe.source);
+  const reports = [];
+  for (const id of ["first-insight", "history-import", "risk", "stress", "what-if", "replay", "premortem"]) {
+    await module(page, id);
+    const measured = await layout(page);
+    assert.ok(measured.scroll <= measured.viewport + 1 && measured.outside.length === 0, id + " " + JSON.stringify(measured));
+    reports.push(await page.evaluate(async id => {
+      const audit = await window.axe.run("[data-pfl-locale]", { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] });
+      return { id, passed: audit.passes.length,
+        violations: audit.violations.map(v => ({ id: v.id, impact: v.impact, targets: v.nodes.map(n => n.target) })) };
+    }, id));
+  }
+  await module(page, "history-import");
   await click(page, /Clear history|Limpiar histórico/i, "#history-import");
   await confirmPortfolio(page, locale, `${marker} 6\nCASH 4`, "relative");
   assert.match(await page.locator("#history-import").innerText(), /weekly\.csv/);
   const measured = await layout(page);
   assert.ok(measured.scroll <= measured.viewport + 1 && measured.outside.length === 0, JSON.stringify(measured));
 
-  await page.evaluate(axe.source);
-  const accessibility = await page.evaluate(async () => {
-    const audit = await window.axe.run("[data-pfl-locale]", { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] });
-    return { passed: audit.passes.length, violations: audit.violations.map((v) => ({ id: v.id, impact: v.impact, targets: v.nodes.map((n) => n.target) })) };
-  });
   if (engine === "chromium" && [1440, 390].includes(width)) await page.screenshot({ path: `${output}/${locale}-${width}.png`, fullPage: true });
   const storage = await page.evaluate((markerValue) => {
     const all = [localStorage, sessionStorage].flatMap((store) => Object.entries(store));
@@ -149,8 +235,8 @@ async function run(page, engine, width, locale) {
   await page.locator("#first-insight").waitFor({ state: "detached" });
   assert.deepEqual(privacy, []);
   assert.deepEqual(runtime, []);
-  assert.deepEqual(accessibility.violations, []);
-  return { engine, width, locale, axe: accessibility.passed, consoleErrors: runtime.length, privacyRequests: privacy.length };
+  assert.deepEqual(reports.flatMap(report => report.violations.map(violation => ({...violation, module: report.id}))), []);
+  return { engine, width, locale, axe: reports, consoleErrors: runtime.length, privacyRequests: privacy.length };
 }
 
 const engines = process.env.PFL_BROWSER ? [process.env.PFL_BROWSER] : ["chromium", "firefox", "webkit"];

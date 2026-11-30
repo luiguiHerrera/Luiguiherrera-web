@@ -22,12 +22,15 @@ jobs:
       - name: Verify the frozen digest and existing TypeScript contract
         run: |
           echo "258ed43a62d88b1f568c0a8bafdbe9f2cc7e7a737a82b8f264bb9a5fa9cb42f6  lib/portfolio-fragility/fixtures/pfl-conformance-fixture-contract-v0.1.json" | sha256sum -c -
+          echo "7688d3fa63fb0b81503c0a8c3cdc3bb92858268d50e4c5f6c0a996b7eefcc9ec  lib/portfolio-fragility/fixtures/pfl-observed-metrics-0.1.0-rc.1.json" | sha256sum -c -
           node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test lib/portfolio-fragility/*.test.ts
       - name: Compare with the independent 10,000-portfolio NumPy oracle
         run: |
           python -m pip install 'numpy==1.26.4'
           python -B scripts/portfolio-fragility-oracle.py > "$RUNNER_TEMP/pfl-oracle.jsonl"
-          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/portfolio-fragility-quantitative.mjs "$RUNNER_TEMP/pfl-oracle.jsonl" > "$RUNNER_TEMP/pfl-quantitative.json"
+          git fetch --depth=1 origin 32476dfbd36860e38b775d1c60e3a06280941705
+          git show FETCH_HEAD:lib/portfolio-fragility/engine.ts > "$RUNNER_TEMP/pfl-baseline-engine.ts"
+          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/portfolio-fragility-quantitative.mjs "$RUNNER_TEMP/pfl-oracle.jsonl" "$RUNNER_TEMP/pfl-baseline-engine.ts" > "$RUNNER_TEMP/pfl-quantitative.json"
           cat "$RUNNER_TEMP/pfl-quantitative.json"
       - uses: actions/upload-artifact@v4
         with:

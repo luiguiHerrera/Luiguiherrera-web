@@ -1,5 +1,13 @@
-import { analyzePortfolio, behaviourClusters, changeHolding, concentrationMetrics, covarianceStress, directStress, portfolioRisk, removeHolding, type Analysis, type HistoryObservation, type Holding, type Unavailable } from "./engine.ts";
-import { scenarioValues, type Scenario } from "./session.ts";
+import { analyzePortfolio, behaviourClusters, changeHolding, concentrationMetrics, directStress, historicalReplay, removeHolding, type Analysis, type HistoryObservation, type Holding, type ReplayWindowId, type Unavailable } from "./engine.ts";
+import { observedCorrelations, observedCovarianceStress, observedDrawdown, observedRisk } from "./observed-metrics.ts";
+import { scenarioMultipliers, scenarioValues, type Scenario } from "./session.ts";
+
+type Historical = Extract<Analysis["history"], { status: "OK" }>;
+type CandidateAnalysis = Omit<Analysis, "history"> & { history: Unavailable | (Historical & {
+  metrics: ReturnType<typeof observedRisk> | Unavailable;
+  pairs: ReturnType<typeof observedCorrelations>;
+  recovery: ReturnType<typeof observedDrawdown>;
+}) };
 
 // analyzePortfolio propagates a history-alignment INVALID_INPUT to the top level, so a valid
 // portfolio with a malformed history is indistinguishable from a malformed portfolio. Re-running the
@@ -7,11 +15,27 @@ import { scenarioValues, type Scenario } from "./session.ts";
 // belongs in the history slot where every other history failure already lives.
 export function analyzePortfolioForDisplay(
   holdings: readonly Holding[], history: readonly HistoryObservation[],
-): Analysis | Unavailable {
+): CandidateAnalysis | Unavailable {
   const full = analyzePortfolio(holdings, history);
-  if (full.status === "OK" || !history.length) return full;
+  if (full.status === "OK") {
+    if (full.normalization.status !== "OK") return full.normalization;
+    if (full.history.status !== "OK") return { ...full, history: full.history };
+    const h = full.history; const { asset_ids: ids, normalized_weights: weights } = full.normalization;
+    const metrics = h.covariance.status === "OK" ? observedRisk(ids, weights, h.covariance.covariance_annual) : h.covariance;
+    const pairs = h.covariance.status === "OK" ? observedCorrelations(ids, h.covariance.covariance_annual) : h.covariance;
+    const recovery = h.path.status === "OK" ? observedDrawdown(h.dates, h.path.wealth as number[]) : h.path;
+    return { ...full, history: { ...h, metrics, pairs, recovery, risk: "risk" in metrics ? metrics.risk : metrics } };
+  }
+  if (!history.length) return full;
   const capitalOnly = analyzePortfolio(holdings, []);
   return capitalOnly.status === "OK" ? { ...capitalOnly, history: full } : full;
+}
+
+export function replayForDisplay(holdings: readonly Holding[], history: readonly HistoryObservation[], episode: ReplayWindowId):
+  Unavailable | (Extract<ReturnType<typeof historicalReplay>, { status: "OK" }> & { recovery: ReturnType<typeof observedDrawdown> }) {
+  const replay = historicalReplay(holdings, history, episode);
+  if (replay.status !== "OK") return replay;
+  return { ...replay, recovery: observedDrawdown(replay.dates as string[], replay.wealth as number[]) };
 }
 
 export function largestPositions(ids: string[], weights: number[]) {
@@ -40,10 +64,11 @@ export function historyEvidence(analysis: Analysis | Unavailable | null, rows: H
 
 export function scenarioResult(ids: string[], weights: number[], scenario: Scenario, historical: Analysis["history"] | null) {
   const shocks = scenarioValues(scenario, ids);
+  const multipliers = scenarioMultipliers(scenario, ids);
   const direct = shocks ? directStress(ids, weights, shocks) : null;
-  const covariance = historical?.status === "OK" && historical.covariance.status === "OK" && historical.correlation.status === "OK"
-    ? covarianceStress(ids, weights, historical.covariance.volatility_annual, historical.correlation.correlation, ids.map(() => scenario.multiplier), scenario.lambda) : null;
-  const stressedRisk = covariance?.status === "OK" ? portfolioRisk(ids, weights, covariance.stressed_covariance as number[][]) : null;
+  const covariance = historical?.status === "OK" && historical.covariance.status === "OK" && multipliers
+    ? observedCovarianceStress(ids, weights, historical.covariance.covariance_annual, multipliers, scenario.lambda) : null;
+  const stressedRisk = covariance?.status === "OK" ? covariance.metrics.risk : null;
   return { direct, covariance, stressedRisk };
 }
 
@@ -54,10 +79,11 @@ export function experimentResult(analysis: Analysis | Unavailable | null, operat
   if (changed.status !== "OK") return { changed, concentration: null, risk: null, groups: null, stress: null, largest: null };
   const w = changed.normalized_weights; const h = analysis.history;
   const concentration = concentrationMetrics(ids, w);
-  const risk = h.status === "OK" && h.covariance.status === "OK" && h.correlation.status === "OK" ? portfolioRisk(ids, w, h.covariance.covariance_annual) : null;
+  const riskMetrics = h.status === "OK" && h.covariance.status === "OK" ? observedRisk(ids, w, h.covariance.covariance_annual) : null;
+  const risk = riskMetrics?.risk ?? null;
   // The kernel retains zero rows in counterfactuals. Project its active submatrix for groups only.
   const active = ids.map((id, i) => ({ id, i })).filter(({ i }) => w[i] > 0);
   const groups = h.status === "OK" && h.correlation.status === "OK" && h.covariance.status === "OK"
     ? behaviourClusters(active.map(({ id }) => id), active.map(({ i }) => w[i]), active.map(({ i }) => active.map(({ i: j }) => h.correlation.status === "OK" ? h.correlation.correlation[i][j] : 0)), h.covariance.observation_count) : null;
-  return { changed, concentration, risk, groups, largest: largestPositions(ids, w), stress: scenarioResult(ids, w, scenario, h) };
+  return { changed, concentration, risk, riskMetrics, groups, largest: largestPositions(ids, w), stress: scenarioResult(ids, w, scenario, h) };
 }

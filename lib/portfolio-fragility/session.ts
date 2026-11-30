@@ -3,7 +3,7 @@ import { previewPortfolio, sameDraft, type PortfolioDraft, type PortfolioPreview
 import type { HistoryIssue } from "./demo-data.ts";
 
 export type HistoryDataset = { rows: HistoryObservation[]; kind: "demo" | "local"; name: string };
-export type Scenario = { shocks: Record<string, string>; multiplier: number; lambda: number; applied: boolean };
+export type Scenario = { shocks: Record<string, string>; multiplier: number; positionMultipliers?: Record<string, string>; lambda: number; applied: boolean };
 type Experiment = { operation: "remove" | "change"; selected: string; target: number };
 export type Session = {
   draft: PortfolioDraft; preview: PortfolioPreview | null; issues: InputIssue[];
@@ -57,6 +57,13 @@ export function scenarioValues(scenario: Scenario, ids: string[]) {
   }
   return shocks;
 }
+export function scenarioMultipliers(scenario: Scenario, ids: string[]) {
+  const values = ids.map(id => {
+    const input = scenario.positionMultipliers?.[id] ?? "";
+    return !input ? scenario.multiplier : /^\d+(?:\.\d+)?$/.test(input) ? Number(input) : NaN;
+  });
+  return values.every(value => Number.isFinite(value) && value >= 0 && value <= 3) ? values : null;
+}
 export function sessionReducer(state: Session, action: SessionAction): Session {
   switch (action.type) {
     case "draft": return { ...state, draft: action.draft, preview: null, issues: [] };
@@ -95,7 +102,9 @@ export function sessionReducer(state: Session, action: SessionAction): Session {
     case "scenario-draft": return { ...state, scenarioDraft: action.scenario };
     case "apply-scenario": {
       const ids = state.committed?.holdings.filter((h) => h.rawWeight > 0).map((h) => h.assetId) ?? [];
-      return scenarioValues(state.scenarioDraft, ids) ? { ...state, scenario: { ...state.scenarioDraft, shocks: { ...state.scenarioDraft.shocks }, applied: true } } : state;
+      return scenarioValues(state.scenarioDraft, ids) && scenarioMultipliers(state.scenarioDraft, ids)
+        ? { ...state, scenario: { ...state.scenarioDraft, shocks: { ...state.scenarioDraft.shocks }, positionMultipliers: { ...state.scenarioDraft.positionMultipliers }, applied: true } }
+        : state;
     }
     case "episode": return { ...state, episode: action.episode, requestedEpisode: null };
     case "run-replay": return state.episode ? { ...state, requestedEpisode: state.episode } : state;

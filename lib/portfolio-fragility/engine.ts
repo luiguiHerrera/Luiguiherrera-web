@@ -69,7 +69,7 @@ function canonicalIds(ids: readonly string[]) {
   return ids.length > 0 && ids.every(Boolean) && new Set(ids).size === ids.length &&
     ids.every((id, index) => index === 0 || ids[index - 1] <= id);
 }
-function validateWeights(ids: readonly string[], weights: readonly number[]): string | null {
+export function validateWeights(ids: readonly string[], weights: readonly number[]): string | null {
   if (!canonicalIds(ids) || ids.length !== weights.length) return "asset_ids must be unique and in canonical order";
   if (weights.some((weight) => !finite(weight) || weight < 0)) return "weights must be finite and non-negative";
   return Math.abs(neumaierSum(weights) - 1) > WEIGHT_TOLERANCE ? "weights must sum to one within 1e-12" : null;
@@ -119,7 +119,7 @@ function validateCorrelation(ids: readonly string[], correlation: readonly (read
   return positiveSemidefinite(correlation) ? null : "correlation must be positive semidefinite";
 }
 
-function validateCovariance(ids: readonly string[], covariance: readonly (readonly number[])[]) {
+export function validateCovariance(ids: readonly string[], covariance: readonly (readonly number[])[]) {
   const error = validateMatrix(ids, covariance);
   if (error) return error;
   if (covariance.some((row, i) => row[i] < 0)) return "covariance diagonal cannot contain negative variances";
@@ -429,7 +429,7 @@ export function isIsoDate(value: string) {
   return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
 
-function dailySampleAdmission(ids: readonly string[], rows: readonly HistoryObservation[], dates: readonly string[]) {
+export function dailySampleAdmission(ids: readonly string[], rows: readonly HistoryObservation[], dates: readonly string[]) {
   const series = ids.map((id) => rows.find((row) => row.assetId === id)!);
   const calendar = series[0].calendar;
   const closures = series[0].closedDates ?? [];
