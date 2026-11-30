@@ -6,11 +6,12 @@ import { assignGenericCsv, emptyOperation, emptyPosition, interpretBrokerCsv, re
 import type { PortfolioPreview } from "@/lib/portfolio-fragility/holdings-input";
 import type { Locale } from "@/lib/portfolio-fragility/format";
 
-export type IntakeSource = { origin: "IBKR" | "GENERIC_CSV" | "MANUAL_LEDGER"; date: string; reporting_currency: string; fx: Record<string,string> };
+export type IntakeSource = { origin: "IBKR" | "GENERIC_CSV" | "MANUAL_LEDGER"; date: string; reporting_currency: string; fx: Record<string,string>; synthetic?: boolean };
 const labels = {
   es: {
     origin: "Origen del portafolio", broker: "Importar desde mi bróker", manual: "Registrar mis operaciones", weights: "Portafolio hipotético",
     file: "CSV del bróker", local: "Abre un CSV de actividad de IBKR o asigna las columnas de un CSV genérico. El archivo se lee en esta pestaña.",
+    synthetic: "El extracto contiene datos sintéticos",
     readError: "Formato de CSV incompatible o archivo demasiado grande.", position: "Posiciones", operation: "Operaciones",
     decimal: "Decimal del CSV", select: "Sin asignar", assign: "Interpretar columnas", imported: "Filas recuperadas",
     mapping: "Asignación de columnas", add: "Añadir fila", addCash: "Añadir efectivo", remove: "Eliminar fila",
@@ -41,6 +42,7 @@ const labels = {
   en: {
     origin: "Portfolio source", broker: "Import from my broker", manual: "Enter my transactions", weights: "Hypothetical portfolio",
     file: "Broker CSV", local: "Open an IBKR Activity Statement CSV or map a generic CSV. This tab reads the file locally.",
+    synthetic: "The statement contains synthetic data",
     readError: "Unsupported CSV format or file too large.", position: "Positions", operation: "Transactions",
     decimal: "CSV decimal mark", select: "Unmapped", assign: "Read mapped columns", imported: "Rows recovered",
     mapping: "Column mapping", add: "Add row", addCash: "Add cash", remove: "Remove row",
@@ -95,6 +97,7 @@ export function PortfolioIntake({ locale, mode, onReview, onDirty, onEdit }: {
   const [mappingMode, setMappingMode] = useState<"positions" | "operations">("positions");
   const [decimal, setDecimal] = useState<"dot" | "comma">("dot");
   const [file, setFile] = useState("");
+  const [synthetic, setSynthetic] = useState(false);
   const [readError, setReadError] = useState(false);
   const [asOf, setAsOf] = useState("");
   const [report, setReport] = useState("");
@@ -140,6 +143,7 @@ export function PortfolioIntake({ locale, mode, onReview, onDirty, onEdit }: {
       const result = interpretBrokerCsv(readBrokerCsv(await next.text()));
       if (request !== token.current) return;
       setFile(next.name);
+      setSynthetic(/(?:^|[-_.\s])(?:synthetic|sint[eé]tico)(?:[-_.\s]|$)/i.test(next.name));
       if (result.kind === "ibkr") { setGeneric(null);setImported("IBKR");adopt(result.positions,result.operations,result.asOf,result.cashDeclared); }
       else { setGeneric(result);setImported(result.broker ? "IBKR" : "GENERIC_CSV");setMapping(result.map);setMappingMode(result.suggested);adopt([],[]); }
     } catch {
@@ -164,7 +168,7 @@ export function PortfolioIntake({ locale, mode, onReview, onDirty, onEdit }: {
       assetId:row.assetId,originalId:row.assetId,input:String(row.rawWeight),interpreted:row.rawWeight,normalized:normalized.get(row.assetId)!,
     })),enteredTotal:current.total,engineNormalization:current.normalized.normalization_applied,
     rescaled:current.normalized.normalization_applied,normalizedTotal:1}, {
-      origin:mode === "manual" ? "MANUAL_LEDGER" : imported,date:asOf,reporting_currency:current.reporting,fx,
+      origin:mode === "manual" ? "MANUAL_LEDGER" : imported,date:asOf,reporting_currency:current.reporting,fx,synthetic:mode === "broker" && synthetic,
     });
   }
   const rows = useLedger ? ledger : trades;
@@ -176,7 +180,10 @@ export function PortfolioIntake({ locale, mode, onReview, onDirty, onEdit }: {
       <input id="pfl-broker-file" type="file" accept=".csv,text/csv" className={field} onChange={event => { void load(event.target.files?.[0]); event.target.value=""; }} />
       <p className="text-sm">{t.local}</p>
       {readError && <p role="alert" className="text-sm text-red-800">{t.readError}</p>}
-      {file && <p role="status" className="break-words text-sm">{file} · {t.imported} {positions.length} / {trades.length}</p>}
+      {file && <>
+        <p role="status" className="break-words text-sm">{file} · {t.imported} {positions.length} / {trades.length}</p>
+        <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={synthetic} onChange={event => {edit();setSynthetic(event.target.checked);}} />{t.synthetic}</label>
+      </>}
       {generic && <details open className="space-y-2">
         <summary className="min-h-11 cursor-pointer py-2">{t.mapping}</summary>
         <div className="grid gap-2 sm:grid-cols-2">

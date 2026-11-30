@@ -180,7 +180,7 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
   const volatility = value(metrics?.volatility);
   const ratio = value(metrics?.diversification);
   const evidence = useMemo(() => historyEvidence(analysis, history), [analysis, history]);
-  const synthetic = state.historyKind === "demo" || !!evidence?.synthetic || history.some((r) => /synthetic|sint[eé]tic/i.test(r.source + " " + r.provenance));
+  const synthetic = state.portfolioSource === "demo" || !!portfolioOrigin?.synthetic || state.historyKind === "demo" || !!evidence?.synthetic || history.some((r) => /synthetic|sint[eé]tic/i.test(r.source + " " + r.provenance));
   const largest = n ? largestPositions(n.asset_ids, n.normalized_weights) : null;
   const stress = useMemo(() => n ? scenarioResult(n.asset_ids, n.normalized_weights, state.scenario, h) : null, [n, state.scenario, h]);
   const appliedExperiment = state.appliedExperiment;
@@ -206,7 +206,7 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
   }, [history]);
   const context = useMemo(() => {
     const composition = n?.asset_ids.map((asset, i) => ({ asset, weight: n.normalized_weights[i] }));
-    const portfolioNature = state.portfolioSource === "demo" ? "SYNTHETIC" : portfolioOrigin ? "USER_LOCAL" : "WEIGHTS_ONLY";
+    const portfolioNature = state.portfolioSource === "demo" || portfolioOrigin?.synthetic ? "SYNTHETIC" : portfolioOrigin ? "USER_LOCAL" : "WEIGHTS_ONLY";
     const nature = synthetic ? "SYNTHETIC" : metadata.length ? "USER_LOCAL" : portfolioNature;
     const shocks = n && state.scenario.applied ? scenarioValues(state.scenario, n.asset_ids) : null;
     const multipliers = n && state.scenario.applied ? scenarioMultipliers(state.scenario, n.asset_ids) : null;
@@ -230,7 +230,7 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
     };
     const alternateWeights = experiment?.changed.status === "OK" ? experiment.changed.normalized_weights : null;
     return {
-      review: { module: "NORMALIZATION", nature: reviewedOrigin ? "USER_LOCAL" : "WEIGHTS_ONLY", valuation: reviewedOrigin ?? undefined, currency: reviewedOrigin?.reporting_currency, composition: state.preview?.rows.map(row => ({ asset: row.assetId, weight: row.normalized })) },
+      review: { module: "NORMALIZATION", nature: reviewedOrigin?.synthetic ? "SYNTHETIC" : reviewedOrigin ? "USER_LOCAL" : "WEIGHTS_ONLY", valuation: reviewedOrigin ?? undefined, currency: reviewedOrigin?.reporting_currency, composition: state.preview?.rows.map(row => ({ asset: row.assetId, weight: row.normalized })) },
       capital: { module: "COMPOSITION", nature: portfolioNature, composition, valuation: portfolioOrigin ?? undefined, currency: portfolioOrigin?.reporting_currency },
       history: { ...shared, module: "HISTORY" },
       risk: { ...shared, module: "RISK" },

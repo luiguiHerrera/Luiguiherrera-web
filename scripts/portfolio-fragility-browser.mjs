@@ -84,8 +84,10 @@ async function testIntake(page, locale, captures, outputPrefix) {
     "Cash Report,Header,Currency Summary,Currency,Total",
     "Cash Report,Data,Ending Cash,USD,50",
   ].join("\n");
-  await scope.locator('input[type="file"]').setInputFiles({ name: "IBKR-audit.csv",mimeType:"text/csv",buffer:Buffer.from(file) });
-  await scope.getByText("IBKR-audit.csv", {exact:false}).waitFor();
+  const synthetic = locale === "es";
+  const fileName = synthetic ? "IBKR-audit-SYNTHETIC.csv" : "IBKR-audit.csv";
+  await scope.locator('input[type="file"]').setInputFiles({ name: fileName,mimeType:"text/csv",buffer:Buffer.from(file) });
+  await scope.getByText(fileName, {exact:false}).waitFor();
   await click(page, /Review calculated composition|Revisar composición calculada/i, '[data-pfl-intake="broker"]');
   await page.locator("#pfl-preview").waitFor();
   assert.match(await page.locator("#pfl-preview").innerText(), /250/);
@@ -95,8 +97,8 @@ async function testIntake(page, locale, captures, outputPrefix) {
   await module(page, "first-insight");
   const table = page.locator('[data-pfl-table="pfl-composition"]');
   assert.equal(await table.locator("tbody tr").first().locator("td").first().getAttribute("data-pfl-raw"), "80");
-  const fileResult = await exportCsv(page, table, "pfl-composition");
-  assert.match(fileResult, /"USER_LOCAL","COMPOSITION"/);
+  const fileResult = await exportCsv(page, table, "pfl-composition", synthetic);
+  assert.match(fileResult, synthetic ? /"SYNTHETIC","COMPOSITION"/ : /"USER_LOCAL","COMPOSITION"/);
   assert.match(fileResult, /IBKR/);
   assert.match(fileResult, /2026-11-27/);
   await module(page,"history-import");
