@@ -174,8 +174,8 @@ export const personalFinanceEntryContent: Record<PersonalFinanceLocale, Personal
         },
         {
           title: "Protege tu dinero",
-          description: "Detecta señales de alerta antes de entregar capital.",
-          cta: "Revisar señales de alerta →",
+          description: "Comprueba una propuesta o consulta cómo actuar si ya entregaste dinero.",
+          cta: "Proteger mi dinero →",
           href: "/protege-tu-dinero",
         },
       ],
@@ -317,8 +317,8 @@ export const personalFinanceEntryContent: Record<PersonalFinanceLocale, Personal
         },
         {
           title: "Protect your money",
-          description: "Identify warning signs before handing over capital.",
-          cta: "Review warning signs →",
+          description: "Check an offer or see what to do after sending money.",
+          cta: "Protect my money →",
           href: "/en/protect-your-money",
         },
       ],

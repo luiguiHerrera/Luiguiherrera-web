@@ -1,0 +1,73 @@
+name: Protect your money
+
+on:
+  push:
+    paths:
+      - ".github/workflows/protect-money.yml"
+      - "app/(es)/protege-tu-dinero/**"
+      - "app/en/protect-your-money/**"
+      - "components/due-diligence/**"
+      - "lib/due-diligence/**"
+      - "public/images/protection/due-diligence-hero.webp"
+      - "scripts/protect-money-browser.mjs"
+      - "package-lock.json"
+  pull_request:
+    paths:
+      - ".github/workflows/protect-money.yml"
+      - "app/(es)/protege-tu-dinero/**"
+      - "app/en/protect-your-money/**"
+      - "components/due-diligence/**"
+      - "lib/due-diligence/**"
+      - "public/images/protection/due-diligence-hero.webp"
+      - "scripts/protect-money-browser.mjs"
+      - "package-lock.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    name: Validate due diligence and response
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22.23.2"
+          cache: npm
+      - run: npm ci
+      - name: Unit tests and generated cases
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test lib/due-diligence/*.test.ts
+      - run: npm run lint
+      - run: npm run validate:editorial
+      - run: npm run validate:seo
+      - run: npm run build
+      - name: Install browsers for both languages
+        run: |
+          npm install --prefix "$RUNNER_TEMP/protect-tools" --no-audit --no-fund playwright@1.62.0 axe-core@4.11.1
+          "$RUNNER_TEMP/protect-tools/node_modules/.bin/playwright" install --with-deps chromium firefox webkit
+      - name: Functional and accessibility checks
+        run: |
+          npm start -- --hostname 127.0.0.1 --port 4172 >"$RUNNER_TEMP/protect-next.log" 2>&1 &
+          trap 'kill $!' EXIT
+          for attempt in {1..40}; do
+            if curl --fail --silent --output /dev/null http://127.0.0.1:4172/protege-tu-dinero; then break; fi
+            sleep 1
+          done
+          curl --fail --silent --output /dev/null http://127.0.0.1:4172/protege-tu-dinero
+          PROTECT_BROWSER_TOOLS="$RUNNER_TEMP/protect-tools" PROTECT_EVIDENCE="$RUNNER_TEMP/protect-evidence" node scripts/protect-money-browser.mjs
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: protect-your-money-evidence
+          path: |
+            ${{ runner.temp }}/protect-evidence
+            ${{ runner.temp }}/protect-next.log
+          if-no-files-found: ignore

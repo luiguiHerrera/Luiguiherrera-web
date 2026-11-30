@@ -19,7 +19,7 @@ export const en = {
       { href: "/en/budget", label: "Personal budget", shortLabel: "Budget", description: "Organize income, expenses, protection, enjoyment, investing, and growth." },
       { href: "/en/debt", label: "Debt management", shortLabel: "Debt", description: "Check whether your debt is competing with cash flow and your ability to invest." },
       { href: "/en/financial-decision-simulator", label: "Financial decision simulator", shortLabel: "Simulator", description: "Short cases to train better questions before putting money at risk." },
-      { href: "/en/protect-your-money", label: "Money warning signs", shortLabel: "Warnings", description: "Red flags before committing capital." },
+      { href: "/en/protect-your-money", label: "Protect your money", shortLabel: "Protection", description: "Check an offer before investing." },
     ],
     investorItems: [
       { href: "/en/dashboard", label: "Market dashboard", shortLabel: "Dashboard", description: "Volatility, sector rotation, flows and cross-readings." },
@@ -38,7 +38,7 @@ export const en = {
     ],
     protectionItems: [
       { href: "/en/financial-decision-simulator", label: "Financial decision simulator", shortLabel: "Simulator", description: "Short cases to train better questions before putting money at risk." },
-      { href: "/en/protect-your-money", label: "Money warning signs", shortLabel: "Warnings", description: "Practical red flags before reviewing an entity, product or proposal." },
+      { href: "/en/protect-your-money", label: "Protect your money", shortLabel: "Protection", description: "Review an offer or see what to do after sending money." },
     ],
     resourcesItems: [
       { href: "/en/resources#tradingview", label: "TradingView", shortLabel: "TradingView", description: "Public scripts for levels, market context and visual tracking." },
@@ -53,4 +53,3 @@ export const en = {
     legal: "Legal",
   },
 };
-

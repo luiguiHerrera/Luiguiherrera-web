@@ -172,16 +172,16 @@ const seoRouteContent: readonly Omit<SeoRouteDefinition, "alternatePathname">[] 
   {
     pathname: "/protege-tu-dinero",
     language: "es",
-    title: "Alertas para tu dinero | Checklist antes de invertir",
+    title: "Protege tu dinero | Diligencia previa y actuación",
     description:
-      "Checklist educativo basado en criterios públicos de protección al inversor para revisar entidad, producto, documentación, presión comercial, promesas y señales de alerta.",
+      "Revisa una propuesta de inversión según su servicio y jurisdicción. Consulta fuentes oficiales y medidas si ya entregaste dinero.",
   },
   {
     pathname: "/en/protect-your-money",
     language: "en",
-    title: "Money warning signs | Checklist before investing",
+    title: "Protect your money | Due diligence and response",
     description:
-      "An educational checklist for reviewing entities, products, documentation, custody, promises, commercial pressure, liquidity and exit rights.",
+      "Review an investment offer by service and jurisdiction. Find official sources and practical steps if you have already sent money.",
   },
   {
     pathname: "/dashboard",

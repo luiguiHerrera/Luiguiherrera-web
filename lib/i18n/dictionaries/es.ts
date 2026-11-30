@@ -19,7 +19,7 @@ export const es = {
       { href: "/presupuesto", label: "Presupuesto personal", shortLabel: "Presupuesto", description: "Ordena ingresos, gastos, protección, disfrute, inversión y crecimiento." },
       { href: "/deudas", label: "Gestión de deudas", shortLabel: "Deudas", description: "Revisa si tus deudas están compitiendo contra tu flujo y tu capacidad de invertir." },
       { href: "/simuladordedecisiones", label: "Simulador de decisiones financieras", shortLabel: "Simulador", description: "Casos cortos para entrenar preguntas antes de poner dinero en riesgo." },
-      { href: "/protege-tu-dinero", label: "Alertas para tu dinero", shortLabel: "Alertas", description: "Señales de alerta antes de entregar capital." },
+      { href: "/protege-tu-dinero", label: "Protege tu dinero", shortLabel: "Protección", description: "Comprueba una propuesta antes de invertir." },
     ],
     investorItems: [
       { href: "/dashboard", label: "Dashboard de mercado", shortLabel: "Dashboard", description: "Volatilidad, rotación sectorial, flujos y lecturas cruzadas." },
@@ -38,7 +38,7 @@ export const es = {
     ],
     protectionItems: [
       { href: "/simuladordedecisiones", label: "Simulador de decisiones financieras", shortLabel: "Simulador", description: "Casos cortos para entrenar preguntas antes de poner dinero en riesgo." },
-      { href: "/protege-tu-dinero", label: "Alertas para tu dinero", shortLabel: "Alertas", description: "Señales prácticas antes de evaluar una entidad, producto o propuesta." },
+      { href: "/protege-tu-dinero", label: "Protege tu dinero", shortLabel: "Protección", description: "Revisa una propuesta o consulta cómo actuar si ya entregaste dinero." },
     ],
     resourcesItems: [
       { href: "/recursos#tradingview", label: "TradingView", shortLabel: "TradingView", description: "Scripts públicos para niveles, contexto de mercado y seguimiento visual." },
