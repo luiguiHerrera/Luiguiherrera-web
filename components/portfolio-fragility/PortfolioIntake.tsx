@@ -114,7 +114,8 @@ export function PortfolioIntake({ locale, mode, onReview, onDirty, onEdit }: {
   const valuedRows = ledgerResult ? [
     ...ledgerResult.hold.map(row => {
       const id = row.asset + ":" + row.currency;
-      return {...emptyPosition,price:statedMarks.get(id) ?? "",...quotes[id],...row,quantity:String(row.quantity)};
+      const quote = quotes[id];
+      return {...row,date:"",quantity:String(row.quantity),price:quote?.price ?? statedMarks.get(id) ?? "",marketValue:quote?.marketValue ?? ""};
     }),
     ...Array.from(ledgerResult.cash).filter(([,value]) => value > 0).map(([currency,value]) => ({
       ...emptyPosition,asset:"CASH." + currency,currency,quantity:String(value),price:"1",marketValue:String(value),

@@ -264,7 +264,10 @@ async function run(page, engine, width, locale) {
   if (captures) {
     const evidenceCsv = await exportCsv(page, page.locator('[data-pfl-table="pfl-data-evidence"]'), "pfl-data-evidence", true);
     await writeFile(`${output}/${locale}-${width}-coverage-SYNTHETIC.csv`, evidenceCsv);
-    await timeline.screenshot({path: `${output}/${locale}-${width}-coverage.png`});
+    await timeline.screenshot({
+      path: `${output}/${locale}-${width}-coverage.png`,
+      style: "header:not([data-pfl-locale] header), [data-pfl-locale] > nav { visibility: hidden !important; }",
+    });
     await page.locator("#history-import").screenshot({ path: `${output}/${locale}-${width}-evidence.png` });
     const observed = page.locator('[data-pfl-series="pfl-history-dates"]');
     await observed.locator("summary").click();
