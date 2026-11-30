@@ -35,6 +35,9 @@ export type Holding = { assetId: string; rawWeight: number; currency?: string; r
 export type HistoryObservation = {
   assetId: string; date: string; value: number; currency: string; returnBasis: ReturnBasis;
   source: string; provenance: string; inceptionDate?: string;
+  frequency?: "DAILY" | "WEEKLY" | "MONTHLY" | "IRREGULAR";
+  calendar?: "WEEKDAYS" | "EVERY_DAY";
+  closedDates?: readonly string[];
 };
 export type Available<T extends object> = { status: "OK"; quality_flags: string[] } & T;
 
@@ -80,6 +83,65 @@ function validateMatrix(ids: readonly string[], matrix: readonly (readonly numbe
   return null;
 }
 
+// Check a unit-scaled copy, so tolerance measures floating-point error rather than
+// depending on currency, volatility units, or the largest variance in a portfolio.
+// Diagonal pivoting permits singular matrices without regularizing the input.
+function positiveSemidefinite(matrix: readonly (readonly number[])[]) {
+  const residual = matrix.map((row) => [...row]);
+  const tolerance = 32 * Number.EPSILON * matrix.length;
+  for (let k = 0; k < residual.length; k++) {
+    let pivot = k;
+    for (let i = k + 1; i < residual.length; i++) if (residual[i][i] > residual[pivot][pivot]) pivot = i;
+    if (pivot !== k) {
+      [residual[k], residual[pivot]] = [residual[pivot], residual[k]];
+      for (const row of residual) [row[k], row[pivot]] = [row[pivot], row[k]];
+    }
+    const diagonal = residual[k][k];
+    if (diagonal <= tolerance) {
+      return residual.slice(k).every((row) => row.slice(k).every((value) => Math.abs(value) <= tolerance));
+    }
+    for (let i = k + 1; i < residual.length; i++) {
+      const factor = residual[i][k] / diagonal;
+      for (let j = i; j < residual.length; j++) {
+        const value = residual[i][j] - factor * residual[k][j];
+        residual[i][j] = residual[j][i] = value;
+      }
+    }
+  }
+  return true;
+}
+
+function validateCorrelation(ids: readonly string[], correlation: readonly (readonly number[])[]) {
+  const error = validateMatrix(ids, correlation);
+  if (error) return error;
+  if (correlation.some((row, i) => Math.abs(row[i] - 1) > WEIGHT_TOLERANCE ||
+    row.some((value) => Math.abs(value) > 1 + WEIGHT_TOLERANCE))) return "correlation must have a unit diagonal and values in [-1, 1]";
+  return positiveSemidefinite(correlation) ? null : "correlation must be positive semidefinite";
+}
+
+function validateCovariance(ids: readonly string[], covariance: readonly (readonly number[])[]) {
+  const error = validateMatrix(ids, covariance);
+  if (error) return error;
+  if (covariance.some((row, i) => row[i] < 0)) return "covariance diagonal cannot contain negative variances";
+  const deviations = covariance.map((row, i) => Math.sqrt(row[i]));
+  if (covariance.some((row, i) => deviations[i] === 0 && row.some((value) => value !== 0))) {
+    return "zero variance requires zero covariance with every asset";
+  }
+  const active = deviations.flatMap((value, i) => value > 0 ? [i] : []);
+  const unit = active.map(() => active.map(() => 1));
+  for (let i = 0; i < active.length; i++) {
+    for (let j = i + 1; j < active.length; j++) {
+      const [row, column] = [active[i], active[j]];
+      const larger = Math.max(deviations[row], deviations[column]);
+      const smaller = Math.min(deviations[row], deviations[column]);
+      const value = (covariance[row][column] / smaller) / larger;
+      if (!finite(value) || Math.abs(value) > 1 + WEIGHT_TOLERANCE) return "covariance implies a correlation outside [-1, 1]";
+      unit[i][j] = unit[j][i] = value;
+    }
+  }
+  return positiveSemidefinite(unit) ? null : "covariance must be positive semidefinite";
+}
+
 export function normalizeWeights(holdings: readonly Holding[]): Available<{
   asset_ids: string[]; normalized_weights: number[]; raw_weight_total: number; normalization_applied: boolean;
 }> | Unavailable {
@@ -99,7 +161,11 @@ export function normalizeWeights(holdings: readonly Holding[]): Available<{
   const ids = positive.map((row) => row[0]); const weights = positive.map((row) => row[1] / total);
   const residual = 1 - neumaierSum(weights);
   if (Math.abs(residual) > WEIGHT_TOLERANCE) return unavailable("INVALID_INPUT", "Normalized weights did not sum to one within tolerance.", ids);
-  if (residual) weights[weights.length - 1] += residual;
+  if (residual) {
+    const last = weights.length - 1;
+    if (weights[last] + residual < 0) return unavailable("INVALID_INPUT", "Weight normalization residual would make the last weight negative.", ids);
+    weights[last] += residual;
+  }
   return { status: "OK", asset_ids: ids, normalized_weights: weights, raw_weight_total: total, normalization_applied: Math.abs(total - 1) > WEIGHT_TOLERANCE, quality_flags: [] };
 }
 
@@ -122,12 +188,11 @@ export function portfolioRisk(ids: readonly string[], weights: readonly number[]
   covariance_times_weights: number[]; portfolio_variance: number; portfolio_volatility: number;
   marginal_contribution: number[]; component_contribution: number[]; percentage_contribution: number[]; diversification_ratio: number;
 }> | Unavailable {
-  const error = validateWeights(ids, weights) ?? validateMatrix(ids, covariance);
+  const error = validateWeights(ids, weights) ?? validateCovariance(ids, covariance);
   if (error) return unavailable("INVALID_INPUT", error, [...ids], { covariance: "finite symmetric square matrix", weights_sum: 1 }, { asset_count: ids.length });
-  const negative = ids.filter((_, index) => covariance[index][index] < -1e-15);
-  if (negative.length) return unavailable("INVALID_INPUT", "Covariance diagonal cannot contain negative variances.", negative);
   const covarianceTimesWeights = covariance.map((row) => compensatedDot(row, weights));
   let variance = compensatedDot(weights, covarianceTimesWeights);
+  if (!finite(variance)) return unavailable("INVALID_INPUT", "Portfolio variance is outside the finite numeric range.", [...ids]);
   if (variance < -1e-15) return unavailable("INVALID_INPUT", "The covariance input produces a materially negative portfolio variance.", [...ids]);
   variance = Math.max(variance, 0);
   const volatility = Math.sqrt(variance);
@@ -136,24 +201,28 @@ export function portfolioRisk(ids: readonly string[], weights: readonly number[]
   const component = marginal.map((value, index) => weights[index] * value);
   const percentage = component.map((value) => value / volatility);
   const assetVolatility = ids.map((_, index) => Math.sqrt(Math.max(covariance[index][index], 0)));
+  const diversification = neumaierSum(weights.map((weight, index) => weight * assetVolatility[index])) / volatility;
+  if (![...marginal, ...component, ...percentage, diversification].every(finite)) return unavailable("INVALID_INPUT", "Risk results are outside the finite numeric range.", [...ids]);
   return {
     status: "OK", covariance_times_weights: covarianceTimesWeights, portfolio_variance: variance, portfolio_volatility: volatility,
     marginal_contribution: marginal, component_contribution: component, percentage_contribution: percentage,
-    diversification_ratio: neumaierSum(weights.map((weight, index) => weight * assetVolatility[index])) / volatility, quality_flags: [],
+    diversification_ratio: diversification, quality_flags: [],
   };
 }
 
 export function simpleReturns(dates: readonly string[], values: readonly (readonly number[])[], excludeGaps = true): Available<{ dates: string[]; returns: number[][]; excluded_gap_end_dates: string[] }> | Unavailable {
   if (dates.length !== values.length || dates.length < 2) return unavailable("INSUFFICIENT_OBSERVATIONS", "At least two aligned valuation dates are required.", [], { aligned_valuations_minimum: 2 }, { aligned_valuations: dates.length });
   const width = values[0]?.length ?? 0;
-  if (!width || values.some((row) => row.length !== width)) return unavailable("INVALID_INPUT", "Aligned values must be a non-empty rectangular matrix.");
+  if (!width || values.some((row) => row.length !== width || row.some((value) => !finite(value) || value <= 0))) return unavailable("INVALID_INPUT", "Aligned values must be a finite, positive rectangular matrix.");
+  if (!validDates(dates)) return unavailable("INVALID_INPUT", "Dates must be valid, unique and strictly ascending.");
   const returns: number[][] = []; const outputDates: string[] = []; const excluded: string[] = [];
   for (let index = 1; index < dates.length; index += 1) {
     const gap = daysBetween(dates[index - 1], dates[index]);
     if (!finite(gap) || gap <= 0) return unavailable("INVALID_INPUT", "Dates must be unique and strictly ascending.");
     if (gap > 7 && excludeGaps) { excluded.push(dates[index]); continue; }
-    if (values[index].some((value, column) => !finite(value) || !finite(values[index - 1][column]) || value <= 0 || values[index - 1][column] <= 0)) return unavailable("INVALID_INPUT", "Aligned values must be finite and positive.");
-    returns.push(values[index].map((value, column) => value / values[index - 1][column] - 1)); outputDates.push(dates[index]);
+    const period = values[index].map((value, column) => value / values[index - 1][column] - 1);
+    if (!period.every(finite)) return unavailable("INVALID_INPUT", "Returns exceed the finite numeric range.", [], {}, { date: dates[index] });
+    returns.push(period); outputDates.push(dates[index]);
   }
   return { status: "OK", dates: outputDates, returns, excluded_gap_end_dates: excluded, quality_flags: excluded.length ? ["GAPPED_SERIES"] : [] };
 }
@@ -173,16 +242,23 @@ export function sampleCovariance(ids: readonly string[], returns: readonly (read
     daily[row][column] = value; daily[column][row] = value;
   }
   const annual = daily.map((row) => row.map((value) => value * 252));
+  if (!means.every(finite) || annual.some((row) => !row.every(finite))) return unavailable("INVALID_INPUT", "Sample covariance exceeds the finite numeric range.", [...ids]);
   return { status: "OK", asset_ids: [...ids], means_daily: means, covariance_daily: daily, covariance_annual: annual, volatility_annual: ids.map((_, index) => Math.sqrt(Math.max(annual[index][index], 0))), observation_count: selected.length, quality_flags: selected.length <= 251 ? ["LOW_SAMPLE"] : [] };
 }
 
 export function correlationFromCovariance(ids: readonly string[], covariance: readonly (readonly number[])[]): Available<{ asset_ids: string[]; correlation: number[][] }> | Unavailable {
-  const error = !canonicalIds(ids) ? "Asset identifiers must be unique and in canonical order." : validateMatrix(ids, covariance);
+  const error = !canonicalIds(ids) ? "Asset identifiers must be unique and in canonical order." : validateCovariance(ids, covariance);
   if (error) return unavailable("INVALID_INPUT", error, [...ids]);
   const deviations = ids.map((_, index) => Math.sqrt(Math.max(covariance[index][index], 0)));
   const degenerate = ids.filter((_, index) => deviations[index] <= 1e-15);
   if (degenerate.length) return unavailable("DEGENERATE_CORRELATION", "Correlation is unavailable for zero-volatility assets.", degenerate);
-  const correlation = ids.map((_, row) => ids.map((__, column) => row === column ? 1 : covariance[row][column] / (deviations[row] * deviations[column])));
+  const correlation = ids.map(() => ids.map(() => 1));
+  for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
+    const scale = deviations[i] * deviations[j];
+    const value = finite(scale) && scale > 0 ? covariance[i][j] / scale
+      : (covariance[i][j] / Math.min(deviations[i], deviations[j])) / Math.max(deviations[i], deviations[j]);
+    correlation[i][j] = correlation[j][i] = value;
+  }
   if (correlation.some((row) => row.some((value) => value < -1 - 1e-12 || value > 1 + 1e-12))) return unavailable("INVALID_INPUT", "Covariance implies a correlation outside [-1, 1].", [...ids]);
   return { status: "OK", asset_ids: [...ids], correlation: correlation.map((row) => row.map((value) => Math.max(-1, Math.min(1, value)))), quality_flags: [] };
 }
@@ -190,11 +266,10 @@ export function correlationFromCovariance(ids: readonly string[], covariance: re
 export function behaviourClusters(ids: readonly string[], weights: readonly number[], correlation: readonly (readonly number[])[], observationCount: number): Available<{
   holding_count: number; cluster_count: number; largest_cluster_capital_share: number; clusters: { cluster_id: string; asset_ids: string[]; capital_weight: number }[];
 }> | Unavailable {
-  const error = validateWeights(ids, weights) ?? validateMatrix(ids, correlation);
+  const error = validateWeights(ids, weights) ?? validateCorrelation(ids, correlation);
   if (error) return unavailable("INVALID_INPUT", error, [...ids]);
   if (ids.length < 3) return unavailable("INSUFFICIENT_HOLDINGS", "Behaviour clustering requires at least three positive-weight holdings.", [...ids], { positive_weight_holdings_minimum: 3 }, { positive_weight_holdings: ids.length });
   if (observationCount < 60) return unavailable("INSUFFICIENT_OBSERVATIONS", "Behaviour clustering requires at least 60 aligned returns.", [...ids], { aligned_returns_minimum: 60 }, { aligned_returns: observationCount });
-  if (correlation.some((row, index) => Math.abs(row[index] - 1) > 1e-12 || row.some((value) => value < -1 - 1e-12 || value > 1 + 1e-12))) return unavailable("INVALID_INPUT", "Correlation must have a unit diagonal and values in [-1, 1].", [...ids]);
   const positions = new Map(ids.map((id, index) => [id, index])); let clusters = ids.map((id) => [id]);
   for (;;) {
     const candidates: { distance: number; left: string[]; right: string[]; li: number; ri: number }[] = [];
@@ -218,7 +293,7 @@ export function behaviourClusters(ids: readonly string[], weights: readonly numb
 }
 
 function validDates(dates: readonly string[]) {
-  return dates.every((day, index) => /^\d{4}-\d{2}-\d{2}$/.test(day) && finite(Date.parse(day + "T00:00:00Z")) && (index === 0 || day > dates[index - 1]));
+  return dates.every((day, index) => isIsoDate(day) && (index === 0 || day > dates[index - 1]));
 }
 function daysBetween(start: string, end: string) { return (Date.parse(end + "T00:00:00Z") - Date.parse(start + "T00:00:00Z")) / 86_400_000; }
 
@@ -228,7 +303,7 @@ export function drawdownAnalysis(dates: readonly string[], wealth: readonly numb
   if (wealth.some((value) => !finite(value) || value <= 0)) return unavailable("INVALID_INPUT", "Wealth values must be finite and positive.");
   const peaks: number[] = []; let peak = wealth[0];
   for (const value of wealth) { peak = Math.max(peak, value); peaks.push(peak); }
-  const drawdown = wealth.map((value, index) => value / peaks[index] - 1); const minimum = Math.min(...drawdown);
+  const drawdown = wealth.map((value, index) => value / peaks[index] - 1); const minimum = drawdown.reduce((lowest, value) => Math.min(lowest, value), 0);
   const trough = drawdown.findIndex((value) => Math.abs(value - minimum) <= 1e-12); const associatedPeak = peaks[trough]; let peakIndex = 0;
   for (let index = 0; index <= trough; index += 1) if (Math.abs(wealth[index] - associatedPeak) <= 1e-12 * Math.abs(associatedPeak)) peakIndex = index;
   const recovery = wealth.findIndex((value, index) => index > trough && value >= associatedPeak * (1 - 1e-12));
@@ -238,7 +313,9 @@ export function drawdownAnalysis(dates: readonly string[], wealth: readonly numb
     const start = cursor; const origin = peaks[start]; let originIndex = 0;
     for (let index = 0; index < start; index += 1) if (Math.abs(wealth[index] - origin) <= 1e-12 * Math.abs(origin)) originIndex = index;
     let end = -1; for (let index = start + 1; index < wealth.length; index += 1) if (wealth[index] >= origin * (1 - 1e-12)) { end = index; break; }
-    const terminal = end >= 0 ? end : wealth.length - 1; const localMinimum = Math.min(...drawdown.slice(start, terminal + 1));
+    const terminal = end >= 0 ? end : wealth.length - 1;
+    let localMinimum = drawdown[start];
+    for (let index = start + 1; index <= terminal; index++) localMinimum = Math.min(localMinimum, drawdown[index]);
     const localTrough = drawdown.findIndex((value, index) => index >= start && index <= terminal && Math.abs(value - localMinimum) <= 1e-12);
     periods.push({ originating_peak_date: dates[originIndex], start_date: dates[start], trough_date: dates[localTrough], end_date: end >= 0 ? dates[end] : null, depth: localMinimum, underwater_calendar_days_from_start: daysBetween(dates[start], dates[terminal]), underwater_observations_from_start: terminal - start });
     cursor = end >= 0 ? terminal + 1 : wealth.length;
@@ -260,8 +337,11 @@ export function staticSharePath(ids: readonly string[], weights: readonly number
   if (dates.length !== values.length || dates.length < 2 || values.some((row) => row.length !== ids.length)) return unavailable("INSUFFICIENT_OBSERVATIONS", "Static-share paths require at least two aligned rectangular value rows.", [...ids]);
   if (!validDates(dates) || values.some((row) => row.some((value) => !finite(value) || value <= 0))) return unavailable("INVALID_INPUT", "Static-share dates must ascend and values must be finite and positive.", [...ids]);
   const quantities = weights.map((weight, index) => weight / values[0][index]);
+  if (quantities.some((quantity, index) => !finite(quantity) || (quantity === 0 && weights[index] > 0))) return unavailable("INVALID_INPUT", "Static quantities exceed the representable numeric range.", [...ids]);
   const wealth = values.map((row) => neumaierSum(row.map((value, index) => value * quantities[index])));
-  const result: Record<string, unknown> = { status: "OK", quantities, wealth, period_returns: wealth.slice(1).map((value, index) => value / wealth[index] - 1), total_return: wealth.at(-1)! - 1 };
+  const periodReturns = wealth.slice(1).map((value, index) => value / wealth[index] - 1);
+  if (wealth.some((value) => !finite(value) || value <= 0) || !periodReturns.every(finite)) return unavailable("INVALID_INPUT", "Static path exceeds the representable numeric range.", [...ids]);
+  const result: Record<string, unknown> = { status: "OK", quantities, wealth, period_returns: periodReturns, total_return: wealth.at(-1)! - 1 };
   if (includeDrawdown && wealth.length >= 3) {
     const drawdown = drawdownAnalysis(dates, wealth);
     if (drawdown.status === "OK") Object.assign(result, { maximum_drawdown: drawdown.maximum_drawdown, peak_date: drawdown.peak_date, trough_date: drawdown.trough_date, recovery_date: drawdown.recovery_date });
@@ -269,17 +349,19 @@ export function staticSharePath(ids: readonly string[], weights: readonly number
   result.quality_flags = []; return result as Available<Record<string, unknown>>;
 }
 
-function finishWeights(weights: number[]) {
+function finishWeights(ids: readonly string[], weights: number[]): Available<{ asset_ids: string[]; normalized_weights: number[] }> | Unavailable {
   const residual = 1 - neumaierSum(weights); const positive = weights.map((weight, index) => weight > 0 ? index : -1).filter((index) => index >= 0);
-  if (Math.abs(residual) > WEIGHT_TOLERANCE || !positive.length) throw new Error("counterfactual weights do not normalize within tolerance");
-  weights[positive.at(-1)!] += residual; return weights;
+  const last = positive.at(-1);
+  if (Math.abs(residual) > WEIGHT_TOLERANCE || last === undefined || weights[last] + residual < 0) return unavailable("INVALID_COUNTERFACTUAL", "Counterfactual weights do not normalize within tolerance.", [...ids]);
+  weights[last] += residual;
+  return { status: "OK", asset_ids: [...ids], normalized_weights: weights, quality_flags: [] };
 }
 export function removeHolding(ids: readonly string[], weights: readonly number[], assetId: string): Available<{ asset_ids: string[]; normalized_weights: number[] }> | Unavailable {
   const error = validateWeights(ids, weights); if (error) return unavailable("INVALID_INPUT", error, [...ids]);
   const selected = ids.indexOf(assetId); if (selected < 0) return unavailable("INVALID_COUNTERFACTUAL", "Cannot remove unknown holding " + assetId + ".", [assetId]);
   const otherTotal = neumaierSum(weights.filter((weight, index) => index !== selected && weight > 0));
   if (!otherTotal) return unavailable("INVALID_COUNTERFACTUAL", "A sole holding cannot be removed without another explicit holding.", [assetId]);
-  return { status: "OK", asset_ids: [...ids], normalized_weights: finishWeights(weights.map((weight, index) => index === selected ? 0 : weight / otherTotal)), quality_flags: [] };
+  return finishWeights(ids, weights.map((weight, index) => index === selected ? 0 : weight / otherTotal));
 }
 export function changeHolding(ids: readonly string[], weights: readonly number[], assetId: string, target: number): Available<{ asset_ids: string[]; normalized_weights: number[] }> | Unavailable {
   const error = validateWeights(ids, weights); if (error) return unavailable("INVALID_INPUT", error, [...ids]);
@@ -287,29 +369,42 @@ export function changeHolding(ids: readonly string[], weights: readonly number[]
   if (selected < 0 || !finite(target) || target < 0 || target > 1) return unavailable("INVALID_COUNTERFACTUAL", "The holding must exist and its target normalized weight must lie in [0, 1].", [assetId]);
   const otherTotal = neumaierSum(weights.filter((weight, index) => index !== selected && weight > 0));
   if (!otherTotal && target < 1) return unavailable("INVALID_COUNTERFACTUAL", "A sole holding cannot be reduced without another explicit holding.", [assetId]);
-  return { status: "OK", asset_ids: [...ids], normalized_weights: finishWeights(weights.map((weight, index) => index === selected ? target : otherTotal ? weight * (1 - target) / otherTotal : weight)), quality_flags: [] };
+  return finishWeights(ids, weights.map((weight, index) => {
+    if (index === selected) return target;
+    if (!otherTotal) return weight;
+    const numerator = weight * (1 - target);
+    return numerator === 0 ? (weight / otherTotal) * (1 - target) : numerator / otherTotal;
+  }));
 }
 
 export function directStress(ids: readonly string[], weights: readonly number[], shocks: readonly number[]): Available<{ asset_contributions: number[]; portfolio_stress_return: number; stressed_portfolio_value_per_unit: number }> | Unavailable {
   const error = validateWeights(ids, weights);
   if (error || shocks.length !== ids.length || shocks.some((shock) => !finite(shock) || shock < -1)) return unavailable("INVALID_INPUT", error ?? "Resolved direct shocks must match assets and be finite values at least -1.", [...ids]);
   const contributions = weights.map((weight, index) => weight * shocks[index]); const stressReturn = neumaierSum(contributions);
+  if (!finite(stressReturn)) return unavailable("INVALID_INPUT", "Direct stress exceeds the finite numeric range.", [...ids]);
   return { status: "OK", asset_contributions: contributions, portfolio_stress_return: stressReturn, stressed_portfolio_value_per_unit: 1 + stressReturn, quality_flags: [] };
 }
 export function covarianceStress(ids: readonly string[], weights: readonly number[], volatility: readonly number[], correlation: readonly (readonly number[])[], multipliers: readonly number[], lambda: number): Available<Record<string, unknown>> | Unavailable {
-  const error = validateWeights(ids, weights) ?? validateMatrix(ids, correlation);
+  const error = validateWeights(ids, weights) ?? validateCorrelation(ids, correlation);
   if (error || volatility.length !== ids.length || multipliers.length !== ids.length || volatility.some((value) => !finite(value) || value < 0) || multipliers.some((value) => !finite(value) || value < 0) || !finite(lambda) || lambda < 0 || lambda > 1) return unavailable("INVALID_INPUT", error ?? "Volatility stress inputs are invalid.", [...ids]);
   const stressedVolatility = volatility.map((value, index) => value * multipliers[index]);
   const stressedCorrelation = correlation.map((row, rowIndex) => row.map((value, columnIndex) => rowIndex === columnIndex ? 1 : (1 - lambda) * value + lambda));
-  const stressedCovariance = stressedCorrelation.map((row, rowIndex) => row.map((value, columnIndex) => stressedVolatility[rowIndex] * value * stressedVolatility[columnIndex]));
-  const variance = Math.max(0, compensatedDot(weights, stressedCovariance.map((row) => compensatedDot(row, weights))));
+  const stressedCovariance = ids.map(() => ids.map(() => 0));
+  for (let i = 0; i < ids.length; i++) for (let j = i; j < ids.length; j++) {
+    const value = stressedVolatility[i] * stressedCorrelation[i][j] * stressedVolatility[j];
+    if (!finite(value)) return unavailable("INVALID_INPUT", "Stressed covariance exceeds the finite numeric range.", [...ids]);
+    stressedCovariance[i][j] = stressedCovariance[j][i] = value;
+  }
+  const rawVariance = compensatedDot(weights, stressedCovariance.map((row) => compensatedDot(row, weights)));
+  if (!finite(rawVariance) || rawVariance < -1e-15) return unavailable("INVALID_INPUT", "Stressed portfolio variance is invalid.", [...ids]);
+  const variance = Math.max(0, rawVariance);
   return { status: "OK", stressed_asset_volatility: stressedVolatility, stressed_correlation: stressedCorrelation, stressed_covariance: stressedCovariance, stressed_portfolio_variance: variance, stressed_portfolio_volatility: Math.sqrt(variance), quality_flags: [] };
 }
 
 export function historicalAssetAvailability(ids: string[], inceptionDates: Record<string, string>, episodeId: string, proxyOptIn: boolean): Available<{ asset_ids: string[] }> | Unavailable {
   const window = HISTORICAL_EPISODES[episodeId as EpisodeId];
   if (!window) return unavailable("INVALID_INPUT", "Unknown historical episode " + episodeId + ".");
-  if (ids.some((id) => !inceptionDates[id] || !finite(Date.parse(inceptionDates[id] + "T00:00:00Z")))) return unavailable("INVALID_INPUT", "Every positive-weight asset requires a valid inception date.", ids);
+  if (ids.some((id) => !isIsoDate(inceptionDates[id]))) return unavailable("INVALID_INPUT", "Every positive-weight asset requires a valid inception date.", ids);
   const missing = ids.filter((id) => inceptionDates[id] > window.start).sort();
   if (missing.length && proxyOptIn) return unavailable("INVALID_INPUT", "Proxy opt-in alone is insufficient without an explicit identity mapping and metadata.", missing, { proxy_asset_id: "present and distinct", requested_asset_id: "present", episode_context: episodeId, proxy_metadata: "complete" }, { proxy_opt_in: true, proxy_metadata: false });
   if (missing.length) return unavailable("ASSET_NOT_EXIST", missing[0] + " did not exist during " + episodeId + "; no proxy was authorized.", missing, { coverage_start: window.start, coverage_end: window.end, proxy_rule: "EXPLICIT_USER_OPT_IN" }, { inception_date: inceptionDates[missing[0]], proxy_opt_in: false });
@@ -321,10 +416,40 @@ type AlignedHistory = Available<{
   valuesByAsset: Map<string, Map<string, number>>;
 }>;
 
-function isIsoDate(value: string) {
+export function isIsoDate(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const parsed = new Date(value + "T00:00:00Z");
   return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
+function dailySampleAdmission(ids: readonly string[], rows: readonly HistoryObservation[], dates: readonly string[]) {
+  const series = ids.map((id) => rows.find((row) => row.assetId === id)!);
+  const calendar = series[0].calendar;
+  const closures = series[0].closedDates ?? [];
+  if (calendar !== "WEEKDAYS" || series.some((series) => series.frequency !== "DAILY" || series.calendar !== calendar ||
+    (series.closedDates ?? []).join("|") !== closures.join("|"))) {
+    return unavailable("INVALID_INPUT", "Annualization requires a declared, common daily weekday session calendar.", [...ids],
+      { frequency: "DAILY", calendar: "WEEKDAYS" }, { frequency_issue: "UNQUALIFIED_CALENDAR" });
+  }
+  const closed = new Set(closures);
+  const observed = new Set(dates);
+  for (const date of dates) {
+    const day = new Date(date + "T00:00:00Z").getUTCDay();
+    if (day === 0 || day === 6 || closed.has(date)) return unavailable("INVALID_INPUT", "A valuation falls outside the declared session calendar.", [...ids],
+      { calendar }, { frequency_issue: "UNEXPECTED_SESSION", date });
+  }
+  const missing: string[] = [];
+  for (let i = 1; i < dates.length; i++) {
+    const end = Date.parse(dates[i] + "T00:00:00Z");
+    for (let time = Date.parse(dates[i - 1] + "T00:00:00Z") + 86_400_000; time < end; time += 86_400_000) {
+      const day = new Date(time);
+      if (day.getUTCDay() === 0 || day.getUTCDay() === 6) continue;
+      const iso = day.toISOString().slice(0, 10);
+      if (!closed.has(iso) && !observed.has(iso)) { missing.push(iso); break; }
+    }
+  }
+  return missing.length ? unavailable("INVALID_INPUT", "The sample contains undeclared gaps in scheduled daily valuations.", [...ids],
+    { calendar }, { frequency_issue: "MISSING_SESSION", missing_dates: missing }) : null;
 }
 
 function validateAndAlignHistory(
@@ -357,6 +482,12 @@ function validateAndAlignHistory(
   const dateGridByAsset = new Map<string, string[]>();
   for (const id of ids) {
     const rows = relevant.filter((row) => row.assetId === id);
+    const inception = rows[0].inceptionDate;
+    if (rows.some((row) => row.inceptionDate !== inception ||
+      (row.inceptionDate !== undefined && (!isIsoDate(row.inceptionDate) || row.date < row.inceptionDate)))) {
+      return unavailable("INVALID_INPUT", "Valuation dates and supplied inception metadata contradict each other.", [id],
+        {}, { inception_metadata_conflict: true });
+    }
     const seen = new Set<string>();
     let previousDate: string | undefined;
     for (const row of rows) {
@@ -412,7 +543,8 @@ export type Analysis = {
   history: ({ status: "OK"; dates: string[]; values: number[][]; covariance: ReturnType<typeof sampleCovariance>;
     correlation: ReturnType<typeof correlationFromCovariance>; risk: ReturnType<typeof portfolioRisk>;
     clustering: ReturnType<typeof behaviourClusters>; path: ReturnType<typeof staticSharePath>;
-    drawdown: ReturnType<typeof drawdownAnalysis>; currency: string; returnBasis: ReturnBasis; }) | Unavailable;
+    drawdown: ReturnType<typeof drawdownAnalysis>; returns: ReturnType<typeof simpleReturns>;
+    currency: string; returnBasis: ReturnBasis; }) | Unavailable;
 };
 
 export function analyzePortfolio(holdings: readonly Holding[], history: readonly HistoryObservation[]): Analysis | Unavailable {
@@ -433,14 +565,20 @@ export function analyzePortfolio(holdings: readonly Holding[], history: readonly
   if (bases.size !== 1 || !bases.has("TOTAL_RETURN")) return { status: "OK", normalization, concentration, history: unavailable("UNAVAILABLE_PRICE_ONLY", "Price-only or mixed-basis history is not treated as total-return history without explicit consent.", normalization.asset_ids) };
   const dates = aligned.dates.slice(-253);
   const values = dates.map((date) => normalization.asset_ids.map((id) => aligned.valuesByAsset.get(id)!.get(date)!));
-  const returns = simpleReturns(dates, values); if (returns.status !== "OK") return { status: "OK", normalization, concentration, history: returns };
-  const covariance = sampleCovariance(normalization.asset_ids, returns.returns); if (covariance.status !== "OK") return { status: "OK", normalization, concentration, history: covariance };
-  const correlation = correlationFromCovariance(normalization.asset_ids, covariance.covariance_daily); if (correlation.status !== "OK") return { status: "OK", normalization, concentration, history: correlation };
-  const risk = portfolioRisk(normalization.asset_ids, normalization.normalized_weights, covariance.covariance_annual);
-  const clustering = behaviourClusters(normalization.asset_ids, normalization.normalized_weights, correlation.correlation, covariance.observation_count);
+  const returns = simpleReturns(dates, values);
+  const covariance = returns.status === "OK"
+    ? (returns.returns.length >= 60 ? dailySampleAdmission(normalization.asset_ids, relevant, dates) : null)
+      ?? sampleCovariance(normalization.asset_ids, returns.returns)
+    : returns;
+  const correlation = covariance.status === "OK" ? correlationFromCovariance(normalization.asset_ids, covariance.covariance_daily) : covariance;
+  // The v0.1 Python orchestration gates portfolio risk on a defined correlation matrix.
+  const risk = covariance.status !== "OK" ? covariance : correlation.status !== "OK" ? correlation
+    : portfolioRisk(normalization.asset_ids, normalization.normalized_weights, covariance.covariance_annual);
+  const clustering = covariance.status !== "OK" ? covariance : correlation.status !== "OK" ? correlation
+    : behaviourClusters(normalization.asset_ids, normalization.normalized_weights, correlation.correlation, covariance.observation_count);
   const path = staticSharePath(normalization.asset_ids, normalization.normalized_weights, dates, values);
   const drawdown = path.status === "OK" ? drawdownAnalysis(dates, path.wealth as number[]) : path;
-  return { status: "OK", normalization, concentration, history: { status: "OK", dates, values, covariance, correlation, risk, clustering, path, drawdown, currency: [...currencies][0], returnBasis: "TOTAL_RETURN" } };
+  return { status: "OK", normalization, concentration, history: { status: "OK", dates, values, returns, covariance, correlation, risk, clustering, path, drawdown, currency: [...currencies][0], returnBasis: "TOTAL_RETURN" } };
 }
 
 export function historicalReplay(holdings: readonly Holding[], history: readonly HistoryObservation[], replayWindowId: ReplayWindowId): Available<Record<string, unknown>> | Unavailable {
@@ -450,14 +588,17 @@ export function historicalReplay(holdings: readonly Holding[], history: readonly
   const relevant = history.filter((row) => normalized.asset_ids.includes(row.assetId));
   const aligned = validateAndAlignHistory(normalized.asset_ids, history, window);
   if (aligned.status !== "OK") return aligned;
-  const inceptions = Object.fromEntries(normalized.asset_ids.map((id) => [id, relevant.find((row) => row.assetId === id)?.inceptionDate ?? relevant.filter((row) => row.assetId === id).map((row) => row.date).sort()[0]]));
-  const availability = historicalAssetAvailability(normalized.asset_ids, inceptions, episodeId, false); if (availability.status !== "OK") return availability;
+  const inceptions = new Map(normalized.asset_ids.map((id) => [id, relevant.find((row) => row.assetId === id)?.inceptionDate]));
+  const unknownInception = normalized.asset_ids.filter((id) => !inceptions.get(id));
+  const notLaunched = normalized.asset_ids.filter((id) => (inceptions.get(id) ?? "") > window.start);
+  if (notLaunched.length) return unavailable("ASSET_NOT_EXIST", "A supplied inception date is after the requested replay start.", notLaunched,
+    { start: window.start, end: window.end }, { inception_dates: Object.fromEntries(notLaunched.map((id) => [id, inceptions.get(id)])) });
   const currencies = new Set(relevant.map((row) => row.currency)); const bases = new Set(relevant.map((row) => row.returnBasis));
   if (currencies.size !== 1) return unavailable("FX_UNAVAILABLE", "Historical replay requires a consistent reporting currency or explicit FX series.", normalized.asset_ids);
   if (bases.size !== 1 || !bases.has("TOTAL_RETURN")) return unavailable("UNAVAILABLE_PRICE_ONLY", "Historical replay requires one documented total-return basis; no approximation was authorized.", normalized.asset_ids);
   const nearStart = aligned.dates.find((day) => daysBetween(window.start, day) >= 0 && daysBetween(window.start, day) <= 5);
   const nearEnd = [...aligned.dates].reverse().find((day) => daysBetween(day, window.end) >= 0 && daysBetween(day, window.end) <= 5);
-  if (!nearStart || !nearEnd || nearStart >= nearEnd) return unavailable("MISSING_EPISODE_COVERAGE", "Complete-case data does not cover both boundaries of " + episodeId + ".", normalized.asset_ids, { start: window.start, end: window.end, boundary_alignment_calendar_days: 5 }, { first_complete_case_date: aligned.dates[0] ?? null, last_complete_case_date: aligned.dates.at(-1) ?? null });
+  if (!nearStart || !nearEnd || nearStart >= nearEnd) return unavailable("MISSING_EPISODE_COVERAGE", "Complete-case data does not cover both boundaries of " + episodeId + ".", normalized.asset_ids, { start: window.start, end: window.end, boundary_alignment_calendar_days: 5 }, { first_complete_case_date: aligned.dates[0] ?? null, last_complete_case_date: aligned.dates.at(-1) ?? null, unknown_inception_asset_ids: unknownInception });
   const dates = aligned.dates.filter((day) => day >= nearStart && day <= nearEnd); const gaps = dates.slice(1).filter((day, index) => daysBetween(dates[index], day) > 7);
   if (gaps.length) return unavailable("GAPPED_SERIES", "Historical replay " + episodeId + " contains a valuation gap over seven calendar days.", normalized.asset_ids, { maximum_gap_calendar_days: 7 }, { gap_end_dates: gaps });
   const values = dates.map((day) => normalized.asset_ids.map((id) => aligned.valuesByAsset.get(id)!.get(day)!));
@@ -470,7 +611,10 @@ export function historicalReplay(holdings: readonly Holding[], history: readonly
     total_return: path.total_return, drawdown, observation_count: dates.length, date_range: [dates[0], dates.at(-1)],
     units: { wealth: "per_initial_portfolio_unit", period_returns: "simple_arithmetic_return", total_return: "simple_arithmetic_return", drawdown: "simple_arithmetic_return" },
     return_basis: "TOTAL_RETURN", reporting_currency: [...currencies][0],
-    limitations: ["Bundled demonstration data is deterministic and is not current market data."],
+    limitations: [...(unknownInception.length ? ["Inception dates were not supplied for all holdings."] : []),
+      ...(relevant.some((row) => /synthetic|sint[eé]tic/i.test(row.provenance + " " + row.source))
+        ? ["This replay includes synthetic data."] : [])],
+    unknown_inception_asset_ids: unknownInception,
     provenance: Object.fromEntries(normalized.asset_ids.map((id) => [id, relevant.find((row) => row.assetId === id)!.provenance])),
     proxy_metadata: [], quality_flags: nearStart !== window.start || nearEnd !== window.end ? ["BOUNDARY_ALIGNED"] : [],
   };

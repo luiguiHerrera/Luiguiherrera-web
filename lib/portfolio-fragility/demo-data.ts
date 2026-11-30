@@ -1,4 +1,14 @@
-import type { HistoryObservation, Holding } from "./engine";
+import { isIsoDate, type HistoryObservation, type Holding } from "./engine.ts";
+import { ASSET_ID, MAX_ASSET_ID, MAX_POSITIONS } from "./holdings-input.ts";
+
+export const MAX_HISTORY_BYTES = 4 * 1024 * 1024;
+export const MAX_HISTORY_ROWS = 40_000;
+export type HistoryIssueCode = "header" | "row" | "decimal" | "date" | "asset" | "currency" | "basis" | "inception" | "order" | "metadata" | "frequency" | "limit" | "read";
+export type HistoryIssue = { code: HistoryIssueCode; row?: number; field?: string };
+export class HistoryImportError extends Error {
+  readonly issue: HistoryIssue;
+  constructor(message: string, issue: HistoryIssue) { super(message); this.issue = issue; }
+}
 
 export const DEMO_HOLDINGS: Holding[] = [
   { assetId: "GLD", rawWeight: 10, bucket: "GOLD" },
@@ -48,6 +58,7 @@ export function buildDemoHistory(): HistoryObservation[] {
         source: "Portfolio Fragility Lab bundled demonstration dataset",
         provenance: "pfl-web-demo/0.1.0 deterministic synthetic total-return index",
         inceptionDate: INCEPTION[holding.assetId],
+        frequency: "DAILY", calendar: "WEEKDAYS",
       };
     });
   });
@@ -56,21 +67,61 @@ export function buildDemoHistory(): HistoryObservation[] {
 export { parsePortfolioText } from "./holdings-input.ts";
 
 export function parseHistoryCsv(value: string): HistoryObservation[] {
-  const rows = value.trim().split(/\r?\n/).filter(Boolean);
+  if (value.length > MAX_HISTORY_BYTES || new TextEncoder().encode(value).length > MAX_HISTORY_BYTES) throw new HistoryImportError("CSV exceeds the maximum file size.", { code: "limit" });
+  const rows = value.replace(/^\uFEFF/, "").trimEnd().split(/\r?\n/);
   const header = rows.shift()?.split(",").map((cell) => cell.trim().toLowerCase()) ?? [];
   const required = ["date", "asset", "value", "currency", "return_basis"];
-  const supported = new Set([...required, "source", "provenance", "inception_date"]);
-  if (required.some((field) => !header.includes(field))) throw new Error("CSV requires date, asset, value, currency, return_basis columns.");
-  if (new Set(header).size !== header.length) throw new Error("CSV header names must be unique.");
-  if (header.some((field) => !supported.has(field))) throw new Error("CSV contains an unsupported column.");
-  return rows.map((line) => {
-    const cells = line.split(",").map((cell) => cell.trim());
-    if (cells.length !== header.length) throw new Error("Every CSV row must contain exactly one value for each header column.");
-    const get = (name: string) => cells[header.indexOf(name)] ?? "";
-    return {
-      date: get("date"), assetId: get("asset").toUpperCase(), value: Number(get("value")), currency: get("currency").toUpperCase(),
-      returnBasis: get("return_basis") as HistoryObservation["returnBasis"], source: get("source") || "User-supplied local CSV",
-      provenance: get("provenance") || "User-supplied local CSV; processed in browser", inceptionDate: get("inception_date") || undefined,
+  const supported = new Set([...required, "source", "provenance", "inception_date", "frequency", "calendar", "closed_dates"]);
+  if (required.some((field) => !header.includes(field))) throw new HistoryImportError("CSV requires date, asset, value, currency, return_basis columns.", { code: "header", row: 1 });
+  if (new Set(header).size !== header.length) throw new HistoryImportError("CSV header names must be unique.", { code: "header", row: 1 });
+  if (header.some((field) => !supported.has(field))) throw new HistoryImportError("CSV contains an unsupported column.", { code: "header", row: 1 });
+  if (!rows.length) throw new HistoryImportError("CSV contains no valuation rows.", { code: "row", row: 2 });
+  if (rows.length > MAX_HISTORY_ROWS) throw new HistoryImportError("CSV exceeds the maximum row count.", { code: "limit" });
+  const output: HistoryObservation[] = [];
+  const last = new Map<string, { date: string; signature: string }>();
+  const closureLists = new Map<string, readonly string[]>();
+  for (const [index, line] of rows.entries()) {
+    if (!line.trim()) continue;
+    const fail = (code: HistoryIssueCode, field?: string, message = "Invalid CSV " + (field ?? "row") + "."): never => {
+      throw new HistoryImportError(message, { code, row: index + 2, field });
     };
-  });
+    const cells = line.split(",").map((cell) => cell.trim());
+    if (cells.length !== header.length) fail("row", undefined, "Every CSV row must contain exactly one value for each header column.");
+    const get = (name: string) => cells[header.indexOf(name)] ?? "";
+    const date = get("date"), asset = get("asset"), decimal = get("value"), currency = get("currency").toUpperCase();
+    const basis = get("return_basis") as HistoryObservation["returnBasis"];
+    const inception = get("inception_date") || undefined;
+    const frequency = (get("frequency") || undefined) as HistoryObservation["frequency"];
+    const calendar = (get("calendar") || undefined) as HistoryObservation["calendar"];
+    const closureText = get("closed_dates");
+    if (!ASSET_ID.test(asset) || asset.length > MAX_ASSET_ID) fail("asset", "asset");
+    if (!isIsoDate(date)) fail("date", "date");
+    const level = Number(decimal);
+    if (!/^\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(decimal) || !Number.isFinite(level) || level <= 0) fail("decimal", "value");
+    if (!/^[A-Z]{3}$/.test(currency)) fail("currency", "currency");
+    if (!["TOTAL_RETURN", "PRICE_RETURN_SPLIT_ADJUSTED", "UNADJUSTED_PRICE"].includes(basis)) fail("basis", "return_basis");
+    if (inception && (!isIsoDate(inception) || inception > date)) fail("inception", "inception_date");
+    if (frequency && !["DAILY", "WEEKLY", "MONTHLY", "IRREGULAR"].includes(frequency)) fail("frequency", "frequency");
+    if (calendar && !["WEEKDAYS", "EVERY_DAY"].includes(calendar)) fail("frequency", "calendar");
+    if (closureText.length > 4096 || (closureText && (frequency !== "DAILY" || calendar !== "WEEKDAYS"))) fail("frequency", "closed_dates");
+    if (!closureLists.has(closureText)) {
+      const dates = closureText ? closureText.split("|") : [];
+      if (dates.some((day, i) => !isIsoDate(day) || (i > 0 && day <= dates[i - 1]))) fail("frequency", "closed_dates");
+      closureLists.set(closureText, dates);
+    }
+    const assetId = asset.toUpperCase();
+    const source = get("source") || "User-supplied local CSV";
+    const provenance = get("provenance") || "User-supplied local CSV; processed in browser";
+    if (source.length > 300 || provenance.length > 300) fail("limit", source.length > 300 ? "source" : "provenance");
+    const signature = JSON.stringify([currency, basis, inception, frequency, calendar, closureText, source, provenance]);
+    const previous = last.get(assetId);
+    if (previous && date <= previous.date) fail("order", "date");
+    if (previous && signature !== previous.signature) fail("metadata", "asset");
+    last.set(assetId, { date, signature });
+    if (last.size > MAX_POSITIONS) fail("limit", "asset");
+    output.push({ assetId, date, value: level, currency, returnBasis: basis, source, provenance, inceptionDate: inception,
+      frequency, calendar, closedDates: closureLists.get(closureText) });
+  }
+  if (!output.length) throw new HistoryImportError("CSV contains no valuation rows.", { code: "row", row: 2 });
+  return output;
 }

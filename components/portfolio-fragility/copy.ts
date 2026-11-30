@@ -1,4 +1,7 @@
+import { validationEn, validationEs } from "./validation-copy";
+
 const en = {
+  ...validationEn,
   premortem: "Pre-mortem", premise: "What assumption would have to fail for this portfolio to disappoint?", concentrationQuestion: "Which concentration would hurt most if historical relationships changed?", lossQuestion: "What loss would cause you to revisit the thesis?", evidenceQuestion: "What evidence would make you revisit the allocation?", localNotes: "These notes exist only in this tab's memory.", methodology: "Existing TypeScript calculations conforming to PFL v0.1. No live market data.", digest: "Conformance contract digest",
   windows: { DOTCOM_TECH_UNWIND: "Dot-com technology unwind", GFC_HOUSING_CREDIT: "Global financial crisis", COVID_CRASH: "COVID-19 crash", INFLATION_RATES_2022: "Inflation and rates 2022", "2022_EQUITY_DRAWDOWN_DIAGNOSTIC": "2022 equity drawdown diagnostic" },
   title: "What is concentrated in your portfolio?", subtitle: "Review your weights, understand the first insight, then explore historical behaviour and your own stress assumptions.",
@@ -22,6 +25,7 @@ const en = {
 };
 
 const es: typeof en = {
+  ...validationEs,
   premortem: "Pre-mortem", premise: "¿Qué supuesto tendría que fallar para que la cartera decepcione?", concentrationQuestion: "¿Qué concentración dolería más si cambiaran las relaciones históricas?", lossQuestion: "¿Qué pérdida te haría revisar la tesis?", evidenceQuestion: "¿Qué evidencia te haría revisar la asignación?", localNotes: "Estas notas viven solo en la memoria de esta pestaña.", methodology: "Cálculos TypeScript existentes conformes con PFL v0.1. Sin datos de mercado en vivo.", digest: "Huella del contrato de conformidad",
   windows: { DOTCOM_TECH_UNWIND: "Caída tecnológica puntocom", GFC_HOUSING_CREDIT: "Crisis financiera global", COVID_CRASH: "Caída por COVID-19", INFLATION_RATES_2022: "Inflación y tasas 2022", "2022_EQUITY_DRAWDOWN_DIAGNOSTIC": "Diagnóstico de caída bursátil 2022" },
   title: "¿Qué está concentrado en tu cartera?", subtitle: "Revisa los pesos, entiende la primera lectura y explora el comportamiento histórico y tus propios supuestos de estrés.",

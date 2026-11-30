@@ -3,7 +3,11 @@ import { neumaierSum, normalizeWeights, type Holding } from "./engine.ts";
 export type NumberFormat = "dot" | "comma";
 export type WeightUnit = "percentages" | "fractions" | "relative";
 export type PortfolioDraft = { text: string; numberFormat: NumberFormat; unit: WeightUnit };
-export type InputIssue = { line: number; code: "row" | "number" | "duplicate" | "empty" | "range"; token?: string };
+export const MAX_POSITIONS = 40;
+export const MAX_ASSET_ID = 48;
+export const MAX_HOLDINGS_TEXT = 16_384;
+export const ASSET_ID = /^[A-Za-z0-9][A-Za-z0-9._:/-]*$/;
+export type InputIssue = { line: number; code: "row" | "number" | "duplicate" | "empty" | "range" | "limit"; token?: string };
 export type PreviewRow = { assetId: string; originalId: string; input: string; interpreted: number; normalized: number };
 export type PortfolioPreview = {
   draft: PortfolioDraft; rows: PreviewRow[]; holdings: Holding[]; enteredTotal: number;
@@ -13,12 +17,15 @@ export type PreviewResult = { ok: true; preview: PortfolioPreview } | { ok: fals
 
 // Delimiters and units are explicit. In particular, a comma never splits a holdings row.
 export function previewPortfolio(draft: PortfolioDraft): PreviewResult {
+  if (draft.text.length > MAX_HOLDINGS_TEXT ||
+    draft.text.split(/\r?\n/).filter((line) => line.trim()).length > MAX_POSITIONS) return { ok: false, issues: [{ line: 0, code: "limit" }] };
   const issues: InputIssue[] = []; const rows: PreviewRow[] = []; const seen = new Set<string>();
   const grammar = draft.numberFormat === "dot" ? /^\d+(?:\.\d+)?$/ : /^\d+(?:,\d+)?$/;
   draft.text.split(/\r?\n/).forEach((rawLine, index) => {
     const line = rawLine.trim(); if (!line) return;
     const match = /^(\S+?)(?:\s*;\s*|\s+)(.+)$/.exec(line);
-    if (!match || !/^[A-Za-z0-9][A-Za-z0-9._:/-]*$/.test(match[1])) { issues.push({ line: index + 1, code: "row" }); return; }
+    if (!match || !ASSET_ID.test(match[1])) { issues.push({ line: index + 1, code: "row" }); return; }
+    if (match[1].length > MAX_ASSET_ID) { issues.push({ line: index + 1, code: "limit" }); return; }
     const originalId = match[1]; const assetId = originalId.toUpperCase(); const input = match[2].trim();
     const token = draft.unit === "percentages" ? input.replace(/\s*%$/, "") : input;
     if (!grammar.test(token)) { issues.push({ line: index + 1, code: "number", token: input }); return; }

@@ -1,4 +1,4 @@
-import { analyzePortfolio, behaviourClusters, changeHolding, concentrationMetrics, covarianceStress, directStress, portfolioRisk, removeHolding, simpleReturns, type Analysis, type HistoryObservation, type Holding, type Unavailable } from "./engine.ts";
+import { analyzePortfolio, behaviourClusters, changeHolding, concentrationMetrics, covarianceStress, directStress, portfolioRisk, removeHolding, type Analysis, type HistoryObservation, type Holding, type Unavailable } from "./engine.ts";
 import { scenarioValues, type Scenario } from "./session.ts";
 
 // analyzePortfolio propagates a history-alignment INVALID_INPUT to the top level, so a valid
@@ -22,16 +22,18 @@ export function largestPositions(ids: string[], weights: number[]) {
 // Presentation facts are projected from the actual engine sample, never the full CSV row count.
 export function historyEvidence(analysis: Analysis | Unavailable | null, rows: HistoryObservation[]) {
   if (!analysis || analysis.status !== "OK" || analysis.history.status !== "OK" || analysis.normalization.status !== "OK") return null;
-  const h = analysis.history; const returns = simpleReturns(h.dates, h.values);
+  const h = analysis.history; const returns = h.returns;
   const count = h.covariance.status === "OK" ? h.covariance.observation_count : 0;
-  const usedDates = returns.status === "OK" ? returns.dates.slice(-count) : [];
+  const usedDates = count && returns.status === "OK" ? returns.dates.slice(-count) : [];
   const firstEndIndex = usedDates.length ? h.dates.indexOf(usedDates[0]) : -1;
   const active = rows.filter((row) => analysis.normalization.status === "OK" && analysis.normalization.asset_ids.includes(row.assetId));
   return {
-    start: firstEndIndex > 0 ? h.dates[firstEndIndex - 1] : h.dates[0], end: usedDates.at(-1) ?? h.dates.at(-1), count,
+    start: firstEndIndex > 0 ? h.dates[firstEndIndex - 1] : undefined, end: usedDates.at(-1), count,
+    candidateCount: returns.status === "OK" ? returns.dates.length : 0,
+    pathCount: h.dates.length, pathStart: h.dates[0], pathEnd: h.dates.at(-1),
     currency: h.currency, basis: h.returnBasis,
     sources: [...new Set(active.map((row) => row.source))], provenance: [...new Set(active.map((row) => row.provenance))],
-    gaps: returns.status === "OK" ? returns.excluded_gap_end_dates : [], lowSample: count < 252,
+    gaps: returns.status === "OK" ? returns.excluded_gap_end_dates : [], lowSample: count > 0 && count < 252,
     synthetic: active.some((row) => /synthetic|sint[eé]tic/i.test(row.source + " " + row.provenance)),
   };
 }
@@ -52,7 +54,7 @@ export function experimentResult(analysis: Analysis | Unavailable | null, operat
   if (changed.status !== "OK") return { changed, concentration: null, risk: null, groups: null, stress: null, largest: null };
   const w = changed.normalized_weights; const h = analysis.history;
   const concentration = concentrationMetrics(ids, w);
-  const risk = h.status === "OK" && h.covariance.status === "OK" ? portfolioRisk(ids, w, h.covariance.covariance_annual) : null;
+  const risk = h.status === "OK" && h.covariance.status === "OK" && h.correlation.status === "OK" ? portfolioRisk(ids, w, h.covariance.covariance_annual) : null;
   // The kernel retains zero rows in counterfactuals. Project its active submatrix for groups only.
   const active = ids.map((id, i) => ({ id, i })).filter(({ i }) => w[i] > 0);
   const groups = h.status === "OK" && h.correlation.status === "OK" && h.covariance.status === "OK"
