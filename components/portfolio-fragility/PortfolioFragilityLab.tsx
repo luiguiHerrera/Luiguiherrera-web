@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { HISTORICAL_REPLAY_WINDOWS, type Unavailable, type ReplayWindowId } from "@/lib/portfolio-fragility/engine";
 import { analyzePortfolioForDisplay, experimentResult, historyEvidence, largestPositions, replayForDisplay, scenarioResult } from "@/lib/portfolio-fragility/analysis-view";
@@ -172,16 +173,18 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
   const pendingScenario = state.scenario.applied && (JSON.stringify(state.scenario.shocks) !== JSON.stringify(state.scenarioDraft.shocks) || JSON.stringify(state.scenario.positionMultipliers ?? {}) !== JSON.stringify(state.scenarioDraft.positionMultipliers ?? {}) || state.scenario.multiplier !== state.scenarioDraft.multiplier || state.scenario.lambda !== state.scenarioDraft.lambda);
   const activeIds = new Set(n?.asset_ids ?? []); const loadedIds = [...new Set(history.map((r) => r.assetId))];
   const missingIds = [...activeIds].filter((id) => !loadedIds.includes(id)); const inactiveIds = loadedIds.filter((id) => !activeIds.has(id));
-  const context = useMemo(() => {
-    const composition = n?.asset_ids.map((asset, i) => ({ asset, weight: n.normalized_weights[i] }));
-    const portfolioNature = state.portfolioSource === "demo" ? "SYNTHETIC" : "WEIGHTS_ONLY";
-    const nature = synthetic ? "SYNTHETIC" : history.length ? "USER_LOCAL" : portfolioNature;
+  const metadata = useMemo(() => {
     const series = new Map<string, typeof history[number]>();
     for (const row of history) if (!series.has(row.assetId)) series.set(row.assetId, row);
-    const metadata = [...series.values()].map(row => ({
+    return [...series.values()].map(row => ({
       asset: row.assetId, currency: row.currency, return_basis: row.returnBasis, frequency: row.frequency ?? null,
       calendar: row.calendar ?? null, source: row.source, provenance: row.provenance,
     }));
+  }, [history]);
+  const context = useMemo(() => {
+    const composition = n?.asset_ids.map((asset, i) => ({ asset, weight: n.normalized_weights[i] }));
+    const portfolioNature = state.portfolioSource === "demo" ? "SYNTHETIC" : "WEIGHTS_ONLY";
+    const nature = synthetic ? "SYNTHETIC" : metadata.length ? "USER_LOCAL" : portfolioNature;
     const shocks = n && state.scenario.applied ? scenarioValues(state.scenario, n.asset_ids) : null;
     const multipliers = n && state.scenario.applied ? scenarioMultipliers(state.scenario, n.asset_ids) : null;
     const appliedStress = n && shocks && multipliers ? {
@@ -220,7 +223,7 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
           effective: replay.aligned_window, valuations: replay.observation_count } : undefined,
         limitations: replay?.status === "OK" ? replay.limitations as string[] : shared.limitations },
     } satisfies Record<string, ExportContext>;
-  }, [n, state.portfolioSource, state.preview, state.scenario, history, synthetic, evidence, h, appliedExperiment, experiment, replay]);
+  }, [n, state.portfolioSource, state.preview, state.scenario, metadata, synthetic, evidence, h, appliedExperiment, experiment, replay]);
   const badge = synthetic ? <p className="rounded border border-brass/40 bg-[#fbf5e8] p-3 text-xs font-bold text-ink">{t.synthetic}</p> : null;
 
   function preview() {
@@ -282,6 +285,9 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
 
   return <div className={styles.shell + " mx-auto min-w-0 max-w-[86rem] break-words px-4 py-8 text-ink md:px-6"} data-pfl-locale={locale}>
     <header className={styles.hero}>
+      <div className={styles.heroBackdrop} aria-hidden="true">
+        <Image src="/images/pfl/lab-hero.webp" alt="" fill unoptimized loading="eager" fetchPriority="high" />
+      </div>
       <p className="text-xs font-semibold tracking-wide text-brass">{t.eyebrow}</p><h1 className="mt-3">{t.title}</h1><p className="mt-4 max-w-3xl leading-7 text-muted">{t.subtitle}</p>
     </header>
     <section aria-label={t.inputTitle} className="mt-5 border-y border-line py-5">

@@ -29,3 +29,10 @@ La primera fila contiene las cabeceras. Las columnas analíticas preceden a las 
 ## Evidencia
 
 El workflow de PFL conserva las pruebas existentes y adjunta capturas ES/EN, CSV generados con la demo, resultados Playwright y axe, cuatro informes Lighthouse y el informe cuantitativo. Los informes Lighthouse se comparan en condiciones de runner equivalentes. La arquitectura, las rutas y el resto de herramientas quedan fuera de la intervención.
+
+
+## Rendimiento
+
+En la medición móvil de referencia ambos idiomas obtuvieron 95. El elemento LCP fue la cabecera, con 2,74 s en español y 2,77 s en inglés. Lighthouse identificó que la imagen CSS se descubría tarde. La imagen panorámica conserva el recorte y se descubre ahora en el HTML con prioridad alta. Los módulos se montan al visitarlos y conservan su estado al cambiar de sección. La serie tabular extensa se construye al abrirla y los metadatos de histórico se resumen una vez por archivo.
+
+El enlace compartido «Start» del encabezado inglés fue el único hallazgo de texto de enlaces en el SEO de la referencia. Su corrección corresponde a la navegación compartida del sitio.

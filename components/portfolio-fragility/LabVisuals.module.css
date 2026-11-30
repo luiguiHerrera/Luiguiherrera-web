@@ -1,6 +1,7 @@
 .shell { position: relative; overflow-x: clip; }
 .hero { position: relative; isolation: isolate; display: grid; align-content: center; min-height: clamp(16rem,27vw,24rem); padding: clamp(1rem,4vw,3.2rem); overflow: hidden; }
-.hero::before { position: absolute; z-index: -1; content: ""; inset: 0 0 0 18%; background: url("/images/pfl/lab-hero.webp") 72% center / cover; mask-image: linear-gradient(90deg,transparent 8%,#0004 35%,#000 78%); }
+.heroBackdrop { position: absolute; z-index: -1; inset: 0 0 0 18%; mask-image: linear-gradient(90deg,transparent 8%,#0004 35%,#000 78%); }
+.heroBackdrop img { object-fit: cover; object-position: 72% center; }
 .hero h1, .sectionHeading { font-family: Georgia,"Times New Roman",serif; font-weight: 500; letter-spacing: -.045em; }
 .hero h1 { max-width: 43rem; font-size: clamp(2.75rem,5.5vw,5.45rem); line-height: .98; text-wrap: balance; }
 .hero p { max-width: min(33rem,65%); }
@@ -78,7 +79,8 @@
 }
 @media (max-width: 40rem) {
   .hero { align-content: end; padding: 1rem 0; }
-  .hero::before { inset: 0; background-position: 84% center; mask-image: linear-gradient(22deg,transparent 43%,#0006 67%,#000 94%); }
+  .heroBackdrop { inset: 0; mask-image: linear-gradient(22deg,transparent 43%,#0006 67%,#000 94%); }
+  .heroBackdrop img { object-position: 84% center; }
   .hero p { max-width: 100%; }
   .nav { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
   .nav button { padding-inline: .45rem; }
