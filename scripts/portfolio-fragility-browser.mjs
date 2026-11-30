@@ -63,7 +63,16 @@ async function layout(page) {
   });
 }
 
+async function exportCsv(page, table, name) {
+  const downloadEvent = page.waitForEvent("download");
+  await table.getByRole("button", { name: /Download CSV|Descargar CSV/i }).click();
+  const download = await downloadEvent;
+  assert.equal(download.suggestedFilename(), `${name}.csv`);
+  return readFile(await download.path(), "utf8");
+}
+
 async function run(page, engine, width, locale) {
+  const captures = engine === "chromium" && [1440, 768, 390].includes(width);
   const runtime = [], privacy = [];
   page.on("pageerror", (error) => runtime.push(error.message));
   page.on("console", (message) => {
@@ -82,6 +91,7 @@ async function run(page, engine, width, locale) {
   const baselineStorage = await page.evaluate(() => [localStorage.length, sessionStorage.length]);
   const decimal = locale === "es" ? "," : ".";
   await confirmPortfolio(page, locale, `${marker} 0${decimal}6\nCASH 0${decimal}4`, "fractions");
+  if (captures) await page.locator("#pfl-preview").screenshot({ path: `${output}/${locale}-${width}-normalization.png` });
   const composition = page.locator('[data-pfl-table="pfl-composition"]');
   assert.match(await composition.locator("tbody tr").first().innerText(), new RegExp(marker));
   const sort = composition.getByRole("button", { name: /Sort by Weight \(%\)|Ordenar por Peso \(%\)/i });
@@ -93,11 +103,7 @@ async function run(page, engine, width, locale) {
   const track = page.locator('#first-insight [data-pfl-chart="bars"] [data-pfl-value="0.6"]').first();
   await track.hover();
   assert.match(await track.getByRole("tooltip").innerText(), /60/);
-  const downloadEvent = page.waitForEvent("download");
-  await composition.getByRole("button", { name: /Download CSV|Descargar CSV/i }).click();
-  const download = await downloadEvent;
-  assert.equal(download.suggestedFilename(), "pfl-composition.csv");
-  const localCsv = await readFile(await download.path(), "utf8");
+  const localCsv = await exportCsv(page, composition, "pfl-composition");
   assert.match(localCsv, new RegExp(`"CASH",40,[^\\r\\n]+\\r?\\n"${marker}",60,`));
 
   await module(page, "history-import");
@@ -124,10 +130,20 @@ async function run(page, engine, width, locale) {
   assert.match(await page.locator("#what-if").innerText(), /pending|pendientes/i);
   await click(page, /Reset experiment|Restablecer experimento/i, "#what-if");
   await module(page, "stress");
-  await page.locator("#stress input[data-shock]").first().fill("-20");
+  await page.locator(`#stress input[data-shock="${marker}"]`).fill("-20");
   await click(page, /Apply these assumptions|Aplicar estos supuestos/i, "#stress");
   assert.match(await page.locator("#stress").innerText(), /Direct shock|Shock directo/i);
-  assert.equal(await page.locator('[data-pfl-chart="waterfall"]').count(), 1);
+  const waterfall = page.locator('[data-pfl-chart="waterfall"] [data-pfl-value]');
+  const capital = Number(await waterfall.last().getAttribute("data-pfl-value"));
+  assert.ok(Math.abs(capital - 88) < 1e-12);
+  const stressCapital = page.locator('[data-pfl-table="pfl-stress-capital"]');
+  const cells = await stressCapital.locator("tbody td").allTextContents();
+  assert.deepEqual(cells.map(text => Number(text.replace(",", "."))), [100, 88, -12]);
+  const stressCsv = await exportCsv(page, stressCapital, "pfl-stress-capital");
+  const [, start, end, delta] = stressCsv.split(/\r?\n/)[1].split(",");
+  assert.equal(Number(start), 100);
+  assert.equal(Number(end), capital);
+  assert.ok(Math.abs(Number(delta) + 12) < 1e-12);
   await module(page, "premortem");
   const note = page.locator("#premortem textarea").first();
   await note.pressSequentially(`${marker}_NOTE`);
@@ -164,7 +180,6 @@ async function run(page, engine, width, locale) {
 
   await click(page, /Try the synthetic example|Probar el ejemplo sintético|Cargar.*sintético/i);
   await page.locator("#first-insight").getByText(/generated demonstration data|datos.*demostración/i).first().waitFor();
-  const captures = engine === "chromium" && [1440, 768, 390].includes(width);
   if (captures) {
     await page.locator("[data-pfl-locale] header").screenshot({ path: `${output}/${locale}-${width}-hero.png` });
     await page.locator("#first-insight").screenshot({ path: `${output}/${locale}-${width}-composition.png` });
@@ -172,7 +187,11 @@ async function run(page, engine, width, locale) {
   await module(page, "history-import");
   if (captures) {
     await page.locator("#history-import").screenshot({ path: `${output}/${locale}-${width}-evidence.png` });
+    const observed = page.locator('[data-pfl-series="pfl-history-dates"]');
+    await observed.locator("summary").click();
+    await observed.getByRole("table").waitFor();
     await page.locator("#observed-path").screenshot({ path: `${output}/${locale}-${width}-history.png` });
+    await observed.locator("summary").click();
   }
   await module(page, "risk");
   if (captures) await page.locator("#risk").screenshot({ path: `${output}/${locale}-${width}-risk.png` });
