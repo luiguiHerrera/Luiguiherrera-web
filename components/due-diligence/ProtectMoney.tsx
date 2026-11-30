@@ -1,14 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { checkCopy, local, type Bilingual } from "@/lib/due-diligence/check-copy";
 import { downloadReport } from "@/lib/due-diligence/export";
 import { fraudPatterns, incidentCases, mifidTopics, responseSteps } from "@/lib/due-diligence/guides";
 import {
-  applicable, canConfirmMissingAuthorization, canMarkNA, dimensions, initialContext, jurisdictions,
+  canConfirmMissingAuthorization, canMarkNA, dimensions, initialContext, jurisdictions,
   products, retainApplicable, review, selectProduct, servicesFor, setAnswer, states,
-  type Answers, type ApplicableCheck, type CheckId, type Context, type Locale, type State,
+  type Answers, type ApplicableCheck, type CheckId, type Context, type Dimension, type Locale, type State,
 } from "@/lib/due-diligence/model";
 import { reviewSources, sourceGroups, sourceLink, type SourceId } from "@/lib/due-diligence/sources";
 import {
@@ -50,13 +50,11 @@ function CheckRow({ check, context, answers, locale, onAnswer }: {
           <option key={status} value={status}>{local(stateNames[status], locale)}</option>
         ))}
       </select>
-      {check.priority ? <p className={styles.checkNote}>{copy.explanation}</p> : (
-        <details className={styles.checkNote}>
-          <summary>{locale === "es" ? "Cómo comprobar" : "How to check"}</summary>
-          <p>{copy.explanation}</p>
-          {state === "pending" && <p>{copy.action}</p>}
-        </details>
-      )}
+      <details className={styles.checkNote}>
+        <summary>{locale === "es" ? "Cómo comprobar" : "How to check"}</summary>
+        <p>{copy.explanation}</p>
+        {state === "pending" && !check.priority && <p>{copy.action}</p>}
+      </details>
       {state === "na" && <p className={styles.checkNote}>{local(noCustody, locale)}</p>}
       {allowEvidence && (
         <label className={styles.evidence}>
@@ -69,69 +67,141 @@ function CheckRow({ check, context, answers, locale, onAnswer }: {
   );
 }
 
-function ReviewReport({ context, answers, locale, t, onAct }: {
-  context: Context; answers: Answers; locale: Locale; t: Copy; onAct: () => void;
-}) {
-  const result = review(context, answers);
-  const sources = reviewSources(context);
-  const findings = (ids: CheckId[]) => <ul className={styles.findings}>{ids.map(id => {
+type ReviewResult = ReturnType<typeof review>;
+
+function Findings({ ids, context, locale }: { ids: CheckId[]; context: Context; locale: Locale }) {
+  return <ul className={styles.findings}>{ids.map(id => {
     const { title, action } = checkCopy(id, locale, context);
     return <li key={id}><strong>{title}</strong><p>{action}</p></li>;
   })}</ul>;
+}
+
+function Segments({ group }: { group: Record<State, number> }) {
   return (
-    <section aria-labelledby="dd-report-title" className={styles.report} data-report>
+    <span className={styles.bar} aria-hidden="true">
+      {states.filter(state => group[state] > 0).map(state => (
+        <span key={state} data-tone={state} style={{ flexGrow: group[state] }} />
+      ))}
+    </span>
+  );
+}
+
+function ReviewReport({ context, answers, result, locale, t }: {
+  context: Context; answers: Answers; result: ReviewResult; locale: Locale; t: Copy;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const report = useRef<HTMLElement>(null);
+  const sources = reviewSources(context);
+
+  useEffect(() => {
+    const panel = report.current;
+    if (!panel) return;
+    const fit = () => panel.toggleAttribute("data-fits-view", panel.offsetHeight <= window.innerHeight - 112);
+    const observer = new ResizeObserver(fit);
+    observer.observe(panel);
+    window.addEventListener("resize", fit);
+    fit();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", fit);
+    };
+  }, []);
+
+  return (
+    <section aria-labelledby="dd-report-title" ref={report} className={styles.report} data-report>
       <div className={styles.reportHeading}>
-        <h3 id="dd-report-title">{local(reportLabels.title, locale)}</h3>
+        <h3 id="dd-report-title" tabIndex={-1}>{local(reportLabels.title, locale)}</h3>
         <button type="button" className={styles.secondary} onClick={() => downloadReport(context, answers, locale)}>
           {t("Descargar PDF", "Download PDF")} <span aria-hidden="true">↓</span>
         </button>
       </div>
-      <div role="status" className={styles.srOnly}>
-        {states.map(state => `${local(stateTotals[state], locale)}: ${result.total[state]}`).join(". ")}.
-        {result.urgent.length > 0 && ` ${local(reportLabels.urgent, locale)}: ${result.urgent.length}.`}
-      </div>
-      {result.urgent.length > 0 && (
-        <section aria-labelledby="dd-priority" className={styles.priority} data-priority>
-          <h4 id="dd-priority">{local(reportLabels.urgent, locale)}</h4>
-          {findings(result.urgent)}
-          <button type="button" className={styles.textButton} onClick={onAct}>{t("Ya entregué dinero", "I already sent money")} <span aria-hidden="true">→</span></button>
-        </section>
-      )}
-      <p className={styles.reportNote}>{t("El gráfico muestra el estado de las comprobaciones. La revisión reúne únicamente lo que declares.", "The chart shows the status of checks. The review reflects only what you report.")}</p>
       <dl className={styles.totals}>
         {states.map(state => <div key={state} data-tone={state}><dt>{local(stateTotals[state], locale)}</dt><dd>{result.total[state]}</dd></div>)}
       </dl>
-      <ul className={styles.matrix} aria-label={t("Estado por dimensión", "Status by dimension")}>
-        {dimensions.map(id => {
+      <Segments group={result.total} />
+      <p className={styles.reportNote}>{t("El gráfico muestra el estado de las comprobaciones. La revisión reúne únicamente lo que declares.", "The chart shows the status of checks. The review reflects only what you report.")}</p>
+      <button type="button" className={styles.reportToggle} aria-expanded={expanded} aria-controls="dd-report-body" onClick={() => setExpanded(value => !value)}>
+        {expanded ? t("Ocultar detalle del informe", "Hide report details") : t("Ampliar informe", "Expand report")}
+        <span aria-hidden="true">{expanded ? "−" : "+"}</span>
+      </button>
+      <div id="dd-report-body" className={styles.reportBody} data-expanded={expanded}>
+        <h4>{t("Avance por dimensión", "Progress by dimension")}</h4>
+        <ul className={styles.matrix}>
+          {dimensions.map(id => {
+            const group = result.byDimension[id];
+            return (
+              <li key={id}>
+                <span>{local(dimensionNames[id], locale)}</span>
+                <Segments group={group} />
+                <span className={styles.srOnly}>{states.map(state => `${local(stateTotals[state], locale)}: ${group[state]}`).join(", ")}</span>
+              </li>
+            );
+          })}
+        </ul>
+        <div className={styles.reportDetails}>
+          <h4>{t("Próximas acciones", "Next steps")}</h4>
+          {(["differences", "documents", "pending", "fit"] as const).filter(key => result[key].length > 0).map(key => (
+            <details key={key}>
+              <summary>{local(reportLabels[key], locale)} <span>{result[key].length}</span></summary>
+              <Findings ids={result[key]} context={context} locale={locale} />
+            </details>
+          ))}
+          <details>
+            <summary>{local(reportLabels.sources, locale)}</summary>
+            {sources.length > 0 ? <Sources ids={sources} locale={locale} /> : <p>{local(localAuthority, locale)}</p>}
+            <p>{local(registerNote, locale)}</p>
+          </details>
+        </div>
+        <p className={styles.reportNote}>{local(limits, locale)}</p>
+      </div>
+    </section>
+  );
+}
+
+function DimensionNavigation({ current, result, locale, t, onSelect }: {
+  current: Dimension; result: ReviewResult; locale: Locale; t: Copy; onSelect: (dimension: Dimension, moveFocus?: boolean) => void;
+}) {
+  return (
+    <nav className={styles.dimensions} aria-labelledby="dd-nav-title">
+      <div className={styles.dimensionNavHeading}>
+        <h3 id="dd-nav-title">{t("Dimensiones de revisión", "Review dimensions")}</h3>
+        <a href="#dd-report-title" className={styles.reportJump}>{t("Ver informe", "View report")}</a>
+      </div>
+      <div className={styles.compactDimension}>
+        <label className={styles.srOnly} htmlFor="dd-dimension-select">{t("Dimensión seleccionada", "Selected dimension")}</label>
+        <select id="dd-dimension-select" value={current} onChange={event => onSelect(event.currentTarget.value as Dimension, false)}>
+          {dimensions.map(id => <option key={id} value={id}>{local(dimensionNames[id], locale)}</option>)}
+        </select>
+        <span className={styles.dimensionCount}>{t(
+          `${result.byDimension[current].checked} comprobadas · ${result.byDimension[current].pending} pendientes`,
+          `${result.byDimension[current].checked} checked · ${result.byDimension[current].pending} pending`,
+        )}</span>
+        {result.byDimension[current].discrepancy > 0 && (
+          <span className={styles.dimensionDiscrepancy}>{local(stateTotals.discrepancy, locale)}: {result.byDimension[current].discrepancy}</span>
+        )}
+        <Segments group={{ ...result.byDimension[current], na: 0 }} />
+      </div>
+      <ol className={styles.dimensionList}>
+        {dimensions.map((id, index) => {
           const group = result.byDimension[id];
+          const total = group.checked + group.pending + group.discrepancy;
           return (
             <li key={id}>
-              <span>{local(dimensionNames[id], locale)}</span>
-              <span className={styles.bar} aria-hidden="true">
-                {states.filter(state => group[state] > 0).map(state => (
-                  <span key={state} data-tone={state} style={{ flexGrow: group[state] }}>{group[state]}</span>
-                ))}
-              </span>
-              <span className={styles.srOnly}>{states.map(state => `${local(stateTotals[state], locale)}: ${group[state]}`).join(", ")}</span>
+              <button type="button" aria-current={id === current ? "step" : undefined} aria-controls="dd-active-dimension" data-dimension={id} onClick={() => onSelect(id)}>
+                <span className={styles.dimensionIndex} aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+                <span className={styles.dimensionLabel}>{local(dimensionNames[id], locale)}</span>
+                <span className={styles.dimensionCount}>{t(`${group.checked} de ${total} comprobadas`, `${group.checked} of ${total} checked`)}</span>
+                {group.discrepancy > 0 && <span className={styles.dimensionDiscrepancy}>{t(
+                  group.discrepancy === 1 ? "1 discrepancia" : `${group.discrepancy} discrepancias`,
+                  group.discrepancy === 1 ? "1 discrepancy" : `${group.discrepancy} discrepancies`,
+                )}</span>}
+                <Segments group={{ ...group, na: 0 }} />
+              </button>
             </li>
           );
         })}
-      </ul>
-      <div className={styles.reportDetails}>
-        {(["differences", "documents", "pending", "fit"] as const).filter(key => result[key].length > 0).map(key => (
-          <details key={key}>
-            <summary>{local(reportLabels[key], locale)} <span>{result[key].length}</span></summary>
-            {findings(result[key])}
-          </details>
-        ))}
-        <details>
-          <summary>{local(reportLabels.sources, locale)}</summary>
-          {sources.length > 0 ? <Sources ids={sources} locale={locale} /> : <p>{local(localAuthority, locale)}</p>}
-          <p>{local(registerNote, locale)}</p>
-        </details>
-      </div>
-      <p className={styles.reportNote}>{local(limits, locale)}</p>
-    </section>
+      </ol>
+    </nav>
   );
 }
 
@@ -139,17 +209,28 @@ function ActionProtocol({ locale, t }: { locale: Locale; t: Copy }) {
   return (
     <div className={styles.protocol}>
       <ol className={styles.steps}>
-        {responseSteps.map((step, i) => (
-          <li key={step.title[1]}>
-            <span aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
-            <div><h3>{local(step.title, locale)}</h3><p>{local(step.text, locale)}</p>
-              {i === 4 && <a href="#dd-sources" onClick={() => {
-                const panel = document.querySelector<HTMLDetailsElement>("#dd-sources");
-                if (panel) panel.open = true;
-              }}>{t("Fuentes por jurisdicción", "Sources by jurisdiction")}</a>}
-            </div>
-          </li>
-        ))}
+        {responseSteps.map((step, i) => {
+          const index = String(i + 1).padStart(2, "0");
+          return i < 2 ? (
+            <li key={step.title[1]} className={styles.immediateStep}>
+              <p className={styles.stepTag}><span aria-hidden="true">{index} · </span>{t("Prioridad inmediata", "Immediate priority")}</p>
+              <h3>{local(step.title, locale)}</h3>
+              <p>{local(step.text, locale)}</p>
+            </li>
+          ) : (
+            <li key={step.title[1]} className={styles.laterStep}>
+              {i === 2 && <h3>{t("Continúa con estas medidas", "Continue with these steps")}</h3>}
+              <details open={i === 2 || undefined}>
+                <summary><span aria-hidden="true">{index}</span>{local(step.title, locale)}</summary>
+                <p>{local(step.text, locale)}</p>
+                {i === 4 && <a href="#dd-sources" onClick={() => {
+                  const panel = document.querySelector<HTMLDetailsElement>("#dd-sources");
+                  if (panel) panel.open = true;
+                }}>{t("Fuentes por jurisdicción", "Sources by jurisdiction")}</a>}
+              </details>
+            </li>
+          );
+        })}
       </ol>
       <div className={styles.scenarios}>
         <h3>{t("Qué ha ocurrido", "What happened")}</h3>
@@ -177,15 +258,35 @@ export function ProtectMoney({ locale }: { locale: Locale }) {
   const [mode, setMode] = useState<Mode | null>(null);
   const [context, setContext] = useState<Context>(initialContext);
   const [answers, setAnswers] = useState<Answers>({});
-  const [openDimension, setOpenDimension] = useState<string | null>("identity");
+  const [dimension, setDimension] = useState<Dimension>("identity");
   const workTitle = useRef<HTMLHeadingElement>(null);
   const resetDialog = useRef<HTMLDialogElement>(null);
   const productSelect = useRef<HTMLSelectElement>(null);
-  const checks = applicable(context);
+  const dimensionTitle = useRef<HTMLHeadingElement>(null);
+  const priority = useRef<HTMLElement>(null);
+  const result = review(context, answers);
+  const dimensionIndex = dimensions.indexOf(dimension);
+  const rows = result.rows.filter(({ check }) => check.dimension === dimension).map(({ check }) => check);
+  const core = rows.filter(check => !check.follow || answers[check.follow]?.state === "discrepancy");
+  const extra = rows.filter(check => !core.includes(check));
+
+  function navigate(next: Dimension, moveFocus = true) {
+    if (dimension === next) return;
+    setDimension(next);
+    if (!moveFocus) return;
+    window.requestAnimationFrame(() => {
+      const heading = dimensionTitle.current;
+      heading?.focus({ preventScroll: true });
+      (priority.current ?? heading)?.scrollIntoView({ block: "nearest" });
+    });
+  }
 
   function show(next: Mode) {
     setMode(next);
-    window.requestAnimationFrame(() => workTitle.current?.focus());
+    window.requestAnimationFrame(() => {
+      workTitle.current?.focus({ preventScroll: true });
+      workTitle.current?.scrollIntoView({ block: "start" });
+    });
   }
 
   function updateContext(next: Context) {
@@ -194,19 +295,23 @@ export function ProtectMoney({ locale }: { locale: Locale }) {
   }
 
   function answerCheck(id: CheckId, state: State, basis?: "independent") {
-    setAnswers(current => setAnswer(context, current, id, state, basis));
+    const next = setAnswer(context, answers, id, state, basis);
+    setAnswers(next);
+    if (review(context, next).urgent.some(urgent => !result.urgent.includes(urgent))) {
+      window.requestAnimationFrame(() => priority.current?.scrollIntoView({ block: "nearest" }));
+    }
   }
 
   function reset() {
     setContext(initialContext);
     setAnswers({});
-    setOpenDimension("identity");
+    setDimension("identity");
     resetDialog.current?.close();
     productSelect.current?.focus();
   }
 
   return (
-    <div className={styles.shell}>
+    <div className={styles.shell} data-protect-money>
       <header className={styles.hero}>
         <div className={styles.heroCopy}>
           <h1>{t("Protege tu dinero", "Protect your money")}</h1>
@@ -217,6 +322,7 @@ export function ProtectMoney({ locale }: { locale: Locale }) {
       <div className={styles.paths} role="group" aria-label={t("Elige tu recorrido", "Choose a path")}>
         {modes.map(option => (
           <button key={option.id} type="button" aria-pressed={mode === option.id} aria-controls="dd-workspace" onClick={() => show(option.id)} data-path={option.id}>
+            <span className={styles.pathIcon} aria-hidden="true">{option.id === "review" ? "▤" : "◇"}</span>
             <span className={styles.pathTitle}>{local(option.name, locale)}</span>
             <span className={styles.pathDescription}>{local(option.description, locale)}</span>
             <span className={styles.pathArrow} aria-hidden="true">{mode === option.id ? "↓" : "→"}</span>
@@ -231,64 +337,76 @@ export function ProtectMoney({ locale }: { locale: Locale }) {
             {mode === "act" ? <ActionProtocol locale={locale} t={t} /> : (
               <>
                 <div className={styles.context}>
-                  <label htmlFor="dd-product">{t("Tipo de propuesta", "Type of offer")}</label>
-                  <select id="dd-product" ref={productSelect} value={context.product} onChange={e => updateContext(selectProduct(context, e.currentTarget.value as Context["product"]))}>
-                    <option value="">{t("Selecciona una propuesta", "Select an offer")}</option>
-                    {products.map(key => <option value={key} key={key}>{local(productNames[key], locale)}</option>)}
-                  </select>
-                  <label htmlFor="dd-jurisdiction">{t("Jurisdicción del servicio", "Jurisdiction of the service")}</label>
-                  <select id="dd-jurisdiction" value={context.jurisdiction} onChange={e => updateContext({ ...context, jurisdiction: e.currentTarget.value as Context["jurisdiction"] })}>
-                    <option value="">{t("Selecciona una jurisdicción", "Select a jurisdiction")}</option>
-                    {jurisdictions.map(key => <option value={key} key={key}>{local(jurisdictionNames[key], locale)}</option>)}
-                  </select>
+                  <div className={styles.field}>
+                    <label htmlFor="dd-product">{t("Tipo de propuesta", "Type of offer")}</label>
+                    <select id="dd-product" ref={productSelect} value={context.product} onChange={e => updateContext(selectProduct(context, e.currentTarget.value as Context["product"]))}>
+                      <option value="">{t("Selecciona una propuesta", "Select an offer")}</option>
+                      {products.map(key => <option value={key} key={key}>{local(productNames[key], locale)}</option>)}
+                    </select>
+                  </div>
+                  <div className={styles.field}>
+                    <label htmlFor="dd-jurisdiction">{t("Jurisdicción del servicio", "Jurisdiction of the service")}</label>
+                    <select id="dd-jurisdiction" value={context.jurisdiction} onChange={e => updateContext({ ...context, jurisdiction: e.currentTarget.value as Context["jurisdiction"] })}>
+                      <option value="">{t("Selecciona una jurisdicción", "Select a jurisdiction")}</option>
+                      {jurisdictions.map(key => <option value={key} key={key}>{local(jurisdictionNames[key], locale)}</option>)}
+                    </select>
+                  </div>
                   {context.product && (
-                    <>
+                    <div className={styles.field}>
                       <label htmlFor="dd-service">{t("Servicio o modalidad", "Service or transaction type")}</label>
                       <select id="dd-service" value={context.service} onChange={e => updateContext({ ...context, service: e.currentTarget.value as Context["service"] })}>
                         {servicesFor(context.product).map(key => <option value={key} key={key}>{local(serviceNames[key], locale)}</option>)}
                       </select>
-                    </>
+                    </div>
                   )}
-                </div>
-                <div className={styles.contextNote}>
-                  <p>{t("La autorización, la transparencia y la adecuación se comprueban por separado. Una inversión autorizada y transparente puede ser inadecuada para ti.", "Authorization, transparency and investor fit are separate checks. An authorized and transparent investment can still be unsuitable for you.")}</p>
                   {Object.keys(answers).length > 0 && (
                     <button type="button" className={styles.textButton} onClick={() => resetDialog.current?.showModal()}>{t("Restablecer", "Reset")}</button>
                   )}
                 </div>
-                {checks.length === 0 ? (
+                <div role="status" className={styles.srOnly}>
+                  {result.rows.length > 0 && states.map(state => `${local(stateTotals[state], locale)}: ${result.total[state]}`).join(". ")}
+                  {result.urgent.length > 0 && `. ${local(reportLabels.urgent, locale)}: ${result.urgent.map(id => checkCopy(id, locale, context).title).join(", ")}.`}
+                </div>
+                {result.urgent.length > 0 && (
+                  <section aria-labelledby="dd-priority" className={styles.priority} data-priority ref={priority}>
+                    <span className={styles.priorityIcon} aria-hidden="true">!</span>
+                    <div>
+                      <h3 id="dd-priority">{local(reportLabels.urgent, locale)}</h3>
+                      <Findings ids={result.urgent} context={context} locale={locale} />
+                    </div>
+                    <button type="button" className={styles.textButton} onClick={() => show("act")}>{t("Ya entregué dinero", "I already sent money")} <span aria-hidden="true">→</span></button>
+                  </section>
+                )}
+                {result.rows.length === 0 ? (
                   <p className={styles.empty}>{t("Selecciona la propuesta y la jurisdicción para ver las comprobaciones.", "Select the offer and jurisdiction to see the checks.")}</p>
                 ) : (
-                  <div className={styles.reviewGrid}>
-                    <div className={styles.dimensions} aria-label={t("Dimensiones de la revisión", "Review dimensions")}>
-                      <h3>{t("Comprobaciones", "Checks")}</h3>
-                      {dimensions.map((id, index) => {
-                        const dimension = checks.filter(check => check.dimension === id);
-                        const core = dimension.filter(check => !check.follow || answers[check.follow]?.state === "discrepancy");
-                        const extra = dimension.filter(check => !core.includes(check));
-                        const isOpen = openDimension === id;
-                        const renderCheck = (check: ApplicableCheck) => <CheckRow key={check.id} {...{ check, context, answers, locale }} onAnswer={answerCheck} />;
-                        return (
-                          <section key={id} className={styles.dimension}>
-                            <h4><button type="button" aria-expanded={isOpen} aria-controls={`dd-dimension-${id}`} data-dimension={id} onClick={() => setOpenDimension(isOpen ? null : id)}>
-                              <span>{String(index + 1).padStart(2, "0")}</span>
-                              {local(dimensionNames[id], locale)}
-                              <span aria-hidden="true">{isOpen ? "−" : "+"}</span>
-                            </button></h4>
-                            <div id={`dd-dimension-${id}`} hidden={!isOpen}>
-                              {isOpen && core.map(renderCheck)}
-                              {isOpen && extra.length > 0 && <details className={styles.moreChecks}>
-                                <summary>{t("Ampliar comprobaciones", "Show additional checks")}</summary>
-                                {extra.map(renderCheck)}
-                              </details>}
-                            </div>
-                          </section>
-                        );
-                      })}
-                    </div>
-                    <ReviewReport {...{ context, answers, locale, t }} onAct={() => show("act")} />
+                  <div className={styles.reviewGrid} data-review-grid>
+                    <DimensionNavigation current={dimension} result={result} locale={locale} t={t} onSelect={navigate} />
+                    <section id="dd-active-dimension" className={styles.dimension} aria-labelledby="dd-dimension-title">
+                      <div className={styles.dimensionHeading}>
+                        <h3 id="dd-dimension-title" ref={dimensionTitle} tabIndex={-1}>{local(dimensionNames[dimension], locale)}</h3>
+                        <span>{t(`${result.byDimension[dimension].checked} de ${rows.length - result.byDimension[dimension].na} comprobadas`, `${result.byDimension[dimension].checked} of ${rows.length - result.byDimension[dimension].na} checked`)}</span>
+                      </div>
+                      <div key={dimension}>
+                        {core.map(check => <CheckRow key={check.id} {...{ check, context, answers, locale }} onAnswer={answerCheck} />)}
+                        {extra.length > 0 && <details className={styles.moreChecks}>
+                          <summary>{t("Ampliar comprobaciones", "Show additional checks")}</summary>
+                          {extra.map(check => <CheckRow key={check.id} {...{ check, context, answers, locale }} onAnswer={answerCheck} />)}
+                        </details>}
+                      </div>
+                      <div className={styles.dimensionActions}>
+                        <button type="button" className={styles.secondary} data-dimension-prev disabled={dimensionIndex === 0} onClick={() => navigate(dimensions[dimensionIndex - 1])}>
+                          <span aria-hidden="true">←</span> {t("Anterior", "Previous")}
+                        </button>
+                        <button type="button" className={styles.primary} data-dimension-next disabled={dimensionIndex === dimensions.length - 1} onClick={() => navigate(dimensions[dimensionIndex + 1])}>
+                          {t("Siguiente dimensión", "Next dimension")} <span aria-hidden="true">→</span>
+                        </button>
+                      </div>
+                    </section>
+                    <ReviewReport {...{ context, answers, result, locale, t }} />
                   </div>
                 )}
+                <p className={styles.contextNote}>{t("La autorización, la transparencia y la adecuación se comprueban por separado. Una inversión autorizada y transparente puede ser inadecuada para ti.", "Authorization, transparency and investor fit are separate checks. An authorized and transparent investment can still be unsuitable for you.")}</p>
                 <dialog aria-labelledby="dd-reset-title" ref={resetDialog} className={styles.dialog} onClick={e => {
                   if (e.target === e.currentTarget) resetDialog.current?.close();
                 }}>
@@ -309,7 +427,7 @@ export function ProtectMoney({ locale }: { locale: Locale }) {
 
       <div className={styles.supplement}>
         <details id="dd-sources" className={styles.guide}>
-          <summary>{t("Centro de fuentes oficiales", "Official sources")}</summary>
+          <summary><span aria-hidden="true">↗</span>{t("Centro de fuentes oficiales", "Official sources")}</summary>
           <div className={styles.guideBody}>
             <div className={styles.sourceGrid}>
               <section><h3>{t("España", "Spain")}</h3><Sources ids={sourceGroups.es} locale={locale} /></section>
@@ -319,7 +437,7 @@ export function ProtectMoney({ locale }: { locale: Locale }) {
           </div>
         </details>
         <details className={styles.guide}>
-          <summary>{t("Modalidades de fraude", "Fraud patterns")}</summary>
+          <summary><span aria-hidden="true">◇</span>{t("Modalidades de fraude", "Fraud patterns")}</summary>
           <div className={styles.guideBody}>
             <div className={styles.library}>{fraudPatterns.map((pattern, i) => (
               <details key={pattern.id} data-pattern={pattern.id}>
@@ -335,7 +453,7 @@ export function ProtectMoney({ locale }: { locale: Locale }) {
           </div>
         </details>
         <details className={styles.guide}>
-          <summary>{t("Marco de protección al inversor", "Investor protection framework")}</summary>
+          <summary><span aria-hidden="true">≡</span>{t("Marco de protección al inversor", "Investor protection framework")}</summary>
           <div className={styles.guideBody}>
             <p>{t("La normativa depende del servicio y del territorio. MiFID II se aplica a determinados servicios sobre instrumentos financieros. Un test puede no ser exigible en una operación concreta.", "Rules depend on the service and jurisdiction. MiFID II applies to certain services involving financial instruments. An assessment may not be required for a particular transaction.")}</p>
             <dl className={styles.mifid}>{mifidTopics.map(item => (
