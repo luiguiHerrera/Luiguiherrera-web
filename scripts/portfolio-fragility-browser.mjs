@@ -21,6 +21,7 @@ async function module(page, id) {
   await page.locator(`[data-pfl-module="${id}"]`).click();
   await page.locator("#" + id).waitFor();
   assert.equal(await page.locator(`[data-pfl-module="${id}"]`).getAttribute("aria-current"), "location");
+  assert.equal(await page.evaluate(() => document.activeElement.id), `${id}-title`);
 }
 async function confirmPortfolio(page, locale, text, mode = "percentages") {
   await page.locator("#pfl-weight-unit").selectOption(mode);
@@ -129,8 +130,9 @@ async function run(page, engine, width, locale) {
   assert.equal(await page.locator('[data-pfl-chart="waterfall"]').count(), 1);
   await module(page, "premortem");
   const note = page.locator("#premortem textarea").first();
-  await note.fill(marker + "_NOTE");
-  assert.equal(await note.inputValue(), marker + "_NOTE");
+  await note.pressSequentially(`${marker}_NOTE`);
+  assert.equal(await note.inputValue(), `${marker}_NOTE`);
+  assert.ok(await note.evaluate((field) => document.activeElement === field));
   await module(page, "history-import");
   await upload(page, "invalid.csv", "date,asset,value,currency,return_basis\n2024-01-01,SPY,0x64,USD,TOTAL_RETURN");
   await page.locator("#history-import [role=alert]").waitFor();
@@ -157,6 +159,8 @@ async function run(page, engine, width, locale) {
   assert.match(await page.locator("#history-import").innerText(), /weekly\.csv/);
   await page.goBack();
   await page.waitForFunction((lang) => document.documentElement.lang === lang, locale);
+  await module(page, "premortem");
+  assert.equal(await note.inputValue(), `${marker}_NOTE`);
 
   await click(page, /Try the synthetic example|Probar el ejemplo sintético|Cargar.*sintético/i);
   await page.locator("#first-insight").getByText(/generated demonstration data|datos.*demostración/i).first().waitFor();

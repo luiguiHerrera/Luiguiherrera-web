@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { HISTORICAL_REPLAY_WINDOWS, type Unavailable, type ReplayWindowId } from "@/lib/portfolio-fragility/engine";
 import { analyzePortfolioForDisplay, experimentResult, historyEvidence, largestPositions, replayForDisplay, scenarioResult } from "@/lib/portfolio-fragility/analysis-view";
@@ -72,6 +72,11 @@ function Normalization({ preview, t, f }: { preview: PortfolioPreview; t: P0Copy
   </div>;
 }
 
+function focusTarget(element: HTMLElement | null) {
+  element?.focus({ preventScroll: true });
+  element?.scrollIntoView({ block: "start", behavior: "instant" });
+}
+
 export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Locale }) {
   const pathname = usePathname();
   const locale: Locale = pathname === "/fragilidad-de-portafolio" ? "es" : pathname === "/en/portfolio-fragility" ? "en" : initialLocale;
@@ -81,6 +86,18 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
   const fileReader = useRef<FileReader | null>(null);
   const [module, setModule] = useState<Module>("first-insight");
   const [notes, setNotes] = useState(["", "", "", ""]);
+  const nextFocus = useRef<string | null>(null);
+
+  // Move focus when the new panel is committed, before the next interaction can begin.
+  useLayoutEffect(() => {
+    const target = nextFocus.current;
+    if (!target) return;
+    nextFocus.current = null;
+    const element = target === "pfl-preview-title"
+      ? document.getElementById("pfl-input-errors") ?? document.getElementById(target)
+      : document.getElementById(target);
+    focusTarget(element);
+  });
 
   // These two pages have different root layouts. Switch this same bilingual tool in place,
   // using Next's native History API integration. Only a static route is written, never user data.
@@ -153,25 +170,36 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
   const missingIds = [...activeIds].filter((id) => !loadedIds.includes(id)); const inactiveIds = loadedIds.filter((id) => !activeIds.has(id));
   const badge = synthetic ? <p className="rounded border border-brass/40 bg-[#fbf5e8] p-3 text-xs font-bold text-ink">{t.synthetic}</p> : null;
 
-  function focusAfter(id: string) { requestAnimationFrame(() => { const el = document.getElementById(id); el?.focus({ preventScroll: true }); el?.scrollIntoView({ block: "start", behavior: "instant" }); }); }
-  function preview() { dispatch({ type: "preview" }); requestAnimationFrame(() => focusAfter(document.getElementById("pfl-input-errors") ? "pfl-input-errors" : "pfl-preview-title")); }
+  function preview() {
+    nextFocus.current = "pfl-preview-title";
+    dispatch({ type: "preview" });
+  }
   function invalidateRead() {
     const token = ++readToken.current;
     if (fileReader.current?.readyState === FileReader.LOADING) fileReader.current.abort();
     fileReader.current = null;
     return token;
   }
-  function jump(next: Module) { setModule(next); focusAfter(next + "-title"); }
+  function jump(next: Module) {
+    const id = `${next}-title`;
+    const heading = next === module ? document.getElementById(id) : null;
+    if (heading) {
+      focusTarget(heading);
+      return;
+    }
+    nextFocus.current = id;
+    setModule(next);
+  }
   function commit() { invalidateRead(); dispatch({ type: "commit" }); jump("first-insight"); }
   function endSession() {
     const editedDraft = state.draft.text.trim() && state.draft.text !== initialSession(locale).draft.text;
     if ((editedDraft || state.committed || state.preview || state.loading || state.importedHistory || notes.some(Boolean)) &&
       !window.confirm(t.confirmEnd)) return;
     invalidateRead();
+    nextFocus.current = "pfl-portfolio";
     dispatch({ type: "end-session", locale });
     setNotes(["", "", "", ""]);
     setModule("first-insight");
-    focusAfter("pfl-portfolio");
   }
   async function upload(file?: File) {
     if (!file) return;
