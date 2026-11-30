@@ -3,18 +3,21 @@
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { HISTORICAL_REPLAY_WINDOWS, type Unavailable, type ReplayWindowId } from "@/lib/portfolio-fragility/engine";
+import { HISTORICAL_REPLAY_WINDOWS, unavailable, type Unavailable, type ReplayWindowId } from "@/lib/portfolio-fragility/engine";
 import { analyzePortfolioForDisplay, experimentResult, historyEvidence, largestPositions, replayForDisplay, scenarioResult } from "@/lib/portfolio-fragility/analysis-view";
 import { buildDemoHistory, HistoryImportError, MAX_HISTORY_BYTES, parseHistoryCsv } from "@/lib/portfolio-fragility/demo-data";
 import { createFormatters, type Locale } from "@/lib/portfolio-fragility/format";
 import { activeHistory, hasUnanalyzedChanges, initialSession, scenarioMultipliers, scenarioValues, sessionReducer } from "@/lib/portfolio-fragility/session";
-import { type PortfolioPreview } from "@/lib/portfolio-fragility/holdings-input";
+import { type PortfolioDraft, type PortfolioPreview } from "@/lib/portfolio-fragility/holdings-input";
 import { absoluteUrl, getSeoRoute } from "@/lib/seo/site";
 import { p0Copy, type P0Copy } from "./copy";
 import { CANDIDATE_SHA256, CONFORMANCE_SHA256, type ExportContext } from "@/lib/portfolio-fragility/export-csv";
 import { OBSERVED_METRICS_VERSION } from "@/lib/portfolio-fragility/observed-metrics";
 import { ExportScope, visualText } from "./LabVisuals";
 import { Behaviour, Comparisons, Composition, DirectStressVisual, Evidence, Matrix, ObservedPath, PairedWeights, ReviewTable, RiskBreakdown } from "./LabModules";
+import type { EntryMode } from "@/lib/portfolio-fragility/intake";
+import { parseLocalHistoryBundle } from "@/lib/portfolio-fragility/history-bundle";
+import { entryLabels, PortfolioIntake, type IntakeSource } from "./PortfolioIntake";
 import styles from "./LabVisuals.module.css";
 
 const modules = [
@@ -91,6 +94,14 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
   const [module, setModule] = useState<Module>("first-insight");
   const [visited, setVisited] = useState<ReadonlySet<Module>>(() => new Set(["first-insight"]));
   const [notes, setNotes] = useState(["", "", "", ""]);
+  const [entryMode, setEntryMode] = useState<EntryMode>("weights");
+  const [intakeMode, setIntakeMode] = useState<"broker" | "manual">("broker");
+  const [intakeVisited, setIntakeVisited] = useState(false);
+  const [intakeRevision, setIntakeRevision] = useState(0);
+  const [intakeDirty, setIntakeDirty] = useState(false);
+  const [reviewedOrigin, setReviewedOrigin] = useState<IntakeSource | null>(null);
+  const [portfolioOrigin, setPortfolioOrigin] = useState<IntakeSource | null>(null);
+  const weightsDraft = useRef<PortfolioDraft>(state.draft);
   const nextFocus = useRef<string | null>(null);
 
   // Move focus when the new panel is committed, before the next interaction can begin.
@@ -102,6 +113,7 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
       ? document.getElementById("pfl-input-errors") ?? document.getElementById(target)
       : document.getElementById(target);
     focusTarget(element);
+    if (target === "pfl-portfolio" && !element) focusTarget(document.getElementById("pfl-entry-modes"));
   });
 
   // These two pages have different root layouts. Switch this same bilingual tool in place,
@@ -146,7 +158,17 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
   }, [locale, pathname]);
 
   const history = useMemo(() => activeHistory(state), [state.historyKind, state.importedHistory, state.demoHistory, state.portfolioSource]); // eslint-disable-line react-hooks/exhaustive-deps
-  const analysis = useMemo(() => state.committed ? analyzePortfolioForDisplay(state.committed.holdings, history) : null, [state.committed, history]);
+  const reportingIssue = useMemo(() => {
+    if (!portfolioOrigin || !state.committed) return null;
+    const active = new Set(state.committed.holdings.filter(row => row.rawWeight > 0).map(row => row.assetId));
+    const mismatched = history.filter(row => active.has(row.assetId) && row.currency !== portfolioOrigin.reporting_currency);
+    return mismatched.length ? unavailable("FX_UNAVAILABLE", "Historical valuations must be supplied in the chosen reporting currency.", mismatched.map(row => row.assetId)) : null;
+  }, [portfolioOrigin, state.committed, history]);
+  const analysis = useMemo(() => {
+    if (!state.committed) return null;
+    const result = analyzePortfolioForDisplay(state.committed.holdings, reportingIssue ? [] : history);
+    return reportingIssue && result.status === "OK" ? {...result,history:reportingIssue} : result;
+  }, [state.committed, history, reportingIssue]);
   const n = analysis?.status === "OK" && analysis.normalization.status === "OK" ? analysis.normalization : null;
   const capital = analysis?.status === "OK" && analysis.concentration.status === "OK" ? analysis.concentration : null;
   const h = analysis?.status === "OK" ? analysis.history : null;
@@ -167,7 +189,8 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
   [analysis, appliedExperiment, state.scenario]);
   const pendingExperiment = !!appliedExperiment && (appliedExperiment.selected !== state.experiment.selected ||
     appliedExperiment.target !== state.experiment.target || appliedExperiment.operation !== state.experiment.operation);
-  const replay = useMemo(() => state.committed && state.requestedEpisode ? replayForDisplay(state.committed.holdings, history, state.requestedEpisode) : null, [state.committed, history, state.requestedEpisode]);
+  const replay = useMemo(() => state.committed && state.requestedEpisode ? reportingIssue ?? replayForDisplay(state.committed.holdings, history, state.requestedEpisode) : null,
+    [state.committed, history, state.requestedEpisode, reportingIssue]);
   const historyFailure = h?.status === "UNAVAILABLE" ? h : h?.status === "OK" && h.clustering.status === "UNAVAILABLE" ? h.clustering : null;
   const scenarioValid = !!n && !!scenarioValues(state.scenarioDraft, n.asset_ids) && !!scenarioMultipliers(state.scenarioDraft, n.asset_ids);
   const pendingScenario = state.scenario.applied && (JSON.stringify(state.scenario.shocks) !== JSON.stringify(state.scenarioDraft.shocks) || JSON.stringify(state.scenario.positionMultipliers ?? {}) !== JSON.stringify(state.scenarioDraft.positionMultipliers ?? {}) || state.scenario.multiplier !== state.scenarioDraft.multiplier || state.scenario.lambda !== state.scenarioDraft.lambda);
@@ -183,7 +206,7 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
   }, [history]);
   const context = useMemo(() => {
     const composition = n?.asset_ids.map((asset, i) => ({ asset, weight: n.normalized_weights[i] }));
-    const portfolioNature = state.portfolioSource === "demo" ? "SYNTHETIC" : "WEIGHTS_ONLY";
+    const portfolioNature = state.portfolioSource === "demo" ? "SYNTHETIC" : portfolioOrigin ? "USER_LOCAL" : "WEIGHTS_ONLY";
     const nature = synthetic ? "SYNTHETIC" : metadata.length ? "USER_LOCAL" : portfolioNature;
     const shocks = n && state.scenario.applied ? scenarioValues(state.scenario, n.asset_ids) : null;
     const multipliers = n && state.scenario.applied ? scenarioMultipliers(state.scenario, n.asset_ids) : null;
@@ -193,8 +216,8 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
       convergence: state.scenario.lambda,
     } : undefined;
     const shared: Omit<ExportContext, "module"> = {
-      nature, portfolioNature, composition,
-      currency: evidence?.currency, basis: evidence?.basis,
+      nature, portfolioNature, composition, valuation: portfolioOrigin ?? undefined,
+      currency: evidence?.currency ?? portfolioOrigin?.reporting_currency, basis: evidence?.basis,
       frequency: [...new Set(metadata.map(row => row.frequency))],
       calendar: [...new Set(metadata.map(row => row.calendar))],
       provenance: metadata,
@@ -207,8 +230,8 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
     };
     const alternateWeights = experiment?.changed.status === "OK" ? experiment.changed.normalized_weights : null;
     return {
-      review: { module: "NORMALIZATION", nature: "WEIGHTS_ONLY", composition: state.preview?.rows.map(row => ({ asset: row.assetId, weight: row.normalized })) },
-      capital: { module: "COMPOSITION", nature: portfolioNature, composition },
+      review: { module: "NORMALIZATION", nature: reviewedOrigin ? "USER_LOCAL" : "WEIGHTS_ONLY", valuation: reviewedOrigin ?? undefined, currency: reviewedOrigin?.reporting_currency, composition: state.preview?.rows.map(row => ({ asset: row.assetId, weight: row.normalized })) },
+      capital: { module: "COMPOSITION", nature: portfolioNature, composition, valuation: portfolioOrigin ?? undefined, currency: portfolioOrigin?.reporting_currency },
       history: { ...shared, module: "HISTORY" },
       risk: { ...shared, module: "RISK" },
       stress: { ...shared, module: "STRESS", hypothetical: true, stress: appliedStress },
@@ -223,10 +246,11 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
           effective: replay.aligned_window, valuations: replay.observation_count } : undefined,
         limitations: replay?.status === "OK" ? replay.limitations as string[] : shared.limitations },
     } satisfies Record<string, ExportContext>;
-  }, [n, state.portfolioSource, state.preview, state.scenario, metadata, synthetic, evidence, h, appliedExperiment, experiment, replay]);
+  }, [n, state.portfolioSource, state.preview, state.scenario, metadata, synthetic, evidence, h, appliedExperiment, experiment, replay, reviewedOrigin, portfolioOrigin]);
   const badge = synthetic ? <p className="rounded border border-brass/40 bg-[#fbf5e8] p-3 text-xs font-bold text-ink">{t.synthetic}</p> : null;
 
   function preview() {
+    setReviewedOrigin(null);
     nextFocus.current = "pfl-preview-title";
     dispatch({ type: "preview" });
   }
@@ -247,15 +271,41 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
     nextFocus.current = id;
     setModule(next);
   }
-  function commit() { invalidateRead(); dispatch({ type: "commit" }); jump("first-insight"); }
+  function commit() {
+    if (!state.preview) return;
+    invalidateRead();
+    setPortfolioOrigin(reviewedOrigin);
+    dispatch({ type: "commit" });
+    jump("first-insight");
+  }
+  function chooseEntry(next: EntryMode) {
+    if (next === entryMode) return;
+    if (entryMode === "weights") weightsDraft.current = state.draft;
+    setEntryMode(next);
+    setReviewedOrigin(null);
+    if (next === "weights") dispatch({type:"draft",draft:weightsDraft.current});
+    else { setIntakeMode(next);setIntakeVisited(true);dispatch({type:"clear-preview"}); }
+  }
+  function reviewSnapshot(preview: PortfolioPreview, source: IntakeSource) {
+    setReviewedOrigin(source);
+    nextFocus.current = "pfl-preview-title";
+    dispatch({type:"preview-snapshot",preview});
+  }
   function endSession() {
     const editedDraft = state.draft.text.trim() && state.draft.text !== initialSession(locale).draft.text;
-    if ((editedDraft || state.committed || state.preview || state.loading || state.importedHistory || notes.some(Boolean)) &&
+    if ((editedDraft || state.committed || state.preview || state.loading || state.importedHistory || notes.some(Boolean) || intakeDirty) &&
       !window.confirm(t.confirmEnd)) return;
     invalidateRead();
     nextFocus.current = "pfl-portfolio";
     dispatch({ type: "end-session", locale });
     setNotes(["", "", "", ""]);
+    setIntakeRevision(current=>current+1);
+    setIntakeDirty(false);
+    setReviewedOrigin(null);
+    setPortfolioOrigin(null);
+    setEntryMode("weights");
+    setIntakeVisited(false);
+    weightsDraft.current = initialSession(locale,true).draft;
     setModule("first-insight");
     setVisited(new Set(["first-insight"]));
   }
@@ -273,7 +323,7 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
         reader.readAsText(file);
       });
       if (request !== readToken.current) return;
-      const rows = parseHistoryCsv(contents);
+      const rows = /\.json$/i.test(file.name) ? parseLocalHistoryBundle(contents) : parseHistoryCsv(contents);
       dispatch({ type: "import-success", request, dataset: { rows, kind: "local", name: file.name } });
     } catch (error) {
       if (request === readToken.current) dispatch({ type: "import-failure", request, issue: error instanceof HistoryImportError ? error.issue : { code: "read" } });
@@ -291,19 +341,36 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
       <p className="text-xs font-semibold tracking-wide text-brass">{t.eyebrow}</p><h1 className="mt-3">{t.title}</h1><p className="mt-4 max-w-3xl leading-7 text-muted">{t.subtitle}</p>
     </header>
     <section aria-label={t.inputTitle} className="mt-5 border-y border-line py-5">
-      <div className="space-y-4"><h2 className="text-xl font-semibold">{t.inputTitle}</h2><div className="grid gap-4 sm:grid-cols-2">
+      <h2 className="text-xl font-semibold" id="pfl-entry-modes" tabIndex={-1}>{entryLabels[locale].origin}</h2>
+      <div className="my-4 flex flex-wrap gap-2" role="group" aria-labelledby="pfl-entry-modes">
+        {(["broker","manual","weights"] as const).map(mode => <button key={mode} type="button" data-pfl-entry-mode={mode}
+          aria-pressed={entryMode===mode} className={entryMode===mode ? button : button + " bg-white !text-petrol"} onClick={() => chooseEntry(mode)}>
+          {entryLabels[locale][mode]}
+        </button>)}
+      </div>
+      {intakeVisited && <div hidden={entryMode==="weights"}><PortfolioIntake key={intakeRevision} mode={intakeMode} locale={locale} onReview={reviewSnapshot}
+        onDirty={() => setIntakeDirty(true)} onEdit={() => {setReviewedOrigin(null);dispatch({type:"clear-preview"});}} /></div>}
+      {entryMode==="weights" && <div className="space-y-4"><h3 className="text-lg font-semibold">{t.inputTitle}</h3><div className="grid gap-4 sm:grid-cols-2">
         <label className="text-sm font-semibold">{t.format}<select id="pfl-number-format" aria-label={t.format} className={field + " mt-2"} value={state.draft.numberFormat} onChange={(e) => dispatch({ type: "draft", draft: { ...state.draft, numberFormat: e.target.value as "dot" | "comma" } })}><option value="dot">{t.dot}</option><option value="comma">{t.comma}</option></select></label>
         <label className="text-sm font-semibold">{t.unit}<select id="pfl-weight-unit" aria-label={t.unit} className={field + " mt-2"} value={state.draft.unit} onChange={(e) => dispatch({ type: "draft", draft: { ...state.draft, unit: e.target.value as "percentages" | "fractions" | "relative" } })}>{(["percentages", "fractions", "relative"] as const).map((unit) => <option value={unit} key={unit}>{t[unit]}</option>)}</select></label>
       </div><label className="block text-sm font-semibold" htmlFor="pfl-portfolio">{t.input}</label><textarea id="pfl-portfolio" aria-describedby="pfl-input-hint" className={field + " min-h-32 font-mono"} value={state.draft.text} onChange={(e) => dispatch({ type: "draft", draft: { ...state.draft, text: e.target.value } })} /><p id="pfl-input-hint" className="text-sm leading-6 text-muted">{t.hint}</p>
         {!!state.issues.length && <div id="pfl-input-errors" role="alert" tabIndex={-1} className="rounded border border-red-300 bg-white p-4 text-sm text-red-800"><strong>{t.errors}</strong><ul className="mt-2 list-disc space-y-2 pl-5">{state.issues.map((issue, i) => <li key={i}>{issue.line ? `${t.line} ${issue.line}: ` : ""}{issue.code === "row" ? t.rowError : issue.code === "number" ? t.numberError : issue.code === "duplicate" ? t.duplicateError : issue.code === "empty" ? t.emptyError : issue.code === "limit" ? t.limitHoldings : t.rangeError}{issue.token ? ` (${issue.token})` : ""}</li>)}</ul></div>}
-        <div className="flex flex-wrap gap-3"><button className={button} type="button" onClick={preview}>{t.preview}</button><button className={button + " bg-white !text-petrol"} type="button" onClick={() => { invalidateRead(); dispatch({ type: "demo", history: buildDemoHistory() }); jump("first-insight"); }}>{t.demo}</button><button className="min-h-11 px-2 text-sm text-muted underline" type="button" onClick={endSession}>{t.endSession}</button></div>
-      </div><p className="mt-5 text-xs leading-6 text-muted">{t.privacy}</p>
+        <button className={button} type="button" onClick={preview}>{t.preview}</button>
+      </div>}
+      <div className="mt-3 flex flex-wrap gap-3">
+        <button className={button + " bg-white !text-petrol"} type="button" onClick={() => {
+          invalidateRead();setReviewedOrigin(null);setPortfolioOrigin(null);dispatch({ type: "demo", history: buildDemoHistory() });jump("first-insight");
+        }}>{t.demo}</button>
+        <button className="min-h-11 px-2 text-sm text-muted underline" type="button" onClick={endSession}>{t.endSession}</button>
+      </div>
+      <p className="mt-5 text-xs leading-6 text-muted">{t.privacy}</p>
     </section>
 
     <div className="sr-only" role="status" aria-live="polite">{state.preview && state.preview !== state.committed ? t.previewAnnouncement : state.committed ? t.readyAnnouncement : ""}</div>
     {state.preview && <Section id="pfl-preview" title={t.previewTitle} exportContext={context.review}>
       <ReviewTable preview={state.preview} locale={locale} f={f} />
-      <Normalization preview={state.preview} t={t} f={f} />
+      {reviewedOrigin ? <p className="text-sm">{entryLabels[locale].value} · {f.visible(state.preview.enteredTotal)} {reviewedOrigin.reporting_currency} · {reviewedOrigin.date}</p>
+        : <Normalization preview={state.preview} t={t} f={f} />}
     </Section>}
     <button type="button" className={button + " my-5 w-full sm:w-auto"} disabled={!state.preview} onClick={commit}>{t.analyze}</button>
     {hasUnanalyzedChanges(state) && <p role="status" className="mb-5 rounded border border-brass/30 bg-[#fbf5e8] p-4 text-sm">{state.portfolioSource === "demo" ? t.demoPending : t.pending}</p>}
@@ -327,7 +394,15 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
         </details>
       </Section>
 
-      <Section id="history-import" exportContext={context.history} deferred={!visited.has("history-import")} title={t.history} hidden={module !== "history-import"}><label htmlFor="pfl-history" className="block text-sm font-semibold">{t.addHistory}</label><input className="block min-h-11 w-full min-w-0 text-sm file:mr-2 file:min-h-11 file:rounded file:border-0 file:bg-petrol file:px-3 file:text-white" id="pfl-history" type="file" accept=".csv,text/csv" aria-describedby="pfl-history-help" onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ""; }} /><p id="pfl-history-help" className="text-sm leading-6 text-muted">{t.historyHint}</p><p className="text-sm leading-6">{t.historyLimit}</p><p className="text-sm leading-6">{t.calendarHelp}</p><p className="text-sm leading-6">{t.inputLimits}</p><div role="status" className="text-sm leading-6">{state.loading ? t.loading : state.historyNotice ? t[state.historyNotice] : ""}</div>{state.loading && <button className={button} type="button" onClick={() => { invalidateRead(); dispatch({ type: "cancel-import" }); }}>{t.cancelImport}</button>}{state.importError && <div role="alert" className="rounded border border-red-300 p-3 text-sm text-red-800"><p>{t.importRejected}</p><p>{state.importError.row ? `${t.line} ${state.importError.row} · ` : ""}{state.importError.field ? `${state.importError.field} · ` : ""}{t.invalidCsv[state.importError.code]}</p></div>}
+      <Section id="history-import" exportContext={context.history} deferred={!visited.has("history-import")} title={t.history} hidden={module !== "history-import"}>
+        <div className="space-y-1 text-sm">
+          <p>{locale==="es" ? "Riesgo · composición confirmada, estimada con históricos compatibles." : "Risk · confirmed holdings, estimated from eligible historical data."}</p>
+          <p>{locale==="es" ? "Trayectoria histórica · simulación con cantidades constantes." : "Historical path · hypothetical simulation with fixed quantities."}</p>
+          <p>{locale==="es" ? "Rendimiento real · requiere una serie de valoraciones y flujos del portafolio." : "Actual performance · requires portfolio valuations and cash-flow records."}</p>
+        </div>
+        <label htmlFor="pfl-history" className="block text-sm font-semibold">{t.addHistory}</label><input className="block min-h-11 w-full min-w-0 text-sm file:mr-2 file:min-h-11 file:rounded file:border-0 file:bg-petrol file:px-3 file:text-white" id="pfl-history" type="file" accept=".csv,.json,text/csv,application/json" aria-describedby="pfl-history-help" onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ""; }} /><p id="pfl-history-help" className="text-sm leading-6 text-muted">
+          {locale==="es" ? "Abre un paquete local PFL listo para usar o importa un CSV avanzado." : "Open a ready-to-use local PFL history pack or import an advanced CSV."} {t.historyHint}
+        </p><p className="text-sm leading-6">{t.historyLimit}</p><p className="text-sm leading-6">{t.calendarHelp}</p><p className="text-sm leading-6">{t.inputLimits}</p><div role="status" className="text-sm leading-6">{state.loading ? t.loading : state.historyNotice ? t[state.historyNotice] : ""}</div>{state.loading && <button className={button} type="button" onClick={() => { invalidateRead(); dispatch({ type: "cancel-import" }); }}>{t.cancelImport}</button>}{state.importError && <div role="alert" className="rounded border border-red-300 p-3 text-sm text-red-800"><p>{t.importRejected}</p><p>{state.importError.row ? `${t.line} ${state.importError.row} · ` : ""}{state.importError.field ? `${state.importError.field} · ` : ""}{t.invalidCsv[state.importError.code]}</p></div>}
         {state.historyKind === "local" && state.importedHistory && <p className="text-sm">{t.imported}: {state.importedHistory.name}</p>}{state.portfolioSource === "demo" && state.importedHistory && state.historyNotice !== "storedPersonal" && <p className="text-sm">{t.storedPersonal}</p>}
         {!!history.length && <div className={card + " space-y-2 text-sm"}><p>{t.activeSeries}: {loadedIds.filter((id) => activeIds.has(id)).join(" · ") || t.noMissing}</p><p>{t.missingSeries}: {missingIds.join(" · ") || t.noMissing}</p>{!!inactiveIds.length && <p>{t.inactiveSeries}: {inactiveIds.join(" · ")}</p>}<button className={button + " mt-2"} type="button" onClick={() => { invalidateRead(); dispatch({ type: "clear-history" }); }}>{t.clear}</button></div>}
         {historyFailure && <Limitation reason={historyFailure} t={t} supplied={!!history.length} />}

@@ -55,7 +55,7 @@ async function layout(page) {
   return page.evaluate(() => {
     const root = document.querySelector("[data-pfl-locale]");
     const outside = [...root.querySelectorAll("button,input,select,textarea,svg")].filter((element) => {
-      if (element.closest("[data-pfl-table] [role=region]")) return false;
+      if (element.closest("[data-pfl-table] [role=region], [data-pfl-intake] [role=region]")) return false;
       const r = element.getBoundingClientRect();
       return r.width > 0 && (r.left < -1 || r.right > innerWidth + 1);
     }).map((node) => node.id || node.tagName);
@@ -69,6 +69,66 @@ async function exportCsv(page, table, name, synthetic = false) {
   const download = await downloadEvent;
   assert.equal(download.suggestedFilename(), `${name}${synthetic ? "-SYNTHETIC" : ""}.csv`);
   return readFile(await download.path(), "utf8");
+}
+
+async function testIntake(page, locale, captures, outputPrefix) {
+  await page.locator('[data-pfl-entry-mode="broker"]').click();
+  const scope = page.locator('[data-pfl-intake="broker"]');
+  const file = [
+    "Statement,Header,Field Name,Field Value",
+    'Statement,Data,Period,"November 1, 2026 - November 27, 2026"',
+    "Open Positions,Header,DataDiscriminator,Asset Category,Currency,Symbol,Quantity,Mult,Cost Price,Close Price,Value",
+    `Open Positions,Data,Summary,Stocks,USD,${marker},2,1,10,100,200`,
+    "Cash Report,Header,Currency Summary,Currency,Total",
+    "Cash Report,Data,Ending Cash,USD,50",
+  ].join("\n");
+  await scope.locator('input[type="file"]').setInputFiles({ name: "IBKR-audit.csv",mimeType:"text/csv",buffer:Buffer.from(file) });
+  await scope.getByText("IBKR-audit.csv", {exact:false}).waitFor();
+  await click(page, /Review calculated composition|Revisar composición calculada/i, '[data-pfl-intake="broker"]');
+  await page.locator("#pfl-preview").waitFor();
+  assert.match(await page.locator("#pfl-preview").innerText(), /250/);
+  if (captures) await page.locator('[data-pfl-intake="broker"]').screenshot({path:`${outputPrefix}-broker-intake.png`});
+  await click(page, /Analyze shown weights|Analizar.*pesos/i);
+  const table = page.locator('[data-pfl-table="pfl-composition"]');
+  assert.equal(await table.locator("tbody tr").first().locator("td").first().getAttribute("data-pfl-raw"), "80");
+  const fileResult = await exportCsv(page, table, "pfl-composition");
+  assert.match(fileResult, /"USER_LOCAL","COMPOSITION"/);
+  assert.match(fileResult, /IBKR/);
+  assert.match(fileResult, /2026-11-27/);
+  await module(page,"history-import");
+  const compatible = csv("daily").replaceAll(",CASH,", ",CASH.USD,");
+  await page.locator("#pfl-history").setInputFiles({name:"local-audit.json",mimeType:"application/json",
+    buffer: Buffer.from(JSON.stringify({format:"pfl-web-history-bundle/0.1",csv:compatible}))});
+  await page.getByText(/local-audit\.json/).waitFor();
+  await module(page,"risk");
+  await page.locator('[data-pfl-table="pfl-risk-contributions"]').waitFor();
+  await page.locator('[data-pfl-entry-mode="manual"]').click();
+  const manual = page.locator('[data-pfl-intake="manual"]');
+  const operationRows = manual.locator("tbody").first().locator("tr");
+  const first = operationRows.first();
+  await first.locator("select").selectOption("deposit");
+  await first.locator("input").nth(1).fill("2026-11-01");
+  await first.locator("input").nth(2).fill("1000");
+  await first.locator("input").nth(5).fill("USD");
+  await click(page,/Add row|Añadir fila/i,'[data-pfl-intake="manual"]');
+  const second = operationRows.nth(1);
+  const values = [marker,"2026-11-03","","100","2","USD","2"];
+  for (const [i,value] of values.entries()) if (value) await second.locator("input").nth(i).fill(value);
+  await manual.locator('input[type="date"]').fill("2026-11-27");
+  await manual.locator('input[type="checkbox"]').check();
+  await manual.getByRole("textbox",{name:locale==="es" ? "Precio de mercado 1" : "Market price 1",exact:true}).fill("150");
+  await click(page,/Review calculated composition|Revisar composición calculada/i,'[data-pfl-intake="manual"]');
+  await page.locator("#pfl-preview").waitFor();
+  assert.match(await page.locator("#pfl-preview").innerText(), /1098/);
+  if (captures) await manual.screenshot({path:`${outputPrefix}-manual-intake.png`});
+  const findings = await page.evaluate(async () => {
+    const audit = await window.axe.run("[data-pfl-locale]", {runOnly:["wcag2a","wcag2aa","wcag21a","wcag21aa"]});
+    return {id:"intake",passed:audit.passes.length,violations:audit.violations.map(v=>({id:v.id,targets:v.nodes.map(n=>n.target)}))};
+  });
+  page.once("dialog", dialog => dialog.accept());
+  await click(page,/End session and erase data|Finalizar sesión y borrar datos/i);
+  assert.equal(await page.locator('[data-pfl-intake]').count(),0);
+  return findings;
 }
 
 async function run(page, engine, width, locale) {
@@ -310,6 +370,7 @@ async function run(page, engine, width, locale) {
   await click(page, /End session and erase data|Finalizar sesión y borrar datos/i);
   assert.equal(await page.locator("#pfl-portfolio").inputValue(), "");
   await page.locator("#first-insight").waitFor({ state: "detached" });
+  if ([1440,390].includes(width)) reports.push(await testIntake(page,locale,captures,`${output}/${locale}-${width}`));
   assert.deepEqual(privacy, []);
   assert.deepEqual(runtime, []);
   assert.deepEqual(reports.flatMap(report => report.violations.map(violation => ({...violation, module: report.id}))), []);

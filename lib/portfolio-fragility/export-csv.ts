@@ -9,7 +9,7 @@ export type ExportValue = Cell | boolean | object;
 export type ExportContext = {
   module: string;
   nature: "SYNTHETIC" | "USER_LOCAL" | "WEIGHTS_ONLY";
-  portfolioNature?: "SYNTHETIC" | "WEIGHTS_ONLY";
+  portfolioNature?: "SYNTHETIC" | "WEIGHTS_ONLY" | "USER_LOCAL";
   hypothetical?: boolean;
   currency?: string | null;
   basis?: string | null;
@@ -19,6 +19,7 @@ export type ExportContext = {
   trajectory?: ExportValue;
   provenance?: ExportValue;
   composition?: ExportValue;
+  valuation?: ExportValue;
   stress?: ExportValue;
   experiment?: ExportValue;
   replay?: ExportValue;
@@ -58,6 +59,7 @@ export function contextualCsv(name: string, columns: readonly string[], rows: re
     pfl_trajectory: contextCell(context.trajectory),
     pfl_provenance: contextCell(context.provenance),
     pfl_composition: contextCell(context.composition),
+    pfl_valuation: contextCell(context.valuation),
     pfl_stress: contextCell(context.stress),
     pfl_experiment: contextCell(context.experiment),
     pfl_replay: contextCell(context.replay),

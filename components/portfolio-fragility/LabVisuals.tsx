@@ -96,7 +96,7 @@ export function DataTable({ title, columns, rows, locale, formats = [], total, f
   function download() {
     if (!scope || !filename) return;
     const context = weightsOnly ? {
-      module: scope.module, nature: scope.portfolioNature ?? "WEIGHTS_ONLY", composition: scope.composition,
+      module: scope.module, nature: scope.portfolioNature ?? "WEIGHTS_ONLY", composition: scope.composition, currency: scope.valuation ? scope.currency : undefined, valuation: scope.valuation,
       hypothetical: scope.hypothetical, stress: scope.stress, experiment: scope.experiment,
       limitations: ["Weights-based calculation; no valuation history used."],
     } : scope;

@@ -25,6 +25,7 @@ export function initialSession(locale: "es" | "en", blank = false): Session {
 }
 export type SessionAction =
   | { type: "draft"; draft: PortfolioDraft } | { type: "preview" } | { type: "commit" }
+  | { type: "preview-snapshot"; preview: PortfolioPreview } | { type: "clear-preview" }
   | { type: "demo"; history: HistoryObservation[] }
   | { type: "import-start"; request?: number } | { type: "import-success"; request: number; dataset: HistoryDataset }
   | { type: "import-failure"; request: number; issue?: HistoryIssue } | { type: "clear-history" } | { type: "cancel-import" }
@@ -67,6 +68,8 @@ export function scenarioMultipliers(scenario: Scenario, ids: string[]) {
 export function sessionReducer(state: Session, action: SessionAction): Session {
   switch (action.type) {
     case "draft": return { ...state, draft: action.draft, preview: null, issues: [] };
+    case "preview-snapshot": return { ...state, draft: action.preview.draft, preview: action.preview, issues: [] };
+    case "clear-preview": return state.preview ? { ...state, preview: null, issues: [] } : state;
     case "preview": {
       const result = previewPortfolio(state.draft);
       return { ...state, preview: result.ok ? result.preview : null, issues: result.ok ? [] : result.issues };
