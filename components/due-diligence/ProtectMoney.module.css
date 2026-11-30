@@ -47,16 +47,14 @@
   align-items: center;
   overflow: hidden;
   min-height: clamp(13.2rem, 17vw, 15rem);
-  background: #ebe7da;
-  border: 1px solid #d9d5c8;
 }
 .hero::before {
   content: "";
   position: absolute;
   z-index: -1;
-  inset: 0 0 0 40%;
-  background: linear-gradient(90deg, #ebe7da, transparent 56%),
-    url("/images/protection/due-diligence-hero.webp") center 46% / cover no-repeat;
+  inset: 0 0 0 24%;
+  background: url("/images/protection/due-diligence-hero.webp") center 46% / cover no-repeat;
+  mask-image: linear-gradient(to right, transparent 9%, rgb(0 0 0 / 25%) 35%, #000 77%);
 }
 .heroCopy { max-width: 43rem; padding: 1.45rem clamp(1.3rem, 3vw, 2.7rem); }
 .hero h1 { font-size: clamp(2.55rem, 5vw, 4.1rem); line-height: 1.04; letter-spacing: -.05em; }
@@ -276,14 +274,16 @@
 @media (max-width: 49.5rem) {
   .context { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .context .textButton { grid-column: 1 / -1; justify-self: end; min-height: 2.25rem; }
-  .hero::before { inset-inline-start: 33%; }
 }
 
 @media (max-width: 40rem) {
   .shell { width: calc(100% - 1.75rem); padding-top: 1.15rem; }
   .hero { align-items: end; min-height: 13.4rem; }
-  .hero::before { inset: 0; background: linear-gradient(0deg, #ebe7da 13%, #ebe7daf0 34%, #ebe7da65 70%, transparent 90%),
-    url("/images/protection/due-diligence-hero.webp") 70% center / cover no-repeat; }
+  .hero::before {
+    inset: 0;
+    background-position: 70% center;
+    mask-image: linear-gradient(28deg, transparent 34%, rgb(0 0 0 / 34%) 60%, #000 89%);
+  }
   .hero h1 { font-size: clamp(2rem, 8.7vw, 2.65rem); }
   .heroCopy { padding: 1.18rem; }
   .hero p { margin-top: .53rem; }
