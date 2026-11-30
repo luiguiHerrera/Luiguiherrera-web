@@ -276,7 +276,7 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
     invalidateRead();
     setPortfolioOrigin(reviewedOrigin);
     dispatch({ type: "commit" });
-    jump("first-insight");
+    jump(reviewedOrigin ? "history-import" : "first-insight");
   }
   function chooseEntry(next: EntryMode) {
     if (next === entryMode) return;

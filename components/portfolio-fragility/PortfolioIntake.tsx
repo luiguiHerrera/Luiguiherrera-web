@@ -108,8 +108,14 @@ export function PortfolioIntake({ locale, mode, onReview, onDirty, onEdit }: {
   const ledger = mode === "manual" ? manual : trades;
   const useLedger = mode === "manual" || basis === "operations";
   const ledgerResult = useMemo(() => useLedger ? reconstructLedger(ledger, complete, asOf) : null, [ledger, complete, asOf, useLedger]);
+  const statedMarks = useMemo(() => new Map(mode === "broker"
+    ? positions.filter(row => !row.unsupported && row.date === asOf && row.price).map(row => [row.asset + ":" + row.currency, row.price])
+    : []), [positions, asOf, mode]);
   const valuedRows = ledgerResult ? [
-    ...ledgerResult.hold.map(row => ({...emptyPosition,...quotes[row.asset + ":" + row.currency],...row,quantity:String(row.quantity)})),
+    ...ledgerResult.hold.map(row => {
+      const id = row.asset + ":" + row.currency;
+      return {...emptyPosition,price:statedMarks.get(id) ?? "",...quotes[id],...row,quantity:String(row.quantity)};
+    }),
     ...Array.from(ledgerResult.cash).filter(([,value]) => value > 0).map(([currency,value]) => ({
       ...emptyPosition,asset:"CASH." + currency,currency,quantity:String(value),price:"1",marketValue:String(value),
     })),

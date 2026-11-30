@@ -89,6 +89,8 @@ async function testIntake(page, locale, captures, outputPrefix) {
   assert.match(await page.locator("#pfl-preview").innerText(), /250/);
   if (captures) await page.locator('[data-pfl-intake="broker"]').screenshot({path:`${outputPrefix}-broker-intake.png`});
   await click(page, /Analyze shown weights|Analizar.*pesos/i);
+  await page.locator("#history-import").waitFor();
+  await module(page, "first-insight");
   const table = page.locator('[data-pfl-table="pfl-composition"]');
   assert.equal(await table.locator("tbody tr").first().locator("td").first().getAttribute("data-pfl-raw"), "80");
   const fileResult = await exportCsv(page, table, "pfl-composition");

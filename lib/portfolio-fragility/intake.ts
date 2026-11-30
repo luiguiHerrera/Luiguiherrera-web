@@ -14,7 +14,7 @@ export const emptyPosition: PositionInput = {asset:"",date:"",quantity:"",price:
 export function readBrokerCsv(text: string) {
   if (new TextEncoder().encode(text).length > 4 * 1024 * 1024) throw new Error("size");
   const input = text.replace(/^\uFEFF/, "");
-  const first = input.split(/\r?\n/,1)[0].replace(/"(?:[^"]|"")*"/g, "");
+  const first = (input.split(/\r?\n/).find(line => line.trim()) ?? "").replace(/"(?:[^"]|"")*"/g, "");
   const separator = [",",";","\t"].reduce((best, candidate) => first.split(candidate).length > first.split(best).length ? candidate : best);
   const rows: string[][] = [];
   let row: string[] = [], cell = "", quoted = false, closed = false;
@@ -261,6 +261,6 @@ export function valueCurrentPositions(rows: readonly PositionInput[], asOf: stri
   });
   const total = neumaierSum(weights.map(row => row.rawWeight));
   const normalized = normalizeWeights(weights);
-  if (normalized.status !== "OK" || !Number.isFinite(total)) errors.push({code:"valuation"});
+  if (normalized.status !== "OK" || !Number.isFinite(total) || normalized.normalized_weights.some(weight => weight <= 0)) errors.push({code:"valuation"});
   return {errors,positions,currencies,reporting,total,weights,normalized};
 }
