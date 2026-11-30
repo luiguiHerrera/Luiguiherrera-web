@@ -1,18 +1,7 @@
 name: Portfolio Fragility Lab
 
 on:
-  push:
-    paths:
-      - "components/portfolio-fragility/**"
-      - "lib/portfolio-fragility/**"
-      - "scripts/portfolio-fragility-*"
-      - ".github/workflows/portfolio-fragility.yml"
-  pull_request:
-    paths:
-      - "components/portfolio-fragility/**"
-      - "lib/portfolio-fragility/**"
-      - "scripts/portfolio-fragility-*"
-      - ".github/workflows/portfolio-fragility.yml"
+  workflow_call:
   workflow_dispatch:
 
 permissions:

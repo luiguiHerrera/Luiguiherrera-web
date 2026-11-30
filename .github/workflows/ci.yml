@@ -1280,3 +1280,42 @@ jobs:
           if-no-files-found: error
           retention-days: 90
           overwrite: false
+
+  pfl-scope:
+    name: Detect Portfolio Fragility Lab changes
+    if: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      changed: ${{ steps.diff.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - id: diff
+        name: Match PFL files independently of Statistical Levels
+        shell: bash
+        env:
+          CHANGE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          base="$CHANGE_BASE"
+          if ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            base="$(git merge-base HEAD origin/main)"
+          fi
+          paths=(components/portfolio-fragility lib/portfolio-fragility 'scripts/portfolio-fragility-*' '.github/workflows/portfolio-fragility.yml')
+          if git diff --quiet "$base"...HEAD -- "${paths[@]}"; then
+            echo 'changed=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+          fi
+
+  pfl-validation:
+    name: Run Portfolio Fragility Lab validation
+    needs: pfl-scope
+    if: ${{ needs.pfl-scope.outputs.changed == 'true' }}
+    uses: ./.github/workflows/portfolio-fragility.yml
+    permissions:
+      contents: read
