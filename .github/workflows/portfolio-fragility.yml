@@ -43,14 +43,16 @@ jobs:
         browser: [chromium, firefox, webkit]
     env:
       PFL_BROWSER: ${{ matrix.browser }}
-      PFL_TOOLS: ${{ runner.temp }}/pfl-tools
-      PFL_REPORT_DIR: ${{ runner.temp }}/pfl-report
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
           cache: npm
+      - name: Set browser tool and report directories
+        run: |
+          echo "PFL_TOOLS=$RUNNER_TEMP/pfl-tools" >> "$GITHUB_ENV"
+          echo "PFL_REPORT_DIR=$RUNNER_TEMP/pfl-report" >> "$GITHUB_ENV"
       - name: Install website and browser test dependencies
         run: |
           npm ci
