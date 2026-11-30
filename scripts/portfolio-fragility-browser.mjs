@@ -128,7 +128,9 @@ async function run(page, engine, width, locale) {
   assert.match(await page.locator("#stress").innerText(), /Direct shock|Shock directo/i);
   assert.equal(await page.locator('[data-pfl-chart="waterfall"]').count(), 1);
   await module(page, "premortem");
-  await page.locator("#premortem textarea").first().fill(marker + "_NOTE");
+  const note = page.locator("#premortem textarea").first();
+  await note.fill(marker + "_NOTE");
+  assert.equal(await note.inputValue(), marker + "_NOTE");
   await module(page, "history-import");
   await upload(page, "invalid.csv", "date,asset,value,currency,return_basis\n2024-01-01,SPY,0x64,USD,TOTAL_RETURN");
   await page.locator("#history-import [role=alert]").waitFor();
@@ -151,7 +153,7 @@ async function run(page, engine, width, locale) {
   await page.waitForFunction((lang) => document.documentElement.lang === lang, next);
   assert.notEqual(await page.title(), metadata);
   assert.match(await page.locator('link[rel="canonical"]').getAttribute("href"), new RegExp(paths[next] + "$"));
-  assert.equal(await page.locator("#premortem textarea").first().inputValue(), marker + "_NOTE");
+  assert.equal(await note.inputValue(), marker + "_NOTE");
   assert.match(await page.locator("#history-import").innerText(), /weekly\.csv/);
   await page.goBack();
   await page.waitForFunction((lang) => document.documentElement.lang === lang, locale);
