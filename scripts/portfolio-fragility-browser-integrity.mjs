@@ -226,6 +226,11 @@ export async function brokerGates(page, marker) {
   assert.match(await preview.innerText(),/IBKR\.19283746/);
   assert.match(await preview.innerText(),/IBKR\.565656/);
   await scope.locator("[data-pfl-intake-cancel]").click();
+  const future=statement(marker).replace("November 27, 2026", "November 27, "+String(new Date().getUTCFullYear()+10));
+  await brokerFile(scope,future,"future-cut.csv");
+  await scope.locator('[data-pfl-future-date]').waitFor();
+  await verifyNoPreview(scope,page);
+  await scope.locator("[data-pfl-intake-cancel]").click();
   return failures;
 }
 
