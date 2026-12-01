@@ -1,21 +1,23 @@
-export const REGISTRY = 'b42ff24463e798a1c8c6427ccd054c9d08225ce4c0dd49e96db52d4ed1c4e380';
+import { HISTORY_CATALOG, R1_REGISTRY, R1_BASIS, R1_PROFILE } from './history-catalog.ts';
+export const REGISTRY = R1_REGISTRY;
+// Exact output bytes of the two independent local R1 operations in the acquisition report.
+const controlledCaptures = new Set([
+  'f2e0bd8d3ff0805167c9281309665b72715b343209382358e7ecba90e73871c5',
+  '86957dbb27b24935a58e4977bf70013a782f437469c2ac62f0a8ddfb8c8aa912',
+]);
 const method = '04d99e5184f99e8b05769df32654d64151dc5a9b62ab23149554b967289943e6';
 const ranges = {
   '1Y': {start:'2025-01-30',sessions:252,calendar:'cc9c2816186c8e90f87d1f34fe254412c661c2aad0a4638b7486ed2d16cc42ac'},
   MAX: {start:'2023-12-28',sessions:524,calendar:'c2f821e02ad35ac43c9b3d9328583452b973a1e263fee8d39ea5911f12d9a720'},
 };
-const listings = new Map([
-  ['PFL:US:US78462F1030','SPY'],['PFL:US:US46090E1038','QQQ'],['PFL:US:US4642874329','TLT'],
-  ['PFL:US:US78463V1070','GLD'],['PFL:US:US4642868487','EWJ'],['PFL:US:US4642871846','FXI'],
-]);
-const basis = 'YAHOO_ADJUSTED_RETURN_LEVEL';
-const profile = 'pfl-yahoo-adjusted-source/1.0.0';
+const listings = new Map(HISTORY_CATALOG.filter(row=>row.profile === R1_PROFILE).map(row=>[row.id,row]));
+const basis = R1_BASIS, profile = R1_PROFILE;
 function object(value:unknown): Record<string,unknown> {
   if (!value || Array.isArray(value) || typeof value !== 'object') throw new Error('schema');
   return value as Record<string,unknown>;
 }
-async function sha256(value:string) {
-  const hash = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value));
+async function sha256(value:string | ArrayBuffer) {
+  const hash = await crypto.subtle.digest('SHA-256',typeof value === 'string' ? new TextEncoder().encode(value) : value);
   return Array.from(new Uint8Array(hash),b => b.toString(16).padStart(2,'0')).join('');
 }
 function asBinary64(value:number) {
@@ -23,8 +25,10 @@ function asBinary64(value:number) {
   new DataView(bytes.buffer).setFloat64(0,value,false);
   return Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
 }
-export async function inspectSourceReceipt(text:string) {
-  if (new TextEncoder().encode(text).length > 2_000_000) throw new Error('size');
+export async function inspectSourceReceipt(input:string | ArrayBuffer) {
+  const size=typeof input === 'string' ? new TextEncoder().encode(input).length : input.byteLength;
+  if (size > 2_000_000) throw new Error('size');
+  const text=typeof input === 'string' ? input : new TextDecoder('utf-8',{fatal:true}).decode(input);
   const p = object(JSON.parse(text));
   if (p.status !== 'PREVIEW_READY' || p.methodology_id !== 'pfl-methodology/1.1.0' || p.methodology_digest !== method ||
       p.basis_id !== basis || p.source_profile_id !== profile || p.weights_transmitted !== false ||
@@ -37,8 +41,9 @@ export async function inspectSourceReceipt(text:string) {
   const seen = new Set<string>();
   const series = await Promise.all(p.assets.map(async (value:unknown) => {
     const a=object(value), q=object(a.qualification), acq=object(a.acquisition), coverage=object(a.coverage);
-    const ticker=typeof a.asset_id === 'string' ? listings.get(a.asset_id) : undefined;
-    if (!ticker || seen.has(ticker) || a.display_ticker !== ticker || a.source !== 'YAHOO' || a.currency !== 'USD' ||
+    const identity = typeof a.asset_id === 'string' ? listings.get(a.asset_id) : undefined;
+    const ticker=identity?.ticker;
+    if (!identity || !ticker || seen.has(ticker) || a.display_ticker !== ticker || a.source !== 'YAHOO' || a.currency !== 'USD' ||
         a.acquisition_status !== 'ACQUIRED' || a.basis_id !== basis || a.source_profile_id !== profile || acq.returned_symbol !== ticker ||
         q.profile_conformance_for_attachment !== 'QUALIFIED_CANDIDATE_EVIDENCE' || q.connector_evidence_status !== 'COMPLETE' ||
         q.listing_qualification !== 'PASS' || q.calendar_inception_qualification !== 'PASS' || !['PASS','PASS_WITH_LIMITATION'].includes(String(q.action_qualification)) ||
@@ -57,7 +62,28 @@ export async function inspectSourceReceipt(text:string) {
       sha256(JSON.stringify(['a',values.map(row=>['n',asBinary64(row.value)])])),
     ]);
     if (calendar !== range.calendar || dateHash !== acq.native_date_list_sha256 || levelHash !== acq.native_adj_close_sha256) throw new Error('integrity');
-    return {ticker,count:values.length,first:values[0].value,last:values[values.length-1].value};
+    const acquired = acq.capture_completed_at;
+    if (acquired !== undefined && (typeof acquired !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/.test(acquired) ||
+        !Number.isFinite(Date.parse(acquired)) || acquired.slice(0,10) < end || Date.parse(acquired) > Date.now())) throw new Error('vintage');
+    for (const digest of [a.source_vintage, acq.raw_response_sha256]) {
+      if (digest !== undefined && (typeof digest !== 'string' || !/^[0-9a-f]{64}$/.test(digest))) throw new Error('digest');
+    }
+    return {ticker,identity,count:values.length,first:values[0].value,last:values[values.length-1].value, values,
+      acquired: typeof acquired === 'string' ? acquired : null, priceHash:levelHash,
+      rawHash:typeof acq.raw_response_sha256==='string' ? acq.raw_response_sha256 : null,
+      vintage:typeof a.source_vintage==='string' ? a.source_vintage : null};
   }));
-  return {start:range.start,end,series,fileHash:await sha256(text),basis,profile,method};
+  const fileHash=await sha256(input);
+  return {start:range.start,end,series,fileHash,basis,profile,method, controlledCapture:controlledCaptures.has(fileHash),
+    synthetic:p.data_nature==='SYNTHETIC' || p.synthetic===true};
+}
+
+export type SourceReceiptEvidence = Awaited<ReturnType<typeof inspectSourceReceipt>>;
+
+export function receiptAtDate(receipt:SourceReceiptEvidence, asOf?: string | null) {
+  return receipt.series.map(({ values, ...series }) => {
+    const eligible=asOf ? values.filter(row=>row.date<=asOf) : values;
+    return {...series, count:eligible.length, start:eligible.at(0)?.date ?? null, end:eligible.at(-1)?.date ?? null,
+      first:eligible.at(0)?.value ?? null,last:eligible.at(-1)?.value ?? null};
+  });
 }

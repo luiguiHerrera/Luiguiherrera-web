@@ -1,4 +1,8 @@
 import assert from "node:assert/strict";
+import {
+  auditPanel, brokerGates, exerciseGeneric, exerciseSimple, exerciseInterrupted, exerciseCatalog,
+  fillFields, manualLayout, observePrivacy, persistence, privateAccount, privateStatement, records, statement,
+} from "./portfolio-fragility-browser-integrity.mjs";
 import { syntheticSourceReceipt } from "../lib/portfolio-fragility/fixtures/synthetic-source-receipt.ts";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -75,27 +79,20 @@ async function exportCsv(page, table, name, synthetic = false) {
   return readFile(await download.path(), "utf8");
 }
 
-async function testIntake(page, locale, captures, outputPrefix) {
+async function testIntake(page, locale, width, captures, outputPrefix) {
+  const reports = [];
   await page.locator('[data-pfl-entry-mode="broker"]').click();
   const scope = page.locator('[data-pfl-intake="broker"]');
-  const file = [
-    "Statement,Header,Field Name,Field Value",
-    'Statement,Data,Period,"November 1, 2026 - November 27, 2026"',
-    "Account Information,Header,Field Name,Field Value",
-    "Account Information,Data,Base Currency,USD",
-    "Net Asset Value,Header,Asset Class,Prior Total,Current Total",
-    "Net Asset Value,Data,Total,200,250",
-    "Net Asset Value,Header,Time Weighted Rate of Return",
-    "Net Asset Value,Data,-1.25%",
-    "Open Positions,Header,DataDiscriminator,Asset Category,Currency,Symbol,Quantity,Mult,Cost Price,Close Price,Value",
-    `Open Positions,Data,Summary,Stocks,USD,${marker},2,1,10,100,200`,
-    "Cash Report,Header,Currency Summary,Currency,Total",
-    "Cash Report,Data,Ending Cash,USD,50",
-  ].join("\n");
+  reports.push(await brokerGates(page, marker));
+  reports.push(await exerciseGeneric(page, marker));
+  const file = statement(marker);
   const synthetic = locale === "es";
   const fileName = synthetic ? "IBKR-audit-SYNTHETIC.csv" : "IBKR-audit.csv";
   await scope.locator('input[type="file"]').setInputFiles({ name: fileName,mimeType:"text/csv",buffer:Buffer.from(file) });
   await scope.getByText(fileName, {exact:false}).waitFor();
+  const nav = scope.locator('[data-pfl-reconciliation]');
+  assert.equal(await nav.getAttribute("data-status"), "RECONCILED");
+  reports.push(await auditPanel(page,"broker-reconciled"));
   await click(page, /Review calculated composition|Revisar composición calculada/i, '[data-pfl-intake="broker"]');
   await page.locator("#pfl-preview").waitFor();
   assert.match(await page.locator("#pfl-preview").innerText(), /250/);
@@ -104,7 +101,11 @@ async function testIntake(page, locale, captures, outputPrefix) {
   await page.locator("#history-import").waitFor();
   const account = page.locator('[data-pfl-table="pfl-account-performance"]');
   assert.match(await account.innerText(), /-1[.,]25/);
-  assert.match(await exportCsv(page,account,"pfl-account-performance",synthetic), /IBKR_TWR/);
+  const accountExport = records(await exportCsv(page,account,"pfl-account-performance",synthetic));
+  assert.equal(accountExport[0].pfl_return_basis,"IBKR_TWR");
+  assert.ok(Object.values(accountExport[0]).includes("-1.25"));
+  assert.equal(accountExport[0].pfl_currency,"USD");
+  await exerciseCatalog(page);
   const source = page.locator('[data-pfl-source-receipt]');
   await source.locator('summary').click();
   const fixture = syntheticSourceReceipt();
@@ -113,6 +114,7 @@ async function testIntake(page, locale, captures, outputPrefix) {
   const sourceTable = source.locator('[data-pfl-table="pfl-local-source"]');
   await sourceTable.waitFor();
   assert.match(await sourceTable.innerText(),/SPY/);
+  assert.match(await source.locator('[data-pfl-receipt-trust]').innerText(),/SYNTHETIC|synthetic|sintético/i);
   assert.match(await exportCsv(page,sourceTable,"pfl-local-source",true), /YAHOO_ADJUSTED_RETURN_LEVEL/);
   fixture.assets[0].levels[0].value += 1;
   await source.locator('input').setInputFiles(sourceFile(fixture));
@@ -126,29 +128,53 @@ async function testIntake(page, locale, captures, outputPrefix) {
   assert.match(fileResult, synthetic ? /"SYNTHETIC","COMPOSITION"/ : /"USER_LOCAL","COMPOSITION"/);
   assert.match(fileResult, /IBKR/);
   assert.match(fileResult, /2026-11-27/);
+  assert.match(fileResult, /19283746/, "broker identifier absent from composition export");
   await module(page,"history-import");
-  const compatible = csv("daily").replaceAll(",CASH,", ",CASH.USD,");
+  const compatible = csv("daily").replaceAll(",CASH,", ",CASH.USD,") + "\n" +
+    [marker, "CASH.USD"].map(asset => ["2026-11-30",asset,"999999","USD","TOTAL_RETURN","DAILY","WEEKDAYS",marker].join(",")).join("\n");
   await page.locator("#pfl-history").setInputFiles({name:"local-audit.json",mimeType:"application/json",
     buffer: Buffer.from(JSON.stringify({format:"pfl-web-history-bundle/0.1",csv:compatible}))});
-  await page.getByText(/local-audit\.json/).waitFor();
+  const assetLink=page.locator(`[data-pfl-history-map="${marker}"]`);
+  const cashLink=page.locator('[data-pfl-history-map="CASH.USD"]');
+  const applyLinks=page.locator("#pfl-accept-history-mapping");
+  assert.equal(await assetLink.inputValue(),"");
+  assert.equal(await cashLink.inputValue(),"");
+  assert.equal(await applyLinks.isEnabled(),false);
+  await assetLink.selectOption(marker);
+  await cashLink.selectOption(marker);
+  assert.equal(await applyLinks.isEnabled(),false,"one historical series ambiguously matched two assets");
+  await cashLink.selectOption("CASH.USD");
+  await applyLinks.click();
+  await page.getByText(/local-audit\.json/).first().waitFor();
+  const cutoff = page.locator("#pfl-analysis-date");
+  assert.equal(await cutoff.inputValue(),"2026-11-27");
+  assert.equal(await cutoff.getAttribute("max"),"2026-11-27");
+  await cutoff.fill("2026-11-30");
+  assert.equal(await cutoff.inputValue(),"2026-11-27","dated snapshot advanced with no new valuations");
+  await cutoff.fill("2024-05-01");
   await module(page,"risk");
-  await page.locator('[data-pfl-table="pfl-risk-contributions"]').waitFor();
+  const contributions = page.locator('[data-pfl-table="pfl-risk-contributions"]');
+  await contributions.waitFor();
+  const riskRows = records(await exportCsv(page,contributions,"pfl-risk-contributions",synthetic));
+  assert.ok(riskRows.every(row=>row.pfl_analysis_date === "2024-05-01"));
+  assert.ok(riskRows.every(row=>row.pfl_history_origin && row.pfl_series_evidence));
+  const dates = riskRows[0].pfl_estimation.match(/\d{4}-\d{2}-\d{2}/g);
+  assert.ok(dates?.length >= 2 && dates.every(date=>date <= "2024-05-01"),"future observations entered the sample: " + JSON.stringify(dates));
   await page.locator('[data-pfl-entry-mode="manual"]').click();
   const manual = page.locator('[data-pfl-intake="manual"]');
-  const operationRows = manual.locator("tbody").first().locator("tr");
-  const first = operationRows.first();
-  await first.locator("select").selectOption("deposit");
-  await first.locator("input").nth(1).fill("2026-11-01");
-  await first.locator("input").nth(2).fill("1000");
-  await first.locator("input").nth(5).fill("USD");
-  await click(page,/Add row|Añadir fila/i,'[data-pfl-intake="manual"]');
-  const second = operationRows.nth(1);
-  const values = [marker,"2026-11-03","","100","2","USD","2"];
-  for (const [i,value] of values.entries()) if (value) await second.locator("input").nth(i).fill(value);
-  await manual.locator('input[type="date"]').fill("2026-11-27");
-  await manual.locator('input[type="checkbox"]').check();
-  await manual.getByRole("textbox",{name:locale==="es" ? "Precio de mercado 1" : "Market price 1",exact:true}).fill("150");
-  await click(page,/Review calculated composition|Revisar composición calculada/i,'[data-pfl-intake="manual"]');
+  reports.push(await exerciseSimple(page,manual,marker,width));
+  await manual.locator('[data-pfl-manual-mode="complete"]').click();
+  await manual.locator('[data-pfl-opening-mode="zero"]').click();
+  const operationRows = manual.locator('[data-pfl-op-row]');
+  await fillFields(operationRows.first(),{kind:"deposit",date:"2026-11-01",amount:"1000",currency:"USD",fee:"0"});
+  await manual.locator('[data-pfl-add-operation]').click();
+  await fillFields(operationRows.nth(1),{asset:marker,date:"2026-11-03",price:"100",quantity:"2",currency:"USD",fee:"2"});
+  await manual.locator('[data-pfl-as-of]').fill("2026-11-27");
+  await manual.locator('[data-pfl-reporting]').fill("USD");
+  await manual.locator('[data-pfl-ledger-complete]').check();
+  await manual.locator('[data-pfl-mark-row]').first().locator('[data-field=price]').fill("150");
+  await manualLayout(manual,width);
+  await manual.locator('[data-pfl-review]').click();
   await page.locator("#pfl-preview").waitFor();
   assert.match(await page.locator("#pfl-preview").innerText(), /1098/);
   await click(page, /Analyze shown weights|Analizar.*pesos/i);
@@ -158,26 +184,21 @@ async function testIntake(page, locale, captures, outputPrefix) {
   assert.match(await exportCsv(page,computed,"pfl-account-performance"), /COMPLETE_LEDGER/);
   if (captures) await computed.screenshot({path:`${outputPrefix}-account-performance.png`});
   if (captures) await manual.screenshot({path:`${outputPrefix}-manual-intake.png`});
-  const findings = await page.evaluate(async () => {
-    const audit = await window.axe.run("[data-pfl-locale]", {runOnly:["wcag2a","wcag2aa","wcag21a","wcag21aa"]});
-    return {id:"intake",passed:audit.passes.length,violations:audit.violations.map(v=>({id:v.id,targets:v.nodes.map(n=>n.target)}))};
-  });
+  reports.push(await auditPanel(page,"manual-complete"));
+  reports.push(await exerciseInterrupted(page, manual, exportCsv));
   page.once("dialog", dialog => dialog.accept());
   await click(page,/End session and erase data|Finalizar sesión y borrar datos/i);
   assert.equal(await page.locator('[data-pfl-intake]').count(),0);
-  return findings;
+  return reports;
 }
 
 async function run(page, engine, width, locale) {
   const captures = engine === "chromium" && [1440, 768, 390].includes(width);
-  const runtime = [], privacy = [];
+  const runtime = [];
+  const privacy = await observePrivacy(page,[marker,privateAccount,privateStatement],origin);
   page.on("pageerror", (error) => runtime.push(error.message));
   page.on("console", (message) => {
     if (message.type() === "error" && !message.text().startsWith("Failed to load resource:")) runtime.push(message.text());
-  });
-  page.on("request", (request) => {
-    if ([request.url(), request.postData() ?? "", JSON.stringify(request.headers())].some((part) => part.includes(marker))) privacy.push(request.url());
-    if (!["GET", "HEAD", "OPTIONS"].includes(request.method())) privacy.push(request.method() + " " + request.url());
   });
   const response = await page.goto(origin + paths[locale], { waitUntil: "networkidle" });
   assert.equal(response?.status(), 200);
@@ -188,7 +209,7 @@ async function run(page, engine, width, locale) {
   assert.equal(await page.locator('[data-pfl-entry-mode][aria-pressed="true"]').count(),0);
   if (width <= 640 && engine === "chromium") assert.match(await root.locator('header img').evaluate(img=>img.currentSrc),/lab-hero-mobile\.avif$/);
   const metadata = await page.title();
-  const baselineStorage = await page.evaluate(() => [localStorage.length, sessionStorage.length]);
+  const baselineStorage = await persistence(page.context(),page);
   const decimal = locale === "es" ? "," : ".";
   await confirmPortfolio(page, locale, `${marker} 0${decimal}6\nCASH 0${decimal}4`, "fractions");
   if (captures) await page.locator("#pfl-preview").screenshot({ path: `${output}/${locale}-${width}-normalization.png` });
@@ -403,12 +424,7 @@ async function run(page, engine, width, locale) {
   assert.ok(measured.scroll <= measured.viewport + 1 && measured.outside.length === 0, JSON.stringify(measured));
 
   if (engine === "chromium" && [1440, 390].includes(width)) await page.screenshot({ path: `${output}/${locale}-${width}.png`, fullPage: true });
-  const storage = await page.evaluate((markerValue) => {
-    const all = [localStorage, sessionStorage].flatMap((store) => Object.entries(store));
-    return { lengths: [localStorage.length, sessionStorage.length], leaked: JSON.stringify(all).includes(markerValue) };
-  }, marker);
-  assert.deepEqual(storage.lengths, baselineStorage);
-  assert.equal(storage.leaked, false);
+  assert.deepEqual(await persistence(page.context(),page),baselineStorage);
   page.once("dialog", (dialog) => dialog.dismiss());
   await click(page, /End session and erase data|Finalizar sesión y borrar datos/i);
   assert.match(await page.locator("#pfl-portfolio").inputValue(), new RegExp(marker));
@@ -418,7 +434,8 @@ async function run(page, engine, width, locale) {
   await page.locator('[data-pfl-entry-mode="weights"]').click();
   assert.equal(await page.locator("#pfl-portfolio").inputValue(), "");
   await page.locator("#first-insight").waitFor({ state: "detached" });
-  if ([1440,390].includes(width)) reports.push(await testIntake(page,locale,captures,`${output}/${locale}-${width}`));
+  reports.push(...await testIntake(page,locale,width,captures,`${output}/${locale}-${width}`));
+  assert.deepEqual(await persistence(page.context(),page),baselineStorage, "portfolio state persisted during financial input");
   assert.deepEqual(privacy, []);
   assert.deepEqual(runtime, []);
   assert.deepEqual(reports.flatMap(report => report.violations.map(violation => ({...violation, module: report.id}))), []);
@@ -437,6 +454,7 @@ for (const engine of engines) {
         results.push({ ...result, status: "passed" });
       } catch (error) {
         results.push({ engine, width, locale, status: "failed", error: error instanceof Error ? error.stack ?? error.message : String(error) });
+        console.error(`PFL ${engine} ${locale} ${width}: ${String(error)}`);
         if (results.filter((row) => row.status === "failed").length <= 2) {
           await page.screenshot({ path: `${output}/failure-${engine}-${locale}-${width}.png`, fullPage: true }).catch(() => {});
         }

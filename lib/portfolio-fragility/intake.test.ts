@@ -54,7 +54,7 @@ test("manual ledger keeps quantities, cash flows and fees distinct from market m
     {...base,kind:"sell",asset:"SPY",price:"120",quantity:"1",fee:"1"},
     {...base,kind:"withdraw",amount:"100"},
   ] as const;
-  const ledger = reconstructLedger(rows,true,"2026-11-27");
+  const ledger = reconstructLedger(rows,true,"2026-11-27",{orderConfirmed:true});
   assert.deepEqual(ledger.errors,[]);
   assert.deepEqual(ledger.hold,[{asset:"SPY",currency:"USD",quantity:2}]);
   assert.equal(ledger.cash.get("USD"),686);

@@ -1,15 +1,13 @@
-import { isIsoDate, neumaierSum, normalizeWeights } from "./engine.ts";
-import { ASSET_ID, MAX_ASSET_ID, MAX_POSITIONS } from "./holdings-input.ts";
+import { isIsoDate } from "./engine.ts";
 
+import { readAmount as number, type OperationKind, type OperationInput, type PositionInput } from "./ledger.ts";
+import { createAudit, unresolved, type AuditRow, type BrokerAudit, type InstrumentIdentity } from "./broker-types.ts";
+import { ASSET_ID, MAX_ASSET_ID } from "./holdings-input.ts";
+import { interpretActivity } from "./ibkr-activity.ts";
 export type EntryMode = "weights" | "broker" | "manual";
-export type OperationKind = "buy" | "sell" | "deposit" | "withdraw" | "";
-export type PositionInput = { asset: string; quantity: string; price: string; marketValue: string; currency: string; date: string; unsupported?: boolean };
-export type OperationInput = { kind: OperationKind; asset: string; date: string; amount: string; price: string;
-  quantity: string; currency: string; fee: string; feeCurrency?: string; unsupported?: boolean };
-type Issue = "position" | "operation" | "currency" | "date" | "cash" | "valuation" | "incomplete" | "short" | "fx" | "limit";
-type Problem = { row?: number; code: Issue };
-export const emptyOperation: OperationInput = {kind:"buy",asset:"",date:"",amount:"",price:"",quantity:"",currency:"",fee:""};
-export const emptyPosition: PositionInput = {asset:"",date:"",quantity:"",price:"",marketValue:"",currency:""};
+export * from "./broker-types.ts";
+export { reconcileBroker } from "./broker-reconciliation.ts";
+export * from "./ledger.ts";
 
 export function readBrokerCsv(text: string) {
   if (new TextEncoder().encode(text).length > 4 * 1024 * 1024) throw new Error("size");
@@ -52,7 +50,7 @@ const aliases = {
   valuation:["close price","mark price","market price","markprice","precio de mercado"],
   value:["position value","market value","value","positionvalue","marketvalue","valor de mercado"],
   currency:["currency","currency primary","currencyprimary","moneda"],
-  date:["report date","reportdate","as of date","as of","date/time","trade date","tradedate","settle date","date","fecha"],
+  date:["report date","reportdate","as of date","as of","date/time","trade date","tradedate","datetime","date","fecha"],
   kind:["buy/sell","buysell","side","action","type","operation","operación"],
   amount:["proceeds","trade money","trademoney","gross amount","amount","monto","importe"],
   tradePrice:["t. price","trade price","tradeprice","unit price","price","precio"],
@@ -60,6 +58,16 @@ const aliases = {
   feeCurrency:["ibcommissioncurrency","commission currency","fee currency"],
   category:["asset category","assetcategory","asset class","assetclass"],
   multiplier:["mult","multiplier"],
+  conid:["conid","con id","contract id"], isin:["isin"], exchange:["listingexchange","listing exch","listing exchange","exchange","mercado"],
+  providerId:["securityid","security id","provider id"], identifierType:["securityidtype","security id type"],
+  account:["clientaccountid","accountid","account id","client account id","account","cuenta"],
+  executionId:["ibexecid","execution id","execid","executionid","tradeid","trade id"],
+  orderId:["iborderid","orderid","order id","ib order id"], level:["levelofdetail","level of detail","datadiscriminator"],
+  signedFee:["ibcommission","comm/fee","comm","commission"], combinedTaxFee:["comm/tax"],
+  time:["tradetime","trade time","execution time","time","hora"], timezone:["timezone","time zone","zona horaria"],
+  settlementDate:["settledatetarget","settledate","settle date","settlement date","fecha de liquidación"],
+  timestamp:["datetime","date/time","trade datetime"], reportDate:["reportdate","report date","as of date"], tradeDate:["tradedate","trade date"],
+  fx:["fxratetobase","fx rate to base"], base:["base currency","basecurrency"],
 } as const;
 export type Mapping = Partial<Record<keyof typeof aliases, number>>;
 const normalized = (value: string) => value.toLowerCase().trim().replace(/[_-]+/g," ").replace(/\s+/g," ");
@@ -101,174 +109,157 @@ function operationKind(value: string): OperationKind {
 }
 const currencyNames = new Intl.DisplayNames(["en"], {type:"currency", fallback:"none"});
 const symbol = (value: string) => value.trim().toUpperCase();
-const validAsset = (value: string) => value.length <= MAX_ASSET_ID && ASSET_ID.test(value);
 export function validCurrency(code: string) {
   return /^[A-Z]{3}$/.test(code) && !["XXX","XTS"].includes(code) && !!currencyNames.of(code);
 }
-function number(text: string) {
-  if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(text.trim())) return null;
-  const value = Number(text);
-  return Number.isFinite(value) ? value : null;
+/** A mapped cell is normalized only under the explicitly selected punctuation convention. */
+function importedNumber(raw: string, convention: "dot"|"comma", grouped: boolean) {
+  if (!raw) return "";
+  const punctuation = convention === "dot" ? "." : ",";
+  const grouping = convention === "dot" ? "," : ".";
+  let token = raw.trim();
+  if (token.includes(grouping)) {
+    const groupedSyntax = convention === "dot" ? /^[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?$/ : /^[+-]?\d{1,3}(?:\.\d{3})+(?:,\d+)?$/;
+    if (!grouped || !groupedSyntax.test(token)) return "!" + raw;
+    token = token.split(grouping).join("");
+  }
+  const parsed = number(token.replace(punctuation,"."));
+  return parsed === null ? "!" + raw : token.replace(punctuation,".");
 }
-function importedNumber(text: string, convention: "dot" | "comma", broker: boolean, absolute = false) {
-  if (!text) return "";
-  const cleaned = broker && convention === "dot" && /^[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(text)
-    ? text.replaceAll(",","") : convention === "comma" ? text.replace(",",".") : text;
-  const value = number(cleaned);
-  return value === null ? text : String(absolute ? Math.abs(value) : value);
+function getIdentity(raw:Record<string,string>, broker:boolean):InstrumentIdentity {
+  return {provider:broker?"IBKR":"USER_CSV",providerId:raw.providerId || raw.conid || "",conid:raw.conid || "",
+    isin:symbol(raw.isin || (symbol(raw.identifierType || "") === "ISIN" ? raw.providerId : "") || ""),
+    ticker:symbol(raw.asset || ""),exchange:symbol(raw.exchange || ""),currency:symbol(raw.currency || ""),
+    assetClass:raw.category || "",multiplier:raw.multiplier || ""};
 }
-
-export function assignGenericCsv(rows: readonly string[][], mapping: Mapping, mode: "positions" | "operations", convention: "dot" | "comma", broker = false) {
-  const positions: PositionInput[] = [], operations: OperationInput[] = [];
-  for (const row of rows) {
-    const get = (key: keyof Mapping) => row[mapping[key] ?? -1] ?? "";
-    const num = (key: keyof Mapping, absolute = false) => importedNumber(get(key),convention,broker,absolute);
-    const date = recordedDate(get("date")) || get("date");
-    const base = {asset:symbol(get("asset")),currency:symbol(get("currency")),date,quantity:num("quantity"),
-      unsupported: (!!get("category") && !["stock","stocks","stk","equity","etf","etfs","cash"].includes(normalized(get("category")))) ||
-        (!!get("multiplier") && number(num("multiplier")) !== 1)};
-    if (mode === "positions") positions.push({...base,price:num("valuation"),marketValue:num("value")});
-    else {
-      const signed = broker && !get("kind") ? number(base.quantity) : null;
-      operations.push({...base,kind:operationKind(get("kind")) || (signed ? signed > 0 ? "buy" : "sell" : ""),
-        quantity:broker ? num("quantity",true) : base.quantity,price:num("tradePrice"),
-        amount:num("amount",broker),fee:num("fee",broker),feeCurrency:symbol(get("feeCurrency"))});
-    }
-  }
-  return {positions,operations};
+function signedNegation(value:string) {
+  const numeric = number(value);
+  return numeric === null || numeric===0 ? value : value.startsWith("-")?value.slice(1):"-"+value.replace(/^\+/,"");
 }
-
-export function interpretBrokerCsv(rows: string[][]) {
-  const sections = new Map<string,{header:string[];rows:string[][]}>();
-  const known = new Set(["Statement","Account Information","Open Positions","Trades","Deposits & Withdrawals","Cash Report"]);
-  for (const [section,type,...columns] of rows) {
-    if (!known.has(section)) continue;
-    if (type === "Header") {
-      if (sections.has(section)) throw new Error("broker-sections");
-      sections.set(section,{header:columns,rows:[]});
-    } else if (type === "Data") sections.get(section)?.rows.push(columns);
-  }
-  if (!sections.size) {
-    const map = suggestMapping(rows[0]);
-    const broker = rows[0].some(header => ["IBCommission","TradePrice","CurrencyPrimary","PositionValue"].includes(header));
-    return {kind:"generic" as const,headers:rows[0],records:rows.slice(1),map,broker,
-      suggested:map.value === undefined && (map.kind !== undefined || map.tradePrice !== undefined) ? "operations" as const : "positions" as const};
-  }
-  const unsupportedEvents = new Set(["Dividends","Payment In Lieu Of Dividends","Withholding Tax","Interest","Broker Interest Paid and Received","Corporate Actions","Transfers","Incoming/Outgoing Trade Transfers","Other Fees","Other Income","Forex Balances","Transaction Fees","Cash Transactions","Deposits/Withdrawals of Securities","Grant Activity"]);
-  const ledgerIncomplete = rows.some(([section,type]) => type === "Data" && unsupportedEvents.has(section));
-  const info = sections.get("Account Information")?.rows ?? [];
-  if (info.filter(row => row[0] === "Account").length > 1) throw new Error("multiple-accounts");
-  const baseRows = info.filter(row => row[0] === "Base Currency");
-  const baseCurrency = baseRows.length === 1 && validCurrency(baseRows[0][1] ?? "") ? baseRows[0][1] : "";
-  const period = sections.get("Statement")?.rows.find(row => row[0] === "Period")?.[1] ?? "";
-  const asOf = recordedDate(period.split(" - ").at(-1) ?? "");
-  const positions: PositionInput[] = [], operations: OperationInput[] = [];
-  for (const [section,mode,kind] of [["Open Positions","positions","Summary"],["Trades","operations","Order"]] as const) {
-    const data = sections.get(section);
-    if (!data) continue;
-    const marker = data.header.indexOf("DataDiscriminator");
-    const accepted = marker >= 0 && mode === "operations" && !data.rows.some(row => row[marker] === kind) ? "Trade" : kind;
-    const mapped = assignGenericCsv(data.rows.filter(row => marker < 0 || row[marker] === accepted),suggestMapping(data.header),mode,"dot",true);
-    positions.push(...mapped.positions); operations.push(...mapped.operations);
-  }
-  const flows = sections.get("Deposits & Withdrawals");
-  if (flows) {
-    const map = suggestMapping(flows.header);
-    for (const row of flows.rows) {
-      const amount = number(importedNumber(row[map.amount ?? -1] ?? "","dot",true));
-      if (amount === 0) continue;
-      operations.push({...emptyOperation,kind:amount === null ? "" : amount > 0 ? "deposit" : "withdraw",
-        date:recordedDate(row[map.date ?? -1] ?? ""),currency:symbol(row[map.currency ?? -1] ?? ""),
-        amount:amount === null ? "" : String(Math.abs(amount)),fee:"0"});
-    }
-  }
-  const cash = sections.get("Cash Report");
-  let cashDeclared = false;
-  if (cash) {
-    const currencyIndex = cash.header.indexOf("Currency"), total = cash.header.indexOf("Total");
-    for (const row of cash.rows) {
-      const currency = symbol(row[currencyIndex] ?? "");
-      if (row[0] !== "Ending Cash" || !validCurrency(currency)) continue;
-      const amount = number(importedNumber(row[total] ?? "","dot",true));
-      if (amount === null) continue;
-      cashDeclared = true;
-      positions.push({...emptyPosition,asset:"CASH." + currency,currency,date:asOf,quantity:String(amount),price:"1",marketValue:String(amount)});
-    }
-  }
-  if (!positions.length && !operations.length) throw new Error("broker-sections");
-  return {kind:"ibkr" as const,positions:positions.map(row => row.date ? row : {...row,date:asOf}),operations,asOf,cashDeclared,baseCurrency,ledgerIncomplete};
+function magnitude(value:string) {
+  const numeric = number(value);
+  return numeric === null ? value : value.replace(/^[+-]/,"");
 }
-
-export function reconstructLedger(rows: readonly OperationInput[], completeFromZero: boolean, asOf: string) {
-  const errors: Problem[] = [];
-  const held = new Map<string,{asset:string;currency:string;quantity:number}>();
-  const cash = new Map<string,number>();
-  if (!completeFromZero) errors.push({code:"incomplete"});
-  if (!isIsoDate(asOf)) errors.push({code:"date"});
-  const dated = rows.map((row,i) => ({row,i,date:recordedDate(row.date)})).sort((a,b) => a.date.localeCompare(b.date));
-  for (const {row,i,date} of dated) {
-    const add = (code: Issue) => errors.push({row:i + 1,code});
-    const currency = symbol(row.currency), asset = symbol(row.asset);
-    if (!date || date > asOf) { add("date"); continue; }
-    if (!validCurrency(currency) || (row.feeCurrency && row.feeCurrency !== currency)) { add("currency"); continue; }
-    const amount = number(row.amount), balance = cash.get(currency) ?? 0;
-    if (row.kind === "deposit" || row.kind === "withdraw") {
-      if (amount === null || amount <= 0 || (row.fee.trim() && number(row.fee) !== 0)) { add("cash"); continue; }
-      cash.set(currency,balance + (row.kind === "deposit" ? amount : -amount));
-      continue;
-    }
-    if (!validAsset(asset) || row.unsupported || !["buy","sell"].includes(row.kind)) { add("operation"); continue; }
-    const price = number(row.price), quantity = number(row.quantity), fee = number(row.fee);
-    const units = quantity ?? (price && amount ? amount / price : null);
-    const gross = amount ?? (price && units ? price * units : null);
-    if ((row.quantity.trim() && quantity === null) || (row.price.trim() && (price === null || price <= 0)) ||
-      (row.amount.trim() && amount === null) || units === null || units <= 0 || !Number.isFinite(units) ||
-      gross === null || gross <= 0 || !Number.isFinite(gross) || fee === null || fee < 0 ||
-      (price !== null && Math.abs(gross - units * price) > Math.max(.01,Math.abs(gross) * 1e-10))) { add("operation"); continue; }
-    const key = asset + ":" + currency;
-    const next = (held.get(key)?.quantity ?? 0) + (row.kind === "buy" ? units : -units);
-    if (next < -1e-12 || !Number.isFinite(next)) { add("short"); continue; }
-    held.set(key,{asset,currency,quantity:Math.max(0,next)});
-    cash.set(currency,balance + (row.kind === "buy" ? -gross : gross) - fee);
-  }
-  if (Array.from(cash.values()).some(value => value < -1e-9 || !Number.isFinite(value))) errors.push({code:"cash"});
-  return {errors,hold:[...held.values()].filter(row => row.quantity > 0),cash};
+export function mapFinancialRow(row:readonly string[],mapping:Mapping,mode:"positions"|"operations",convention:"dot"|"comma",broker:boolean,sourceLine:number) {
+  const raw:Record<string,string> = {};
+  for (const [k,i] of Object.entries(mapping)) if (i !== undefined) raw[k]=row[i]??"";
+  const get=(k:keyof Mapping)=>raw[k]??"";
+  const num=(k:keyof Mapping)=>importedNumber(get(k),convention,broker);
+  const identity=getIdentity(raw,broker);
+  const dateField=broker ? (mode==="positions"?get("reportDate"):get("timestamp")||get("tradeDate")) || get("date") : get("date");
+  const date=recordedDate(dateField)||dateField;
+  const base={asset:identity.ticker,currency:identity.currency,date,quantity:num("quantity"),raw,identity,sourceLine,
+    unsupported:(!!get("category") && !["stock","stocks","stk","equity","etf","etfs","cash"].includes(normalized(get("category")))) ||
+      (!!get("multiplier") && number(num("multiplier"))!==1)};
+  const position:PositionInput={...base,price:num("valuation"),marketValue:num("value")};
+  const signed=number(base.quantity);
+  const kind=operationKind(get("kind")) || (broker && signed ? signed>0?"buy":"sell":"");
+  const timestamp=dateField.match(/^(?:\d{8}|\d{4}-\d{2}-\d{2})[ T,;]+(\d{2}:?\d{2}:?\d{2}(?:\.\d+)?)(?:\s*([A-Z]+|[+-]\d{2}:?\d{2}))?$/);
+  let time=get("time") || timestamp?.[1] || "";
+  time=time.replace(/^(\d{2})(\d{2})(\d{2})(\.\d+)?$/,"$1:$2:$3$4");
+  const operation:OperationInput={...base,unsupported:base.unsupported||!!get("combinedTaxFee"),kind,quantity:broker?magnitude(base.quantity):base.quantity,price:num("tradePrice"),
+    amount:broker?magnitude(num("amount")):num("amount"),fee:broker && mapping.signedFee===mapping.fee?signedNegation(num("fee")):num("fee"),feeEffect:"expense",
+    feeCurrency:symbol(get("feeCurrency")),time,timezone:get("timezone")||timestamp?.[2]||"",settlementDate:recordedDate(get("settlementDate"))||get("settlementDate")};
+  return {position,operation,chosen:mode==="positions"?position:operation};
 }
-
-export function valueCurrentPositions(rows: readonly PositionInput[], asOf: string, reportCurrency: string, fx: Readonly<Record<string,string>>, cashDeclared: boolean) {
-  const errors: Problem[] = [];
-  const positions: {asset:string;currency:string;quantity:number|null;price:number|null;marketValue:number}[] = [];
-  if (!cashDeclared) errors.push({code:"cash"});
-  if (!isIsoDate(asOf)) errors.push({code:"date"});
-  const currencies = [...new Set(rows.map(row => symbol(row.currency)).filter(validCurrency))];
-  const reporting = reportCurrency ? symbol(reportCurrency) : currencies.length === 1 ? currencies[0] : "";
-  if (!validCurrency(reporting)) errors.push({code:"currency"});
-  if (rows.length > MAX_POSITIONS) errors.push({code:"limit"});
-  const seen = new Set<string>();
-  for (const [index,row] of rows.entries()) {
-    const asset = symbol(row.asset), currency = symbol(row.currency), line = index + 1;
-    const q = number(row.quantity), price = number(row.price), value = number(row.marketValue);
-    if (!validAsset(asset) || row.unsupported || seen.has(asset) ||
-      (row.quantity.trim() && (q === null || q < 0)) || (row.price.trim() && (price === null || price <= 0)) ||
-      (row.marketValue.trim() && (value === null || value < 0))) { errors.push({row:line,code:"position"}); continue; }
-    seen.add(asset);
-    if (!validCurrency(currency)) { errors.push({row:line,code:"currency"}); continue; }
-    if (row.date.trim() && recordedDate(row.date) !== asOf) { errors.push({row:line,code:"date"}); continue; }
-    const derived = q !== null && price !== null ? q * price : null;
-    const marketValue = value ?? derived;
-    if (marketValue === null || !Number.isFinite(marketValue) ||
-      (value !== null && derived !== null && Math.abs(value - derived) > Math.max(.01,Math.abs(value) * .0001))) {
-      errors.push({row:line,code:"valuation"}); continue;
-    }
-    if (marketValue > 0) positions.push({asset,currency,quantity:q,price,marketValue});
+export function inspectPosition(p:PositionInput): Pick<AuditRow,"status"|"reason"|"repairable"> {
+  if (p.unsupported || (number(p.quantity)??0)<0 || (number(p.marketValue)??0)<0) return {status:"UNSUPPORTED_INSTRUMENT",reason:"instrument"};
+  const q=number(p.quantity),v=number(p.marketValue),price=number(p.price);
+  if (!p.asset || !validCurrency(p.currency) || (p.quantity && q===null) || (p.price && (price===null || price<=0)) ||
+    (p.marketValue && v===null) || (v===null && (q===null || price===null))) return {status:"PENDING",reason:"invalid",repairable:true};
+  return {status:"INTERPRETED",reason:p.asset.startsWith("CASH.")?"cash":"position"};
+}
+function disambiguate(positions:PositionInput[],audit:BrokerAudit) {
+  const groups=new Map<string,PositionInput[]>();
+  for (const p of positions) {const group=groups.get(p.asset)??[];group.push(p);groups.set(p.asset,group);}
+  const rows=new Map(audit.rows.map(r=>[r.line,r]));
+  const strong=new Map<string,PositionInput[]>();
+  for (const p of positions) {
+    const id=p.identity;
+    if(!id)continue;
+    const k=id.conid?"IBKR."+id.conid:id.isin&&id.exchange&&id.currency?[id.isin,id.exchange,id.currency].join("."):"";
+    if(k){const peers=strong.get(k)??[];peers.push(p);strong.set(k,peers);}
   }
-  const weights = positions.map(row => {
-    const rate = row.currency === reporting ? 1 : number(fx[row.currency] ?? "");
-    if (rate === null || rate <= 0) errors.push({code:"fx"});
-    return {assetId:row.asset,rawWeight:row.marketValue * (rate ?? 0)};
+  for(const peers of strong.values())if(peers.length>1){
+    for(const p of peers){const row=rows.get(p.sourceLine??0);if(row)Object.assign(row,{status:"PENDING",reason:"ambiguous",repairable:false});}
+  }
+  const collisions=new Set(positions.map(p=>p.asset));
+  for (const [ticker,group] of groups) {
+    if (group.length===1) continue;
+    const keys=group.map(({identity:i})=>!i?"":i.conid?"IBKR."+i.conid:i.isin?i.isin+"."+i.currency:i.exchange?ticker+"."+i.exchange+"."+i.currency:"");
+    if (keys.some(key=>!ASSET_ID.test(key)||key.length>MAX_ASSET_ID||collisions.has(key)) || new Set(keys).size!==group.length) {
+      for (const p of group) {
+        const row=rows.get(p.sourceLine??0);
+        if (row) Object.assign(row,{status:"PENDING",reason:"ambiguous",repairable:false});
+      }
+    } else group.forEach((p,i)=>{p.asset=keys[i];collisions.add(keys[i]);const row=rows.get(p.sourceLine??0);if(row)row.asset=p.asset;});
+  }
+}
+export function assignGenericCsv(rows:readonly string[][],mapping:Mapping,mode:"positions"|"operations",convention:"dot"|"comma",broker=false) {
+  const audit=createAudit(broker?(mode==="positions"?"IBKR_FLEX_POSITIONS":"IBKR_FLEX_TRADES"):(mode==="positions"?"GENERIC_POSITIONS":"GENERIC_OPERATIONS"));
+  const positions:PositionInput[]=[], operations:OperationInput[]=[];
+  const accounts=new Set<string>(),dates=new Set<string>(),bases=new Set<string>();
+  const executionIds=new Map<string,string>();
+  rows.forEach((raw,i)=>{
+    const line=i+2,section=audit.format;
+    const headerMap=suggestMapping(raw);
+    if(headerMap.asset!==undefined && headerMap.asset===mapping.asset && headerMap.currency!==undefined &&
+        headerMap.currency===mapping.currency && (headerMap.quantity!==undefined || headerMap.value!==undefined || headerMap.kind!==undefined)){
+      audit.rows.push({line,section,status:"AGGREGATE",reason:"layout",scope:"context",raw}); return;
+    }
+    const {position,operation}=mapFinancialRow(raw,mapping,mode,convention,broker,line);
+    const rawFields=position.raw??{};
+    if(rawFields.account)accounts.add(rawFields.account);
+    if(rawFields.base)bases.add(symbol(rawFields.base));
+    if(position.date && mode==="positions") dates.add(position.date);
+    const row:AuditRow={line,section,status:"INTERPRETED",reason:mode==="positions"?"position":"trade",scope:mode==="positions"?"snapshot":"ledger",raw,
+      asset:position.asset,currency:position.currency};
+    audit.rows.push(row);
+    if (broker && rawFields.level && !(mode==="positions"?["summary"]:["execution","trade","fill"]).includes(normalized(rawFields.level))) {
+      row.status="PENDING";row.reason="unknown";return;
+    }
+    if(mode==="positions"){
+      Object.assign(row,inspectPosition(position));positions.push(position);
+    }else{
+      const execution=rawFields.executionId;
+      if(execution && executionIds.has(execution)){
+        const identical=executionIds.get(execution)===JSON.stringify(raw);
+        row.status=identical?"DUPLICATE":"ERROR";row.reason=identical?"repeated":"ambiguous";return;
+      }
+      if(execution)executionIds.set(execution,JSON.stringify(raw));
+      if(!operation.kind || operation.unsupported){row.status="UNSUPPORTED_MOVEMENT";row.reason="movement";}
+      else if(!recordedDate(operation.date)||!validCurrency(operation.currency)||number(operation.fee)===null){row.status="PENDING";row.reason="invalid";}
+      operations.push(operation);
+    }
+    if(position.identity)audit.identities.push(position.identity);
   });
-  const total = neumaierSum(weights.map(row => row.rawWeight));
-  const normalized = normalizeWeights(weights);
-  if (normalized.status !== "OK" || !Number.isFinite(total) || normalized.normalized_weights.some(weight => weight <= 0)) errors.push({code:"valuation"});
-  return {errors,positions,currencies,reporting,total,weights,normalized};
+  audit.asOf=dates.size===1?[...dates][0]:"";audit.baseCurrency=bases.size===1?[...bases][0]:"";
+  audit.unsupportedAccount=accounts.size>1||dates.size>1||bases.size>1;
+  disambiguate(positions,audit);
+  if (audit.asOf && audit.baseCurrency) for (const p of positions) {
+    const rate=p.raw?.fx;
+    if(rate && p.currency!==audit.baseCurrency) recordFx(audit,p.currency,importedNumber(rate,convention,broker),p.sourceLine??0);
+  }
+  audit.ledgerIncomplete=audit.unsupportedAccount||audit.rows.some(row=>row.scope==="ledger" && unresolved(row));
+  return {positions,operations,audit};
 }
+
+export function recordFx(audit:BrokerAudit,currency:string,raw:string,line:number) {
+  const rate=number(raw);
+  if(!validCurrency(currency)||rate===null||rate<=0||!audit.asOf||!audit.baseCurrency ||
+    (Object.hasOwn(audit.fx,currency)&&audit.fx[currency]!==String(rate))){
+    const row=audit.rows.find(r=>r.line===line);
+    if(row)Object.assign(row,{status:"PENDING",reason:"invalidFx",scope:"snapshot",repairable:false});
+    audit.fx[currency]="";return;
+  }
+  audit.fx[currency]=String(rate);
+}
+export function interpretBrokerCsv(rows:string[][]) {
+  const sectioned=rows.some(row=>row[1]==="Header"||row[1]==="Data"||row[1]==="Cabecera"||row[1]==="Datos");
+  if(sectioned) return interpretActivity(rows);
+  const headers=rows[0],map=suggestMapping(headers);
+  const broker=headers.some(h=>["ibcommission","ibexecid","iborderid","clientaccountid","fxratetobase","conid","currencyprimary","positionvalue"].includes(h.toLowerCase()));
+  const suggested=map.value===undefined && (map.kind!==undefined || map.tradePrice!==undefined)?"operations" as const:"positions" as const;
+  return {kind:"generic" as const,headers,records:rows.slice(1),map,broker,suggested,audit:createAudit("GENERIC_CSV")};
+}
+export { disambiguate, importedNumber };

@@ -1,290 +1,262 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
-import { assignGenericCsv, emptyOperation, emptyPosition, interpretBrokerCsv, readBrokerCsv, recordedDate,
-  reconstructLedger, valueCurrentPositions, type EntryMode, type Mapping, type OperationInput, type PositionInput } from "@/lib/portfolio-fragility/intake";
-import type { PortfolioPreview } from "@/lib/portfolio-fragility/holdings-input";
-import type { Locale } from "@/lib/portfolio-fragility/format";
+import {useEffect, useMemo, useRef, useState} from "react";
+import {assignGenericCsv, emptyOperation, emptyPosition, interpretBrokerCsv, readBrokerCsv, reconcileBroker, recordedDate,
+  reconstructLedger, simplifyPurchases, valueCurrentPositions, type EntryMode, type Mapping, type OperationInput, type PositionInput} from "@/lib/portfolio-fragility/intake";
+import {brokerPerformance, ledgerPerformance, type AccountEvidence} from "@/lib/portfolio-fragility/account-performance";
+import type {AuditRow, BrokerAudit, InstrumentIdentity} from "@/lib/portfolio-fragility/broker-types";
+import type {PortfolioPreview} from "@/lib/portfolio-fragility/holdings-input";
+import {createFormatters, type Locale} from "@/lib/portfolio-fragility/format";
+import {entryLabels, button, field, overview} from "./intake-copy";
+import {IntakeEvidence, type Reconciliation} from "./IntakeEvidence";
+import {PositionEditor, TradeEditor} from "./IntakeEditors";
 
-import { brokerPerformance, ledgerPerformance, type AccountEvidence } from "@/lib/portfolio-fragility/account-performance";
-
-export type IntakeSource = { origin: "IBKR" | "GENERIC_CSV" | "MANUAL_LEDGER"; date: string; reporting_currency: string; fx: Record<string,string>; synthetic?: boolean };
-const labels = {
-  es: {
-    origin: "Origen del portafolio", broker: "Importar desde mi bróker", manual: "Registrar mis operaciones", weights: "Portafolio hipotético",
-    file: "CSV del bróker", local: "Abre un CSV de actividad de IBKR o asigna las columnas de un CSV genérico. El archivo se lee en esta pestaña.",
-    synthetic: "El extracto contiene datos sintéticos",
-    readError: "Formato de CSV incompatible o archivo demasiado grande.", position: "Posiciones", operation: "Operaciones",
-    decimal: "Decimal del CSV", select: "Sin asignar", assign: "Interpretar columnas", imported: "Filas recuperadas",
-    mapping: "Asignación de columnas", add: "Añadir fila", addCash: "Añadir efectivo", remove: "Eliminar fila",
-    asOf: "Fecha de valoración", report: "Moneda de informe", previous: "Anterior", next: "Siguiente",
-    asset: "Activo", date: "Fecha", kind: "Operación", quantity: "Cantidad", tradePrice: "Precio unitario", amount: "Monto bruto",
-    currency: "Moneda", fee: "Comisiones", valuation: "Precio de mercado", value: "Valor de mercado",
-    buy: "Compra", sell: "Venta", deposit: "Aportación", withdraw: "Retirada", empty: "Seleccionar",
-    initial: "El registro comienza con posiciones y efectivo en cero. Incluye todos los movimientos desde entonces. La cuenta solo tuvo las operaciones registradas y sus comisiones.",
-    cashConfirmed: "Las filas incluyen todo el efectivo o confirmo que el saldo es cero.",
-    fromPositions: "Usar posiciones del extracto", fromOps: "Reconstruir desde operaciones",
-    review: "Revisar composición calculada", quotes: "Valoraciones al cierre indicado",
-    quotesHelp: "Indica el precio actual o el valor de mercado. El precio de compra se conserva en las operaciones.",
-    unavailable: "Un registro completo desde cero permite calcular el resultado de la cuenta. Las aportaciones y retiradas posteriores necesitan su valoración para calcular la rentabilidad ponderada por tiempo (TWR).",
-    fx: "Tipo de cambio a la fecha de valoración", feeCurrency: "Moneda de comisión", category: "Clase de activo", multiplier: "Multiplicador",
-    errors: {
-      position: "Revisa el identificador, duplicados y la conciliación de la posición. El modo inicial admite acciones, ETF y efectivo sin posiciones cortas ni multiplicadores.",
-      operation: "Revisa el lado, el monto bruto, el precio, la cantidad y la comisión. Escribe 0 si confirmas que la comisión fue cero.",
-      currency: "Falta una moneda válida o la comisión está en otra moneda.",
-      date: "Falta una fecha válida o hay una fecha posterior o distinta al corte que corresponde.",
-      cash: "Declara el saldo de efectivo o completa los movimientos. Un saldo deudor no es compatible.",
-      valuation: "Falta una valoración de mercado válida o el monto declarado no concilia.",
-      incomplete: "Confirma el origen del registro o usa una fotografía de posiciones ya valoradas.",
-      short: "La venta supera las posiciones registradas. Revisa los movimientos o aporta la fotografía inicial.",
-      fx: "Falta un tipo de cambio positivo para una moneda distinta a la de informe.",
-      limit: "El laboratorio admite hasta 40 posiciones.",
-    },
-  },
-  en: {
-    origin: "Portfolio source", broker: "Import from my broker", manual: "Enter my transactions", weights: "Hypothetical portfolio",
-    file: "Broker CSV", local: "Open an IBKR Activity Statement CSV or map a generic CSV. This tab reads the file locally.",
-    synthetic: "The statement contains synthetic data",
-    readError: "Unsupported CSV format or file too large.", position: "Positions", operation: "Transactions",
-    decimal: "CSV decimal mark", select: "Unmapped", assign: "Read mapped columns", imported: "Rows recovered",
-    mapping: "Column mapping", add: "Add row", addCash: "Add cash", remove: "Remove row",
-    asOf: "Valuation date", report: "Reporting currency", previous: "Previous", next: "Next",
-    asset: "Asset", date: "Date", kind: "Type", quantity: "Quantity", tradePrice: "Unit price", amount: "Gross amount",
-    currency: "Currency", fee: "Fees", valuation: "Market price", value: "Market value",
-    buy: "Buy", sell: "Sell", deposit: "Contribution", withdraw: "Withdrawal", empty: "Select",
-    initial: "Starting holdings and cash were zero. This ledger includes every transaction since then. The account had only the recorded transactions and their fees.",
-    cashConfirmed: "The rows include all cash or I confirm the cash balance is zero.",
-    fromPositions: "Use statement positions", fromOps: "Rebuild from transactions",
-    review: "Review calculated composition", quotes: "Valuations at the selected close",
-    quotesHelp: "Enter the current price or market value. Purchase prices remain in the transaction ledger.",
-    unavailable: "A complete ledger from inception supports account gain or loss. Later contributions and withdrawals need a valuation to calculate time-weighted return (TWR).",
-    fx: "FX rate on the valuation date", feeCurrency: "Fee currency", category: "Asset class", multiplier: "Multiplier",
-    errors: {
-      position: "Check the identifier, duplicates and position reconciliation. The initial mode supports equities, ETFs and cash without shorts or multipliers.",
-      operation: "Check side, gross amount, price, quantity and fee. Enter 0 if you confirm there was no fee.",
-      currency: "A valid currency is required. Fees must be in the transaction currency.",
-      date: "A valid date is required, consistent with the relevant valuation cut.",
-      cash: "Declare the cash balance or complete the ledger. Debit cash balances are unsupported.",
-      valuation: "A valid market valuation is missing or the reported amount does not reconcile.",
-      incomplete: "Confirm the start of the ledger or use an existing position snapshot.",
-      short: "The sale exceeds recorded holdings. Check the ledger or supply a position snapshot.",
-      fx: "Enter a positive FX rate for any other currency.",
-      limit: "The laboratory supports at most 40 holdings.",
-    },
-  },
-} as const;
-export const entryLabels = labels;
-const field = "min-h-11 w-full min-w-0 rounded border border-line bg-white px-2 py-1 text-base text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-petrol";
-const button = "min-h-11 rounded border border-petrol px-3 py-1 text-sm font-semibold text-petrol focus-visible:outline focus-visible:outline-2 focus-visible:outline-petrol disabled:opacity-50";
-const overview = "rounded-md border border-line bg-white/70 p-3";
-const tradeColumns = [["asset","asset"],["date","date"],["amount","amount"],["price","tradePrice"],["quantity","quantity"],["currency","currency"],["fee","fee"]] as const;
-const positionColumns = [["asset","asset"],["quantity","quantity"],["price","valuation"],["marketValue","value"],["currency","currency"],["date","date"]] as const;
-const kinds = ["buy","sell","deposit","withdraw"] as const;
-type Generic = Extract<ReturnType<typeof interpretBrokerCsv>, {kind:"generic"}>;
-
-export function PortfolioIntake({ locale, mode, onReview, onDirty, onEdit }: {
-  locale: Locale; mode: Exclude<EntryMode, "weights">;
-  onReview: (value: PortfolioPreview, source: IntakeSource, performance: AccountEvidence | null) => void;
-  onDirty: () => void;
-  onEdit: () => void;
+export {entryLabels};
+export type IntakeSource = {
+  origin:"IBKR"|"GENERIC_CSV"|"MANUAL_LEDGER"|"MANUAL_SNAPSHOT"; date:string; reporting_currency:string;
+  fx:Record<string,string>; synthetic?:boolean; scope:"COMPLETE"|"PARTIAL"; includedCapital:number;
+  identities:InstrumentIdentity[]; limitations:string[]; sha256?:string;
+  reconciliation?:Pick<Reconciliation,"status"|"positions"|"cash"|"other"|"liabilities"|"reconstructed"|"declared"|"difference"|"relative"|"tolerance"|"blockingRows">;
+  rows?:Pick<AuditRow,"line"|"scope"|"status"|"section"|"reason">[];
+  instruments?:{asset:string;identity:InstrumentIdentity}[]; format?:string;
+};
+type Generic=Extract<ReturnType<typeof interpretBrokerCsv>,{kind:"generic"}>;
+type Mode="positions"|"operations";
+type Quotes=Record<string,{price:string;marketValue:string}>;
+const checkClass="flex items-start gap-2 text-sm leading-6";
+const newCash=(currency:string):PositionInput=>({...emptyPosition,asset:"CASH."+currency,currency,price:"1"});
+function replace<T>(rows:T[],index:number,patch:Partial<T>) {return rows.map((row,i)=>i===index?{...row,...patch}:row);}
+function normalization(current:ReturnType<typeof valueCurrentPositions>):PortfolioPreview|null {
+  if(current.errors.length || current.normalized.status!=="OK") return null;
+  const {asset_ids,normalized_weights,normalization_applied}=current.normalized;
+  const weights=new Map(asset_ids.map((id,i)=>[id,normalized_weights[i]]));
+  return {draft:{text:"",numberFormat:"dot",unit:"relative"},holdings:current.weights,
+    rows:current.weights.map(row=>({assetId:row.assetId,originalId:row.assetId,input:String(row.rawWeight),interpreted:row.rawWeight,normalized:weights.get(row.assetId)!})),
+    enteredTotal:current.total,engineNormalization:normalization_applied,rescaled:normalization_applied,normalizedTotal:1};
+}
+export function PortfolioIntake({locale,mode,active=true,onReview,onDirty,onEdit}:{
+  locale:Locale;mode:Exclude<EntryMode,"weights">;active?:boolean;
+  onReview:(preview:PortfolioPreview,source:IntakeSource,evidence:AccountEvidence|null)=>void;
+  onDirty:()=>void;onEdit:()=>void;
 }) {
-  const t = labels[locale];
-  const [imported, setImported] = useState<"IBKR" | "GENERIC_CSV">("GENERIC_CSV");
-  const [positions, setPositions] = useState<PositionInput[]>([]);
-  const [trades, setTrades] = useState<OperationInput[]>([]);
-  const [manual, setManual] = useState<OperationInput[]>([{...emptyOperation}]);
-  const [basis, setBasis] = useState<"positions" | "operations">("positions");
-  const [generic, setGeneric] = useState<Generic | null>(null);
-  const [mapping, setMapping] = useState<Mapping>({});
-  const [mappingMode, setMappingMode] = useState<"positions" | "operations">("positions");
-  const [decimal, setDecimal] = useState<"dot" | "comma">("dot");
-  const [file, setFile] = useState("");
-  const [synthetic, setSynthetic] = useState(false);
-  const [ledgerIncomplete,setLedgerIncomplete] = useState(false);
-  const [reported, setReported] = useState<AccountEvidence | null>(null);
-  const [readError, setReadError] = useState(false);
-  const [asOf, setAsOf] = useState("");
-  const [report, setReport] = useState("");
-  const [fx, setFx] = useState<Record<string,string>>({});
-  const [cashConfirmed, setCashConfirmed] = useState(false);
-  const [complete, setComplete] = useState(false);
-  const [quotes, setQuotes] = useState<Record<string,{price:string;marketValue:string}>>({});
-  const [submitted, setSubmitted] = useState(false);
-  const [offset, setOffset] = useState(0);
-  const token = useRef(0);
-  const ledger = mode === "manual" ? manual : trades;
-  const useLedger = mode === "manual" || basis === "operations";
-  const ledgerResult = useMemo(() => useLedger ? reconstructLedger(ledger, complete && !ledgerIncomplete, asOf) : null, [ledger, complete, ledgerIncomplete, asOf, useLedger]);
-  const statedMarks = useMemo(() => new Map(mode === "broker"
-    ? positions.filter(row => !row.unsupported && row.date === asOf && row.price).map(row => [row.asset + ":" + row.currency, row.price])
-    : []), [positions, asOf, mode]);
-  const valuedRows = ledgerResult ? [
-    ...ledgerResult.hold.map(row => {
-      const id = row.asset + ":" + row.currency;
-      const quote = quotes[id];
-      return {...row,date:"",quantity:String(row.quantity),price:quote?.price ?? statedMarks.get(id) ?? "",marketValue:quote?.marketValue ?? ""};
-    }),
-    ...Array.from(ledgerResult.cash).filter(([,value]) => value > 0).map(([currency,value]) => ({
-      ...emptyPosition,asset:"CASH." + currency,currency,quantity:String(value),price:"1",marketValue:String(value),
-    })),
-  ] : positions;
-  const current = valueCurrentPositions(valuedRows,asOf,report,fx,useLedger ? !!ledgerResult && !ledgerResult.errors.length : cashConfirmed);
-  const errors = [...(ledgerResult?.errors ?? []), ...current.errors];
-  function edit() { onDirty(); onEdit(); }
-  function editPositions() { edit(); setReported(null); }
-  function adopt(nextPositions: PositionInput[], nextTrades: OperationInput[], snapshotDate = "", cash = false) {
-    setPositions(nextPositions);setTrades(nextTrades);setBasis(nextPositions.length ? "positions" : "operations");
-    const dates = [...new Set(nextPositions.filter(row => row.date).map(row => recordedDate(row.date)))];
-    setAsOf(snapshotDate || (dates.length === 1 ? dates[0] : ""));
-    setCashConfirmed(cash || nextPositions.some(row => row.asset.startsWith("CASH.")));
-    setComplete(false);setReport("");setFx({});setQuotes({});setOffset(0);setSubmitted(false);
+  const t=entryLabels[locale], format=createFormatters(locale);
+  const [manualMode,setManualMode]=useState<"simple"|"complete">("simple");
+  const [purchases,setPurchases]=useState<OperationInput[]>([{...emptyOperation}]);
+  const [simpleCash,setSimpleCash]=useState<PositionInput[]>([]);
+  const [manual,setManual]=useState<OperationInput[]>([{...emptyOperation}]);
+  const [openingMode,setOpeningMode]=useState<"zero"|"snapshot">("zero");
+  const [openingDate,setOpeningDate]=useState("");
+  const [openingRows,setOpeningRows]=useState<PositionInput[]>([]);
+  const [openingFx,setOpeningFx]=useState<Record<string,string>>({});
+  const [orderConfirmed,setOrderConfirmed]=useState(false);
+  const [complete,setComplete]=useState(false);
+  const [positions,setPositions]=useState<PositionInput[]>([]);
+  const [trades,setTrades]=useState<OperationInput[]>([]);
+  const [basis,setBasis]=useState<Mode>("positions");
+  const [audit,setAudit]=useState<BrokerAudit|null>(null);
+  const [reported,setReported]=useState<AccountEvidence|null>(null);
+  const [generic,setGeneric]=useState<Generic|null>(null);
+  const [mapping,setMapping]=useState<Mapping>({});
+  const [mappingMode,setMappingMode]=useState<Mode>("positions");
+  const [decimal,setDecimal]=useState<"dot"|"comma">("dot");
+  const [file,setFile]=useState("");
+  const [sha256,setSha256]=useState("");
+  const [synthetic,setSynthetic]=useState(false);
+  const [reading,setReading]=useState(false);
+  const [readError,setReadError]=useState(false);
+  const [asOf,setAsOf]=useState("");
+  const [report,setReport]=useState("");
+  const [fx,setFx]=useState<Record<string,string>>({});
+  const [cashConfirmed,setCashConfirmed]=useState(false);
+  const [partial,setPartial]=useState(false);
+  const [noNav,setNoNav]=useState(false);
+  const [quotes,setQuotes]=useState<Quotes>({});
+  const [submitted,setSubmitted]=useState(false);
+  const token=useRef(0);
+  useEffect(()=>()=>{token.current++;},[active]);
+  const isManual=mode==="manual", simple=isManual && manualMode==="simple";
+  const useLedger=(isManual && !simple) || (!isManual && basis==="operations");
+  const ops=isManual?manual:trades;
+  const opening=useMemo(()=>openingMode==="snapshot"?{date:openingDate,rows:openingRows.map(r=>({...r,date:r.date||openingDate}))}:undefined,[openingMode,openingDate,openingRows]);
+  const result=useMemo(()=>useLedger?reconstructLedger(ops,complete && !audit?.ledgerIncomplete,asOf,{opening,orderConfirmed}):null,
+    [useLedger,ops,complete,audit,asOf,opening,orderConfirmed]);
+  const simpleResult=useMemo(()=>simple?simplifyPurchases(purchases,asOf):null,[simple,purchases,asOf]);
+  const sameDay=useMemo(()=>{const dates=ops.map(op=>recordedDate(op.date)).filter(Boolean);return new Set(dates).size<dates.length;},[ops]);
+  const statedMarks=new Map(positions.filter(row=>row.date===asOf && row.price && !row.unsupported).map(row=>[row.asset+":"+row.currency,row.price]));
+  const holdings=result?.hold??simpleResult?.hold;
+  const cash=result?[...result.cash].filter(([,n])=>n>0).map(([currency,value])=>({...newCash(currency),quantity:String(value),marketValue:String(value)})):simple?simpleCash:[];
+  const valuedRows:PositionInput[]=holdings?[...holdings.map(row=>{
+    const key=row.asset+":"+row.currency;
+    return {...emptyPosition,...row,quantity:String(row.quantity),price:quotes[key]?.price??statedMarks.get(key)??"",marketValue:quotes[key]?.marketValue??"",date:asOf};
+  }),...cash]:positions;
+  const fullValue=valueCurrentPositions(valuedRows,asOf,report,fx,useLedger?!!result && !result.errors.length:cashConfirmed);
+  const nav=audit?reconcileBroker(audit,valuedRows,asOf,fullValue.reporting,fx):null;
+  const canPartial=!useLedger && !!audit && !!nav && !audit.unsupportedAccount && nav.includedLines.length>0;
+  const canChoosePartial=canPartial && !!nav && (!nav.completeEligible || nav.status==="NAV_UNAVAILABLE" || fullValue.errors.length>0);
+  const partialActive=partial && canChoosePartial;
+  const included=new Set(nav?.includedLines??[]);
+  const current=partialActive ? valueCurrentPositions(valuedRows.filter(row=>row.sourceLine && included.has(row.sourceLine)),asOf,report,fx,true) : fullValue;
+  const openingValue=opening?valueCurrentPositions(opening.rows,opening.date,current.reporting,openingFx,true):null;
+  const problems=[...(result?.errors??[]),...(simpleResult?.errors??[]),...current.errors];
+  function edit() {onDirty();onEdit();setSubmitted(false);setNoNav(false);setPartial(false);}
+  function editPosition(){edit();setReported(null);}
+  function clearApplied() {
+    setAudit(null);setReported(null);setPositions([]);setTrades([]);setBasis("positions");
+    setAsOf("");setReport("");setFx({});setCashConfirmed(false);setComplete(false);setQuotes({});setOrderConfirmed(false);
+    setOpeningDate("");setOpeningRows([]);setOpeningMode("zero");setOpeningFx({});
   }
-  async function load(next?: File) {
-    if (!next) return;
-    const request = ++token.current;
-    edit();setReadError(false);setReported(null);setLedgerIncomplete(false);setFile("");setGeneric(null);adopt([],[]);
+  function clearFile() {
+    token.current++;edit();clearApplied();setFile("");setSha256("");setGeneric(null);setMapping({});setReadError(false);setReading(false);setSynthetic(false);
+  }
+  function adopt(p:PositionInput[],ops:OperationInput[],receipt:BrokerAudit,cashKnown:boolean) {
+    setAudit(receipt);setPositions(p);setTrades(ops);setBasis(p.length || !ops.length?"positions":"operations");
+    const dates=[...new Set(p.map(row=>recordedDate(row.date)).filter(Boolean))];
+    setAsOf(receipt.asOf || (dates.length===1?dates[0]:""));setReport(receipt.baseCurrency);setFx({...receipt.fx});
+    setCashConfirmed(cashKnown);setComplete(false);setNoNav(false);setPartial(false);setSubmitted(false);setQuotes({});
+  }
+  async function load(next:File|undefined) {
+    if(!next)return;
+    clearFile();const request=token.current;setReading(true);
     try {
-      if (next.size > 4 * 1024 * 1024) throw new Error("size");
-      const contents = readBrokerCsv(await next.text());
-      const result = interpretBrokerCsv(contents);
-      if (request !== token.current) return;
-      setFile(next.name);
-      const declaredTitle=contents.find(r=>r[0]==="Statement" && r[1]==="Data" && r[2]==="Title")?.[3] ?? "";
-      setSynthetic(/(?:^|[-_.\s])(?:synthetic|sint[eé]tico)(?:[-_.\s]|$)/i.test(next.name + " " + declaredTitle));
-      if (result.kind === "ibkr") { setGeneric(null);setImported("IBKR");adopt(result.positions,result.operations,result.asOf,result.cashDeclared);setReport(result.baseCurrency);setLedgerIncomplete(result.ledgerIncomplete);setReported(brokerPerformance(contents)); }
-      else { setGeneric(result);setImported(result.broker ? "IBKR" : "GENERIC_CSV");setMapping(result.map);setMappingMode(result.suggested);adopt([],[]); }
-    } catch {
-      if (request === token.current) setReadError(true);
-    }
+      if(next.size>4*1024*1024)throw new Error("size");
+      const bytes=await next.arrayBuffer();
+      const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",bytes));
+      const contents=readBrokerCsv(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
+      if(request!==token.current)return;
+      const parsed=interpretBrokerCsv(contents);
+      setFile(next.name);setSha256(Array.from(digest,b=>b.toString(16).padStart(2,"0")).join(""));
+      const title=contents.find(r=>r[0]==="Statement" && r[1]==="Data" && r[2]==="Title")?.[3]??"";
+      setSynthetic(/(?:^|[-_.\s])(?:synthetic|sint[eé]tico)(?:[-_.\s]|$)/i.test(next.name+" "+title));
+      if(parsed.kind==="ibkr"){adopt(parsed.positions,parsed.operations,parsed.audit,parsed.cashDeclared);setReported(brokerPerformance(contents));}
+      else {setGeneric(parsed);setMapping(parsed.map);setMappingMode(parsed.suggested);setDecimal("dot");}
+    } catch {if(request===token.current)setReadError(true);}
+    finally {if(request===token.current)setReading(false);}
   }
-  function editOp(index: number, patch: Partial<OperationInput>) {
-    edit();
-    (mode === "manual" ? setManual : setTrades)(rows => rows.map((row,i) => i === index ? {...row,...patch} : row));
-  }
-  function changePos(index: number, patch: Partial<PositionInput>) {
-    editPositions();
-    setPositions(rows => rows.map((row,i) => i === index ? {...row,...patch} : row));
-  }
+  function setMappingOption(update:()=>void){edit();clearApplied();update();}
   function review() {
     setSubmitted(true);
-    if (errors.length || current.normalized.status !== "OK") return;
-    const { asset_ids, normalized_weights } = current.normalized;
-    const normalized = new Map(asset_ids.map((id,i) => [id,normalized_weights[i]]));
-    const draft = {text:"",numberFormat:"dot" as const,unit:"relative" as const};
-    onReview({draft,holdings:current.weights,rows:current.weights.map(row => ({
-      assetId:row.assetId,originalId:row.assetId,input:String(row.rawWeight),interpreted:row.rawWeight,normalized:normalized.get(row.assetId)!,
-    })),enteredTotal:current.total,engineNormalization:current.normalized.normalization_applied,
-    rescaled:current.normalized.normalization_applied,normalizedTotal:1}, {
-      origin:mode === "manual" ? "MANUAL_LEDGER" : imported,date:asOf,reporting_currency:current.reporting,fx,synthetic:mode === "broker" && synthetic,
-    }, useLedger && complete ? ledgerPerformance(ledger,current.reporting,asOf,current.total)
-      : reported?.end === asOf && reported.currency === current.reporting ? reported : null);
+    if(problems.length || audit?.unsupportedAccount)return;
+    if(nav && ((!partialActive && !nav.completeEligible) || (!partialActive && nav.status==="NAV_UNAVAILABLE" && !noNav)))return;
+    const preview=normalization(current);
+    if(!preview)return;
+    const origin=isManual?(simple?"MANUAL_SNAPSHOT":"MANUAL_LEDGER"):audit?.format.startsWith("IBKR")?"IBKR":"GENERIC_CSV";
+    const source:IntakeSource={origin,date:asOf,reporting_currency:current.reporting,fx:{...fx},synthetic:!isManual && synthetic,
+      sha256:sha256||undefined,scope:partialActive?"PARTIAL":"COMPLETE",includedCapital:current.total,identities:audit?.identities??[],format:audit?.format,
+      limitations:[...(partialActive?["PARTIAL_COMPOSITION","EXCLUDED_EXPOSURE_MAY_BE_UNKNOWN"]:[]),...(nav?.status==="NAV_UNAVAILABLE"?["NAV_UNAVAILABLE"]:[]),
+        ...(audit?.ledgerIncomplete?["ACCOUNT_LEDGER_INCOMPLETE"]:[]),...(simple?["CURRENT_COMPOSITION_ONLY"]:[])]};
+    if(nav) {
+      const {status,positions,cash,other,liabilities,reconstructed,declared,difference,relative,tolerance,blockingRows}=nav;
+      source.reconciliation={status,positions,cash,other,liabilities,reconstructed,declared,difference,relative,tolerance,blockingRows};
+      source.rows=audit?.rows.map(({line,scope,status,section,reason})=>({line,scope,status,section,reason}));
+      source.instruments=valuedRows.flatMap(row=>row.identity?[{asset:row.asset,identity:row.identity}]:[]);
+    }
+    let evidence:AccountEvidence|null=null;
+    if(!partialActive && useLedger && complete && (!opening || (openingValue && !openingValue.errors.length))) {
+      evidence=ledgerPerformance(ops,current.reporting,asOf,current.total,{orderConfirmed,opening:opening && openingValue?{date:opening.date,value:openingValue.total}:undefined});
+    } else if(!partialActive && !simple && !useLedger && reported?.end===asOf && reported.currency===current.reporting) evidence=reported;
+    onReview(preview,source,evidence);
   }
-  const rows = useLedger ? ledger : trades;
-  const mappingFields = mappingMode === "positions" ? ["asset","quantity","valuation","value","currency","date","category","multiplier"] as const
-    : ["asset","kind","date","amount","tradePrice","quantity","currency","fee","feeCurrency","category","multiplier"] as const;
+  const opsSetter=isManual?setManual:setTrades;
+  const fields=mappingMode==="positions"?["asset","quantity","valuation","value","currency","date","category","multiplier","conid","isin","exchange","providerId"] as const:
+    ["asset","kind","date","amount","tradePrice","quantity","currency","fee","feeCurrency","category","multiplier","time","timezone","settlementDate","conid","isin","exchange","providerId"] as const;
+  const form=isManual || !!audit;
   return <div className="space-y-4" data-pfl-intake={mode}>
-    {mode === "broker" && <div className={overview + " space-y-2"}>
+    {!isManual && <section className={overview+" space-y-2"}>
       <label className="block font-semibold" htmlFor="pfl-broker-file">{t.file}</label>
-      <input id="pfl-broker-file" type="file" accept=".csv,text/csv" className={field} onChange={event => { void load(event.target.files?.[0]); event.target.value=""; }} />
-      <p className="text-sm">{t.local}</p>
-      <a href="/pfl/IBKR-SYNTHETIC.csv" download className="inline-flex min-h-11 items-center text-sm font-semibold text-petrol underline">{locale === "es" ? "Descargar extracto de ejemplo (sintético)" : "Download sample statement (synthetic)"}</a>
-      {readError && <p role="alert" className="text-sm text-red-800">{t.readError}</p>}
-      {file && <>
-        <p role="status" className="break-words text-sm">{file} · {t.imported} {positions.length} / {trades.length}</p>
-        <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={synthetic} onChange={event => {edit();setSynthetic(event.target.checked);}} />{t.synthetic}</label>
-      </>}
-      {generic && <details open className="space-y-2">
-        <summary className="min-h-11 cursor-pointer py-2">{t.mapping}</summary>
-        <div className="grid gap-2 sm:grid-cols-2">
-          <label>{t.kind}<select className={field} value={mappingMode} onChange={event => {edit();setMappingMode(event.target.value as typeof mappingMode);}}>
-            <option value="positions">{t.position}</option><option value="operations">{t.operation}</option>
-          </select></label>
-          <label>{t.decimal}<select className={field} value={decimal} onChange={event => {edit();setDecimal(event.target.value as typeof decimal);}}>
-            <option value="dot">.</option><option value="comma">,</option>
-          </select></label>
-          {mappingFields.map(key => <label key={key}>{t[key]}<select className={field} value={mapping[key] ?? ""} onChange={event => {
-            edit();setMapping(current => ({...current,[key]:event.target.value ? Number(event.target.value) : undefined}));
-          }}><option value="">{t.select}</option>{generic.headers.map((name,i) => <option key={i} value={i}>{name || i + 1}</option>)}</select></label>)}
-        </div>
-        <button type="button" className={button} onClick={() => {
-          edit();const result = assignGenericCsv(generic.records,mapping,mappingMode,decimal,generic.broker);
-          adopt(result.positions,result.operations);
-        }}>{t.assign}</button>
-      </details>}
-      {ledgerIncomplete && <p className="text-sm">{locale === "es" ? "El extracto incluye movimientos adicionales. Utiliza sus posiciones valoradas para la composición." : "This statement contains additional movements. Use its marked positions for the composition."}</p>}
-      {positions.length > 0 && trades.length > 0 && <div className="flex flex-wrap gap-2">
-        <button type="button" aria-pressed={basis==="positions"} className={button} onClick={() => {edit();setBasis("positions");}}>{t.fromPositions}</button>
-        <button type="button" aria-pressed={basis==="operations"} disabled={ledgerIncomplete} className={button} onClick={() => {edit();setBasis("operations");}}>{t.fromOps}</button>
-      </div>}
-    </div>}
-    {(mode === "manual" || rows.length > 0) && <details open className={overview}>
-      <summary className="min-h-11 cursor-pointer py-2 font-semibold">{t.operation} · {rows.length}</summary>
-      <div role="region" aria-label={t.operation} tabIndex={0} className="overflow-auto">
-        <table className="w-full min-w-[51rem] text-sm">
-          <thead><tr><th scope="col">{t.kind}</th>{tradeColumns.map(([key,label]) => <th key={key} scope="col">{t[label]}</th>)}<th scope="col">{t.remove}</th></tr></thead>
-          <tbody>{rows.slice(offset,offset+25).map((row,index) => {
-            const i=offset+index;
-            return <tr key={i}>
-              <td><select aria-label={t.kind + " " + (i+1)} className={field} value={row.kind} onChange={event => editOp(i,{kind:event.target.value as OperationInput["kind"]})}>
-                <option value="">{t.empty}</option>{kinds.map(kind => <option key={kind} value={kind}>{t[kind]}</option>)}
-              </select></td>
-              {tradeColumns.map(([key,label]) => <td key={key}><input aria-label={t[label] + " " + (i+1)} className={field} value={row[key]}
-                disabled={["deposit","withdraw"].includes(row.kind) && ["asset","price","quantity","fee"].includes(key)}
-                onChange={event => editOp(i,{[key]:event.target.value})} /></td>)}
-              <td><button type="button" className={button} aria-label={t.remove + " " + (i+1)} onClick={() => {
-                edit();(mode==="manual" ? setManual:setTrades)(items=>items.filter((_,j)=>j!==i));setOffset(Math.min(offset,Math.max(0,25*Math.floor((rows.length-2)/25))));
-              }}>×</button></td>
-            </tr>;
-          })}</tbody>
-        </table>
-      </div>
-      <div className="mt-2 flex flex-wrap gap-2">
-        <button type="button" className={button} onClick={() => {edit();(mode==="manual" ? setManual:setTrades)(items=>[...items,{...emptyOperation}]);setOffset(25*Math.floor(rows.length/25));}}>{t.add}</button>
-        {rows.length > 25 && <>
-          <button type="button" disabled={!offset} className={button} onClick={() => setOffset(offset-25)}>{t.previous}</button>
-          <button type="button" disabled={offset+25>=rows.length} className={button} onClick={() => setOffset(offset+25)}>{t.next}</button>
-        </>}
-      </div>
-    </details>}
-    {(mode === "manual" || positions.length > 0 || trades.length > 0) && <>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label>{t.asOf}<input type="date" className={field} value={asOf} onChange={event => {
-          editPositions();setAsOf(event.target.value);setFx({});setQuotes({});
-          if (asOf) setPositions(rows=>rows.map(row=>row.date ? row : {...row,date:asOf}));
-        }} /></label>
-        <label>{t.report}<input className={field} value={report || (current.currencies.length === 1 ? current.currencies[0] : "")} maxLength={3}
-          onChange={event => {editPositions();setReport(event.target.value.toUpperCase());setFx({});}} /></label>
-        {current.currencies.filter(currency => currency !== current.reporting).map(currency => <label key={currency}>{t.fx} · {currency} → {current.reporting || "—"}
-          <input className={field} inputMode="decimal" value={fx[currency] ?? ""} onChange={event => {editPositions();setFx(current => ({...current,[currency]:event.target.value}));}} />
-        </label>)}
-      </div>
-      {useLedger && <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={complete} onChange={event => {edit();setComplete(event.target.checked);}} />{t.initial}</label>}
-      {!!valuedRows.length && <div className={overview}>
-        <h3 className="font-semibold">{t.quotes}</h3><p className="text-sm">{t.quotesHelp}</p>
-        <div role="region" aria-label={t.quotes} tabIndex={0} className="overflow-auto">
-          <table className="w-full min-w-[39rem] text-sm">
-            <thead><tr>{positionColumns.map(([key,label]) => <th key={key} scope="col">{t[label]}</th>)}</tr></thead>
-            <tbody>{valuedRows.slice(0,40).map((row,i) => <tr key={i}>{positionColumns.map(([key,label]) => {
-              const editable = !useLedger || (["price","marketValue"].includes(key) && !row.asset.startsWith("CASH."));
-              return <td key={key}>{editable ? <input aria-label={t[label] + " " + (i+1)} className={field} value={row[key] || (key==="date" ? asOf : "")}
-                onChange={event => {
-                  if (!useLedger) changePos(i,{[key]:event.target.value});
-                  else {edit();const id=row.asset + ":" + row.currency;setQuotes(current=>({...current,[id]:{...(current[id] ?? {price:"",marketValue:""}),[key]:event.target.value}}));}
-                }} /> : row[key] || asOf}</td>;
-            })}</tr>)}</tbody>
-          </table>
-        </div>
-      </div>}
-      {!useLedger && <div className="flex flex-wrap items-center gap-3">
-        <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={cashConfirmed} onChange={event => {edit();setCashConfirmed(event.target.checked);}} />{t.cashConfirmed}</label>
-        <button type="button" className={button} onClick={() => {
-          editPositions();setCashConfirmed(false);setPositions(currentRows=>[...currentRows,{...emptyPosition,asset:current.reporting ? "CASH."+current.reporting : "CASH.",currency:current.reporting,price:"1"}]);
-        }}>{t.addCash}</button>
-      </div>}
-      <button type="button" className={button} onClick={review}>{t.review}</button>
-      {submitted && !!errors.length && <ul role="alert" className="list-disc space-y-1 pl-5 text-sm text-red-800">{errors.slice(0,10).map((issue,i) =>
-        <li key={i}>{issue.row ? issue.row + " · " : ""}{t.errors[issue.code]}</li>)}</ul>}
-      <p className="text-sm text-muted">{t.unavailable}</p>
+      <input className={field} id="pfl-broker-file" type="file" accept=".csv,text/csv" onChange={event=>{void load(event.target.files?.[0]);event.target.value="";}}/>
+      <p className="text-sm">{t.local}</p><a className="inline-flex min-h-11 items-center text-sm font-semibold text-petrol underline" href="/pfl/IBKR-SYNTHETIC.csv" download>
+        {locale==="es"?"Descargar extracto de ejemplo (sintético)":"Download sample statement (synthetic)"}</a>
+      {(reading || file || readError) && <div><button type="button" className={button} data-pfl-intake-cancel="" onClick={clearFile}>{t.cancel}</button></div>}
+      {reading && <p role="status">{t.loading}</p>}{readError && <p role="alert">{t.readError}</p>}
+      {file && <><p className="break-all text-sm" role="status">{file}</p>
+        <label className={checkClass}><input type="checkbox" checked={synthetic} onChange={event=>{edit();setSynthetic(event.target.checked);}}/>{t.synthetic}</label></>}
+      {generic && <details open><summary className="min-h-11 cursor-pointer py-2">{t.mapping}</summary><div className="grid gap-2 sm:grid-cols-3">
+        <label>{t.kind}<select className={field} value={mappingMode} data-pfl-map-mode="" onChange={e=>setMappingOption(()=>setMappingMode(e.target.value as Mode))}>
+          <option value="positions">{t.position}</option><option value="operations">{t.operation}</option></select></label>
+        <label>{t.decimal}<select className={field} data-pfl-map-decimal="" value={decimal} onChange={e=>setMappingOption(()=>setDecimal(e.target.value as typeof decimal))}><option value="dot">.</option><option value="comma">,</option></select></label>
+        {fields.map(key=><label key={key}>{t[key]}<select className={field} data-pfl-mapping={key} value={mapping[key as keyof Mapping]??""}
+          onChange={e=>{const v=e.target.value;setMappingOption(()=>setMapping(m=>({...m,[key]:v?Number(v):undefined})));}}>
+          <option value="">{t.select}</option>{generic.headers.map((name,i)=><option key={i} value={i}>{name||i+1}</option>)}</select></label>)}</div>
+        <button type="button" className={button+" mt-2"} data-pfl-interpret-columns="" onClick={()=>{
+          edit();const parsed=assignGenericCsv(generic.records,mapping,mappingMode,decimal,generic.broker);adopt(parsed.positions,parsed.operations,parsed.audit,false);
+        }}>{t.assign}</button></details>}
+      {audit?.ledgerIncomplete && <p className="text-sm">{locale==="es"?"El registro de movimientos contiene partidas pendientes. Consulta el registro de interpretación.":"The transaction ledger has outstanding items. See the interpretation register."}</p>}
+      {positions.length>0 && trades.length>0 && <div className="flex flex-wrap gap-2">
+        <button type="button" className={button} aria-pressed={basis==="positions"} onClick={()=>{edit();setBasis("positions");}}>{t.fromPositions}</button>
+        <button type="button" className={button} aria-pressed={basis==="operations"} disabled={audit?.ledgerIncomplete} onClick={()=>{edit();setBasis("operations");}}>{t.fromOps}</button></div>}
+    </section>}
+    {isManual && <div><div className="flex flex-wrap gap-2" role="group" aria-label={t.operation}>{(["simple","complete"] as const).map(m=>
+      <button key={m} className={button} type="button" data-pfl-manual-mode={m} aria-pressed={manualMode===m} onClick={()=>{
+        if(manualMode!==m){edit();setManualMode(m);setQuotes({});setCashConfirmed(false);setComplete(false);}
+      }}>{m==="simple"?t.simple:t.full}</button>)}</div><p className="mt-2 text-sm">{simple?t.simpleHelp:t.fullHelp}</p></div>}
+    {form && <>
+      {useLedger && <section className={overview}><div className="flex flex-wrap gap-2">{(["zero","snapshot"] as const).map(method=>
+        <button key={method} type="button" data-pfl-opening-mode={method} className={button} aria-pressed={openingMode===method}
+          onClick={()=>{edit();setOpeningMode(method);setComplete(false);}}>{method==="zero"?t.zero:t.startSnapshot}</button>)}</div>
+        {openingMode==="snapshot" && <div className="mt-2 space-y-2"><h3 className="font-semibold">{t.opening}</h3>
+          <label>{t.openingDate}<input type="date" className={field} data-pfl-opening-date="" value={openingDate}
+            onChange={e=>{edit();setOpeningDate(e.target.value);setOpeningFx({});setComplete(false);}}/></label>
+          <PositionEditor t={t} rows={openingRows} asOf={openingDate} source="opening" change={(i,v)=>{edit();setOpeningRows(r=>replace(r,i,v));setComplete(false);}}
+            remove={i=>{edit();setOpeningRows(r=>r.filter((_,idx)=>idx!==i));setComplete(false);}}/>
+          <div className="flex flex-wrap gap-2"><button type="button" data-pfl-opening-add-position="" className={button} onClick={()=>{edit();setOpeningRows(r=>[...r,{...emptyPosition}]);setComplete(false);}}>{t.addPosition}</button>
+          <button type="button" data-pfl-opening-add-cash="" className={button} onClick={()=>{edit();setOpeningRows(r=>[...r,newCash(current.reporting)]);setComplete(false);}}>{t.addCash}</button></div>
+          {openingValue?.currencies.filter(c=>c!==current.reporting).map(c=><label key={c}>{t.fx} · {openingDate} · {c} → {current.reporting||"—"}
+            <input className={field} value={openingFx[c]??""} onChange={e=>{edit();setOpeningFx(v=>({...v,[c]:e.target.value}));}}/></label>)}
+          {!!openingValue?.errors.length && <p className="text-sm">{t.openingValuation}</p>}</div>}
+      </section>}
+      {(simple || useLedger) && <TradeEditor t={t} simple={simple} rows={simple?purchases:ops}
+        change={(i,patch)=>{edit();(simple?setPurchases:opsSetter)(r=>replace(r,i,patch));setOrderConfirmed(false);}}
+        add={()=>{edit();(simple?setPurchases:opsSetter)(r=>[...r,{...emptyOperation}]);setOrderConfirmed(false);}}
+        remove={i=>{edit();(simple?setPurchases:opsSetter)(r=>r.filter((_,idx)=>idx!==i));setOrderConfirmed(false);}}/>}
+      {useLedger && sameDay && <label className={checkClass}><input data-pfl-order-confirmed="" type="checkbox" checked={orderConfirmed} onChange={e=>{edit();setOrderConfirmed(e.target.checked);}}/>{t.dateOrder}</label>}
+      {useLedger && <label className={checkClass}><input data-pfl-ledger-complete="" type="checkbox" checked={complete} disabled={audit?.ledgerIncomplete} onChange={e=>{edit();setComplete(e.target.checked);}}/>{opening?t.initialConfirmed:t.initial}</label>}
+      {result && (result.pendingSettlement.length>0 || result.errors.some(issue=>issue.code==="financing")) && <section className={overview} data-pfl-settlement="">
+        <h3 className="font-semibold">{locale==="es"?"Efectivo disponible y liquidación":"Available cash and settlement"}</h3>
+        <ul className="text-sm">{[...result.availableCash].map(([currency,value])=><li key={currency}>{locale==="es"?"Disponible":"Available"} · {format.visible(value)} {currency}</li>)}
+          {result.pendingSettlement.map(item=><li key={item.line}>{locale==="es"?"Pendiente de liquidación":"Pending settlement"} · {item.date} · {format.visible(item.amount)} {item.currency}</li>)}</ul>
+      </section>}
+      <div className="grid gap-3 sm:grid-cols-2"><label>{t.asOf}<input data-pfl-as-of="" type="date" className={field} value={asOf}
+        readOnly={!!audit?.asOf} onChange={e=>{editPosition();setAsOf(e.target.value);setQuotes({});setFx({});}}/></label>
+        <label>{t.report}<input data-pfl-reporting="" className={field} value={report || (fullValue.currencies.length===1?fullValue.currencies[0]:"")} maxLength={3}
+          readOnly={!!audit?.baseCurrency} onChange={e=>{editPosition();setReport(e.target.value.toUpperCase());setFx({});setOpeningFx({});}}/></label>
+        {fullValue.currencies.filter(c=>c!==current.reporting).map(c=><label key={c}>{t.fx} · {c} → {current.reporting||"—"}
+          <input data-pfl-fx={c} className={field} value={fx[c]??""} onChange={e=>{editPosition();setFx(v=>({...v,[c]:e.target.value}));}}/></label>)}</div>
+      {(audit?.asOf || audit?.baseCurrency) && <p className="text-sm text-muted">{t.snapshotCut}</p>}
+      {simple && <section className={overview}><h3 className="font-semibold">{t.cashBalances}</h3>
+        {simpleCash.map((row,i)=><div className="grid grid-cols-2 items-end gap-2 sm:grid-cols-3" key={i}>
+          <label>{t.currency}<input className={field} data-pfl-simple-cash-currency="" value={row.currency} maxLength={3}
+            onChange={e=>{edit();setCashConfirmed(false);const c=e.target.value.toUpperCase();setSimpleCash(r=>replace(r,i,{currency:c,asset:"CASH."+c}));}}/></label>
+          <label>{t.balance}<input className={field} data-pfl-simple-cash="" value={row.quantity} onChange={e=>{
+            edit();setCashConfirmed(false);setSimpleCash(r=>replace(r,i,{quantity:e.target.value,marketValue:e.target.value}));}}/></label>
+          <button type="button" className={button} onClick={()=>{edit();setCashConfirmed(false);setSimpleCash(r=>r.filter((_,idx)=>idx!==i));}}>{t.remove}</button></div>)}
+        <button type="button" data-pfl-add-cash="" className={button+" mt-2"} onClick={()=>{edit();setCashConfirmed(false);setSimpleCash(r=>[...r,newCash(current.reporting)]);}}>{t.addCash}</button>
+      </section>}
+      {!!valuedRows.length && <section className={overview}><h3 className="font-semibold">{t.quotes}</h3><p className="text-sm">{t.quotesHelp}</p>
+        <PositionEditor t={t} rows={valuedRows} asOf={asOf} source={useLedger||simple?"derived":"broker"} change={(i,patch)=>{
+          editPosition();if(!useLedger && !simple){setPositions(r=>replace(r,i,patch));return;}
+          const row=valuedRows[i],key=row.asset+":"+row.currency;
+          setQuotes(r=>({...r,[key]:{...(r[key]??{price:statedMarks.get(key)??"",marketValue:""}),...patch}}));
+        }}/></section>}
+      {!useLedger && <div className="flex flex-wrap items-center gap-2"><label className={checkClass}>
+        <input data-pfl-cash-confirmed="" type="checkbox" checked={cashConfirmed} onChange={e=>{edit();setCashConfirmed(e.target.checked);}}/>{t.cashConfirmed}</label>
+        {!simple && <button type="button" data-pfl-add-cash="" className={button} onClick={()=>{editPosition();setCashConfirmed(false);setPositions(r=>[...r,newCash(current.reporting)]);}}>{t.addCash}</button>}</div>}
+      {audit && nav && <><IntakeEvidence locale={locale} audit={audit} nav={nav} currency={current.reporting} sha256={sha256} asOf={asOf}
+        synthetic={synthetic} positions={positions} operations={trades}/>
+        {audit.unsupportedAccount?<p role="alert">{t.mixed}</p>:<>
+          {nav.status==="NAV_UNAVAILABLE" && nav.completeEligible && <label className={checkClass}><input type="checkbox" data-pfl-no-nav="" checked={noNav}
+            onChange={e=>{onEdit();setSubmitted(false);setNoNav(e.target.checked);setPartial(false);}}/>{t.noNav}</label>}
+          {!nav.completeEligible && <p className="text-sm">{t.invalidComplete}</p>}
+          {canChoosePartial && <div className={overview}><label className={checkClass}><input type="checkbox" data-pfl-partial-analysis="" checked={partial}
+            onChange={e=>{onEdit();setSubmitted(false);setPartial(e.target.checked);setNoNav(false);}}/>{t.partial}</label>
+            <p className="mt-1 text-sm">{t.partialHelp}</p>{partial && <strong data-pfl-included-capital="">{t.included} · {format.visible(current.total)} {current.reporting}</strong>}</div>}
+        </>}</>}
+      <button type="button" className={button} data-pfl-review="" onClick={review}>{t.review}</button>
+      {submitted && (!!problems.length || (nav && !partialActive && (!nav.completeEligible || (nav.status==="NAV_UNAVAILABLE" && !noNav)))) &&
+        <ul className="list-disc space-y-1 pl-5 text-sm text-red-800" role="alert">{problems.slice(0,20).map((issue,i)=>
+          <li key={i}>{issue.row?issue.row+" · ":""}{t.errors[issue.code as keyof typeof t.errors]??t.errors.incomplete}</li>)}
+          {nav && !partialActive && !nav.completeEligible && <li>{t.invalidComplete}</li>}
+          {nav?.status==="NAV_UNAVAILABLE" && !partialActive && !noNav && <li>{t.missingAttestation}</li>}</ul>}
+      <p className="text-sm text-muted">{simple?t.unavailableSimple:t.unavailable}</p>
     </>}
   </div>;
 }

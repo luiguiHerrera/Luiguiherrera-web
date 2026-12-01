@@ -2,7 +2,9 @@ import { isIsoDate, type HistoryObservation, type ReplayWindowId } from "./engin
 import { previewPortfolio, sameDraft, type PortfolioDraft, type PortfolioPreview, type InputIssue } from "./holdings-input.ts";
 import type { HistoryIssue } from "./demo-data.ts";
 
-export type HistoryDataset = { rows: HistoryObservation[]; kind: "demo" | "local"; name: string };
+import type { LocalReceipt } from "./history-admission.ts";
+
+export type HistoryDataset = { rows: HistoryObservation[]; kind: "demo" | "local"; name: string; receipt?: LocalReceipt };
 export type Scenario = { shocks: Record<string, string>; multiplier: number; positionMultipliers?: Record<string, string>; lambda: number; applied: boolean };
 type Experiment = { operation: "remove" | "change"; selected: string; target: number };
 export type Session = {

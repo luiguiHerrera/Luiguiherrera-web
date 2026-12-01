@@ -1,0 +1,103 @@
+import { isIsoDate, type HistoryObservation } from "./engine.ts";
+import { HistoryImportError, parseHistoryCsv, MAX_HISTORY_BYTES } from "./demo-data.ts";
+import { HISTORY_BUNDLE_FORMAT } from "./history-bundle.ts";
+import type { InstrumentIdentity } from "./broker-types.ts";
+
+type HistoryIdentity = { isin?: string; conid?: string; exchange?: string; provider_id?: string; acquired_at?: string };
+export type SeriesIdentities = Record<string, HistoryIdentity>;
+export type LocalReceipt = { importedUtc: string; sha256: string; identities: SeriesIdentities };
+
+const identityHeaders = ["isin", "conid", "exchange", "provider_id", "acquired_at"] as const;
+function bad(field: string, row?: number): never {
+  throw new HistoryImportError("Invalid history metadata", {code: "metadata", field, row});
+}
+
+// Existing files use the frozen observation schema. Optional identity fields stay outside the engine.
+export function readHistoricalFile(input: string, json: boolean) {
+  if (new TextEncoder().encode(input).length > MAX_HISTORY_BYTES) throw new HistoryImportError("History size limit", {code:"limit"});
+  let csv = input;
+  if (json) {
+    let bundle;
+    try { bundle = JSON.parse(input); } catch { bad("format"); }
+    if (bundle?.format !== HISTORY_BUNDLE_FORMAT || typeof bundle.csv !== "string") bad("format");
+    csv = bundle.csv;
+  }
+  const lines = csv.replace(/^\uFEFF/, "").trimEnd().split(/\r?\n/);
+  const fields = lines[0].split(",").map(f=>f.trim().toLowerCase());
+  const identities: SeriesIdentities = Object.create(null);
+  if (!identityHeaders.some(f=>fields.includes(f))) return {rows: parseHistoryCsv(csv), identities};
+  if (new Set(fields).size !== fields.length) bad("header", 1);
+  const keep = fields.map((f,i)=>identityHeaders.some(k=>k===f) ? -1 : i).filter(i=>i>=0);
+  const basic = [keep.map(i=>fields[i]).join(",")];
+  const assetIndex = fields.indexOf("asset");
+  if (assetIndex<0) bad("asset",1);
+  for (let i=1;i<lines.length;i++) {
+    if (!lines[i].trim()) continue;
+    const values=lines[i].split(",").map(cell=>cell.trim());
+    if (values.length!==fields.length) bad("row",i+1);
+    const identity: HistoryIdentity={};
+    for (const key of identityHeaders) {
+      const field=values[fields.indexOf(key)];
+      if (!field) continue;
+      if (field.length>100 || (key==="isin" && !/^[A-Z]{2}[A-Z0-9]{9}\d$/.test(field)) ||
+        (key==="conid" && !/^\d+$/.test(field)) ||
+        (key==="acquired_at" && (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/.test(field) || !isIsoDate(field.slice(0,10)) || !Number.isFinite(Date.parse(field))))) bad(key,i+1);
+      identity[key]=field;
+    }
+    const asset=values[assetIndex].toUpperCase();
+    if (asset in identities && JSON.stringify(identity)!==JSON.stringify(identities[asset])) bad("identity",i+1);
+    identities[asset]=identity;
+    basic.push(keep.map(index=>values[index]).join(","));
+  }
+  return {rows:parseHistoryCsv(basic.join("\n")),identities};
+}
+
+export function evidenceAtCutoff(rows: readonly HistoryObservation[], cutoff: string) {
+  let latestAvailable: string | null = null;
+  let excluded = 0;
+  const eligible: HistoryObservation[] = [];
+  const valid=isIsoDate(cutoff);
+  for (const row of rows) {
+    if (latestAvailable===null || row.date>latestAvailable) latestAvailable=row.date;
+    if (valid && row.date<=cutoff) eligible.push(row);
+    else excluded++;
+  }
+  return { eligible, excluded, latestAvailable };
+}
+
+export function identityConflict(position: InstrumentIdentity | undefined, series: HistoryIdentity | undefined) {
+  if (!position || !series) return false;
+  return !!((position.isin && series.isin && position.isin!==series.isin) ||
+    (position.conid && series.conid && position.conid!==series.conid) ||
+    (position.exchange && series.exchange && position.exchange.toUpperCase()!==series.exchange.toUpperCase()));
+}
+
+export function matchingRows(rows: readonly HistoryObservation[], links: ReadonlyMap<string,string>) {
+  const brokerIds=new Map<string,string>();
+  for (const [asset,series] of links) {
+    if (!series || brokerIds.has(series)) return [];
+    brokerIds.set(series,asset);
+  }
+  return rows.flatMap(row=>{
+    const asset=brokerIds.get(row.assetId);
+    return asset ? [asset===row.assetId ? row : {...row,assetId:asset}] : [];
+  });
+}
+
+export function unambiguousLinks(
+  holdings: readonly (readonly [string, InstrumentIdentity | undefined])[],
+  rows: readonly HistoryObservation[], seriesIdentities: SeriesIdentities,
+) {
+  const sources=new Map(rows.map(row=>[row.assetId,row.currency]));
+  const links=new Map<string,string>();
+  for (const [asset,id] of holdings) {
+    if (!id) continue;
+    const matches=Object.entries(seriesIdentities).filter(([key,s])=>
+      sources.get(key)===id.currency && !identityConflict(id,s) &&
+      ((s.conid && s.conid===id.conid) || (s.isin && s.isin===id.isin && s.exchange && s.exchange===id.exchange)));
+    if (matches.length===1) links.set(asset,matches[0][0]);
+  }
+  const occurrences=new Map<string,number>();
+  for (const series of links.values()) occurrences.set(series,(occurrences.get(series)??0)+1);
+  return new Map([...links].filter(([,series])=>occurrences.get(series)===1));
+}

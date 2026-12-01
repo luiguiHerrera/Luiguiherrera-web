@@ -51,6 +51,19 @@ jobs:
           test "$(git rev-parse FETCH_HEAD)" = "32476dfbd36860e38b775d1c60e3a06280941705"
           git show FETCH_HEAD:lib/portfolio-fragility/engine.ts > "$RUNNER_TEMP/pfl-baseline-engine.ts"
           node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/portfolio-fragility-quantitative.mjs "$RUNNER_TEMP/pfl-oracle.jsonl" "$RUNNER_TEMP/pfl-baseline-engine.ts" "$RUNNER_TEMP/pfl-python.jsonl" | tee "$RUNNER_TEMP/pfl-quantitative/cross-language.json"
+      - name: Verify the independent Decimal accounting oracle and fail-closed controls
+        run: |
+          set -euo pipefail
+          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/portfolio-fragility-accounting-check.test.mjs
+          python -B scripts/portfolio-fragility-accounting-oracle.py "$RUNNER_TEMP/pfl-accounting.jsonl"
+          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/portfolio-fragility-accounting-check.mjs \
+            "$RUNNER_TEMP/pfl-accounting.jsonl" | tee "$RUNNER_TEMP/pfl-quantitative/accounting.json"
+      - name: Archive the exact synthetic accounting corpus
+        if: ${{ always() }}
+        run: |
+          if [ -f "$RUNNER_TEMP/pfl-accounting.jsonl" ]; then
+            gzip -n -c "$RUNNER_TEMP/pfl-accounting.jsonl" > "$RUNNER_TEMP/pfl-quantitative/accounting-corpus-SYNTHETIC.jsonl.gz"
+          fi
       - uses: actions/upload-artifact@v4
         if: ${{ always() }}
         with:

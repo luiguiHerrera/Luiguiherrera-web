@@ -1,19 +1,39 @@
 import { neumaierSum } from './engine.ts';
-import { recordedDate, validCurrency, type OperationInput } from './intake.ts';
+import { recordedDate, validCurrency, orderedOperations, readAmount, type OperationInput } from './intake.ts';
+import { isIsoDate } from './engine.ts';
 
-export type FundingEvent = { date: string; amount: number };
+export type FundingEvent = {
+  date: string;
+  amount: number;
+  time?: string;
+  timezone?: string;
+  sequence?: number;
+};
 export type AccountEvidence =
-  | { kind: 'IBKR_TWR'; start: string; end: string; currency: string; fraction: number }
-  | { kind: 'COMPLETE_LEDGER'; start: string; end: string; currency: string; endingValue: number; flows: FundingEvent[] };
+  | { kind: 'IBKR_TWR'; start: string; end: string; currency: string; fraction: number; account?: string }
+  | {
+      kind: 'COMPLETE_LEDGER';
+      start: string;
+      end: string;
+      currency: string;
+      endingValue: number;
+      flows: FundingEvent[];
+      initialBalance?: number;
+    };
 
 // A default Activity Statement can contain several distinct tables with the same section name.
 export function brokerPerformance(rows: readonly string[][]): AccountEvidence | null {
-  const periods = rows.filter(r => r[0] === 'Statement' && r[1] === 'Data' && r[2] === 'Period');
-  const accounts = rows.filter(r => r[0] === 'Account Information' && r[1] === 'Data' && r[2] === 'Account');
-  const currencies = rows.filter(r => r[0] === 'Account Information' && r[1] === 'Data' && r[2] === 'Base Currency');
+  const periods = rows.filter((r) => r[0] === 'Statement' && r[1] === 'Data' && r[2] === 'Period');
+  const accounts = rows.filter(
+    (r) => r[0] === 'Account Information' && r[1] === 'Data' && r[2] === 'Account',
+  );
+  const currencies = rows.filter(
+    (r) => r[0] === 'Account Information' && r[1] === 'Data' && r[2] === 'Base Currency',
+  );
   if (periods.length !== 1 || accounts.length > 1 || currencies.length !== 1) return null;
   const parts = (periods[0][3] ?? '').split(/\s+-\s+/);
-  const start = recordedDate(parts[0] ?? ''), end = recordedDate(parts.at(-1) ?? '');
+  const start = recordedDate(parts[0] ?? ''),
+    end = recordedDate(parts.at(-1) ?? '');
   const currency = currencies[0][3] ?? '';
   if (parts.length > 2 || !start || !end || end < start || !validCurrency(currency)) return null;
   let rateTable = false;
@@ -28,38 +48,127 @@ export function brokerPerformance(rows: readonly string[][]): AccountEvidence | 
     }
   }
   if (values.length !== 1 || !/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)\s*%?$/.test(values[0])) return null;
-  const fraction = Number(values[0].replace('%', '').trim()) / 100;
-  return Number.isFinite(fraction) && fraction >= -1 ? {kind:'IBKR_TWR',start,end,currency,fraction} : null;
+  const percent = readAmount(values[0].replace('%', '').trim());
+  if (percent === null) return null;
+  const fraction = percent / 100;
+  const account = accounts[0]?.[3]?.trim();
+  return Number.isFinite(fraction) && fraction >= -1 && (!percent || fraction !== 0)
+    ? { kind: 'IBKR_TWR', start, end, currency, fraction, ...(account ? { account } : {}) }
+    : null;
 }
 
-// The caller passes only a reconcilable, confirmed ledger starting at zero.
-export function ledgerPerformance(operations: readonly OperationInput[], currency: string, end: string, endingValue: number): AccountEvidence | null {
-  const ledger = operations.map(row => ({...row,date:recordedDate(row.date)})).sort((a,b) => a.date.localeCompare(b.date));
-  if (!ledger.length || ledger[0].kind !== 'deposit' || !Number.isFinite(endingValue) || endingValue < 0) return null;
+type PerformanceOptions = { opening?: { date: string; value: number }; orderConfirmed?: boolean };
+
+// Cross-currency external flows require a valuation-date conversion for each
+// flow. A closing statement FX rate cannot stand in for those conversions.
+export function ledgerPerformance(
+  operations: readonly OperationInput[],
+  currency: string,
+  end: string,
+  endingValue: number,
+  options: PerformanceOptions = {},
+): AccountEvidence | null {
+  if (!validCurrency(currency) || !isIsoDate(end) || !Number.isFinite(endingValue) || endingValue < 0)
+    return null;
+  const { dated, errors } = orderedOperations(operations, end, options.orderConfirmed);
+  const opening = options.opening;
+  if (
+    errors.length ||
+    (opening &&
+      (!isIsoDate(opening.date) ||
+        opening.date > end ||
+        !Number.isFinite(opening.value) ||
+        opening.value <= 0))
+  )
+    return null;
+  if (!opening && dated[0]?.row.kind !== 'deposit') return null;
   const flows: FundingEvent[] = [];
-  for (const row of ledger) {
+  for (const { row, date } of dated) {
+    if (opening && date < opening.date) return null;
     if (row.kind !== 'deposit' && row.kind !== 'withdraw') continue;
-    const amount = Number(row.amount);
-    if (!row.date || row.date > end || row.currency.trim().toUpperCase() !== currency || !Number.isFinite(amount) || amount <= 0) return null;
-    flows.push({date:row.date,amount:row.kind === 'deposit' ? amount : -amount});
+    const amount = readAmount(row.amount);
+    if (row.currency.trim().toUpperCase() !== currency || amount === null || amount <= 0) return null;
+    flows.push({
+      date,
+      amount: row.kind === 'deposit' ? amount : -amount,
+      ...(row.time ? { time: row.time } : {}),
+      ...(row.timezone ? { timezone: row.timezone } : {}),
+      ...(row.sequence !== undefined ? { sequence: row.sequence } : {}),
+    });
   }
-  return {kind:'COMPLETE_LEDGER',start:flows[0].date,end,currency,endingValue,flows};
+  return {
+    kind: 'COMPLETE_LEDGER',
+    start: opening?.date ?? flows[0].date,
+    end,
+    currency,
+    endingValue,
+    flows,
+    ...(opening ? { initialBalance: opening.value } : {}),
+  };
 }
 
-export function ledgerReturn(evidence: Extract<AccountEvidence, {kind:'COMPLETE_LEDGER'}>, before: readonly (number | null)[]) {
-  const net = neumaierSum(evidence.flows.map(flow => flow.amount));
+export type AccountPeriod = {
+  start: string;
+  end: string;
+  fraction: number;
+  closing: 'TOTAL_LOSS' | 'FULL_WITHDRAWAL' | 'PERIOD_END';
+};
+type LedgerResult = {
+  funding: number | null;
+  gain: number | null;
+  fraction: number | null;
+  periods?: AccountPeriod[];
+};
+
+export function ledgerReturn(
+  evidence: Extract<AccountEvidence, { kind: 'COMPLETE_LEDGER' }>,
+  before: readonly (number | null)[],
+): LedgerResult {
+  const net = neumaierSum(evidence.flows.map((flow) => flow.amount));
   const funding = Number.isFinite(net) ? net : null;
-  const difference = evidence.endingValue - net;
+  const difference = evidence.endingValue - (evidence.initialBalance ?? 0) - net;
   const gain = Number.isFinite(difference) ? difference : null;
-  let opening = evidence.flows[0].amount;
+  const result: LedgerResult = { funding, gain, fraction: null };
+  const periods: AccountPeriod[] = [];
+  let start = evidence.start;
+  let opening = evidence.initialBalance ?? evidence.flows[0]?.amount;
   let growth = 1;
-  for (let i = 1; i < evidence.flows.length; i++) {
-    const mark = before[i - 1];
-    if (mark == null || !Number.isFinite(mark) || mark < 0 || opening <= 0) return {funding,gain,fraction:null};
-    growth *= mark / opening;
-    opening = mark + evidence.flows[i].amount;
-    if (!Number.isFinite(opening) || opening <= 0) return {funding,gain,fraction:null};
+  if (!(opening > 0) || !Number.isFinite(opening)) return result;
+  const flows = evidence.initialBalance === undefined ? evidence.flows.slice(1) : evidence.flows;
+  function close(end: string, closing: AccountPeriod['closing']) {
+    if (!Number.isFinite(growth)) return;
+    periods.push({ start, end, fraction: growth - 1, closing });
+    result.periods = periods;
+    growth = 1;
   }
-  const fraction = growth * (evidence.endingValue / opening) - 1;
-  return {funding,gain,fraction:Number.isFinite(fraction) ? fraction : null};
+  function link(mark: number) {
+    const factor = mark / opening,
+      joined = growth * factor;
+    if (!Number.isFinite(factor) || !Number.isFinite(joined) || (mark > 0 && joined === 0)) return false;
+    growth = joined;
+    return true;
+  }
+  for (const [i, flow] of flows.entries()) {
+    const mark = before[i];
+    if (mark == null || !Number.isFinite(mark) || mark < 0) return result;
+    if (opening > 0) {
+      if (!link(mark)) return result;
+      if (mark === 0) close(flow.date, 'TOTAL_LOSS');
+    } else if (mark !== 0) return result; // No invested capital that could produce this mark.
+    const funded = mark + flow.amount;
+    if (!Number.isFinite(funded) || funded < 0) return result;
+    if (mark > 0 && funded === 0) close(flow.date, 'FULL_WITHDRAWAL');
+    if (mark === 0 && funded > 0) start = flow.date;
+    opening = funded;
+  }
+  if (
+    opening <= 0 ||
+    !Number.isFinite(evidence.endingValue) ||
+    evidence.endingValue < 0 ||
+    !link(evidence.endingValue)
+  )
+    return result;
+  if (periods.length) close(evidence.end, evidence.endingValue === 0 ? 'TOTAL_LOSS' : 'PERIOD_END');
+  else result.fraction = growth - 1;
+  return result;
 }

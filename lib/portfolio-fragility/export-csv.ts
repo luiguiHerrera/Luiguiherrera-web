@@ -11,6 +11,9 @@ export type ExportContext = {
   nature: "SYNTHETIC" | "USER_LOCAL" | "WEIGHTS_ONLY";
   portfolioNature?: "SYNTHETIC" | "WEIGHTS_ONLY" | "USER_LOCAL";
   hypothetical?: boolean;
+  analysisDate?: string;
+  historyOrigin?: string;
+  seriesEvidence?: ExportValue;
   currency?: string | null;
   basis?: string | null;
   frequency?: ExportValue;
@@ -50,6 +53,9 @@ export function contextualCsv(name: string, columns: readonly string[], rows: re
     pfl_candidate_status: "CANDIDATE",
     pfl_candidate_sha256: CANDIDATE_SHA256,
     pfl_conformance_sha256: CONFORMANCE_SHA256,
+    pfl_analysis_date: context.analysisDate ?? null,
+    pfl_history_origin: context.historyOrigin ?? null,
+    pfl_series_evidence: contextCell(context.seriesEvidence),
     pfl_result_nature: context.hypothetical ? "HYPOTHETICAL" : "DESCRIPTIVE",
     pfl_currency: context.currency ?? null,
     pfl_return_basis: context.basis ?? null,
