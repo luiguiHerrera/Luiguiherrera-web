@@ -94,7 +94,15 @@ export type BrokerFormat =
   | 'GENERIC_CSV';
 // Activity NAV and cash summary amounts use the reporting currency. An open-position
 // subtotal can instead describe one currency and/or one symbol within a provider class.
-export type BrokerClassScope = 'stock' | 'etf' | 'cash' | 'equity' | 'stocks_etfs' | 'positions' | 'net_assets' | 'unknown';
+export type BrokerClassScope =
+  | 'stock'
+  | 'etf'
+  | 'cash'
+  | 'equity'
+  | 'stocks_etfs'
+  | 'positions'
+  | 'net_assets'
+  | 'unknown';
 export type BrokerClassControl = {
   line: number;
   section: string;

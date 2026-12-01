@@ -172,16 +172,35 @@ test('a changed class or an erased source identity cannot be used to repair an i
 });
 
 test('current long and short columns must reconcile independently even when every net NAV subtotal matches', () => {
-  const gross = sample.replace('Prior Total,Current Total','Prior Total,Current Long,Current Short,Current Total')
-    .replace('Cash,100,100','Cash,100,100,0,100').replace('Stock,900,1000','Stock,900,1100,-100,1000')
-    .replace('Total,1000,1100','Total,1000,1200,-100,1100');
+  const gross = sample
+    .replace('Prior Total,Current Total', 'Prior Total,Current Long,Current Short,Current Total')
+    .replace('Cash,100,100', 'Cash,100,100,0,100')
+    .replace('Stock,900,1000', 'Stock,900,1100,-100,1000')
+    .replace('Total,1000,1100', 'Total,1000,1200,-100,1100');
   const b = balance(gross);
-  assert.equal(b.navStatus,'RECONCILED'); assert.equal(b.status,'DIFFERENCE');
-  assert.deepEqual(b.classControls.filter(c=>c.scope==='stock').map(c=>[c.field,c.difference]),[['Current Total',0],['Current Long',100],['Current Short',-100]]);
-  assert.deepEqual(b.classControls.filter(c=>c.scope==='net_assets').map(c=>c.difference),[100,-100]);
-  const parsed = interpretBrokerCsv(readBrokerCsv(gross)); assert.equal(parsed.kind,'ibkr');
-  assert.equal(new Set(parsed.audit.rows.map(r=>r.line)).size,parsed.audit.rows.length);
-  const clean=gross.replace('Stock,900,1100,-100','Stock,900,1000,0').replace('Total,1000,1200,-100','Total,1000,1100,0');
-  assert.equal(balance(clean).status,'RECONCILED');
-  assert.equal(balance(clean.replace('Stock,900,1000,0,1000','Stock,900,1000,,1000')).completeEligible,false);
+  assert.equal(b.navStatus, 'RECONCILED');
+  assert.equal(b.status, 'DIFFERENCE');
+  assert.deepEqual(
+    b.classControls.filter((c) => c.scope === 'stock').map((c) => [c.field, c.difference]),
+    [
+      ['Current Total', 0],
+      ['Current Long', 100],
+      ['Current Short', -100],
+    ],
+  );
+  assert.deepEqual(
+    b.classControls.filter((c) => c.scope === 'net_assets').map((c) => c.difference),
+    [100, -100],
+  );
+  const parsed = interpretBrokerCsv(readBrokerCsv(gross));
+  assert.equal(parsed.kind, 'ibkr');
+  assert.equal(new Set(parsed.audit.rows.map((r) => r.line)).size, parsed.audit.rows.length);
+  const clean = gross
+    .replace('Stock,900,1100,-100', 'Stock,900,1000,0')
+    .replace('Total,1000,1200,-100', 'Total,1000,1100,0');
+  assert.equal(balance(clean).status, 'RECONCILED');
+  assert.equal(
+    balance(clean.replace('Stock,900,1000,0,1000', 'Stock,900,1000,,1000')).completeEligible,
+    false,
+  );
 });

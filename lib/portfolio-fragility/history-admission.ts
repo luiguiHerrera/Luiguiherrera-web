@@ -3,7 +3,7 @@ import { HistoryImportError, parseHistoryCsv, MAX_HISTORY_BYTES } from "./demo-d
 import { HISTORY_BUNDLE_FORMAT } from "./history-bundle.ts";
 import type { InstrumentIdentity } from "./broker-types.ts";
 
-type HistoryIdentity = { isin?: string; conid?: string; exchange?: string; provider_id?: string; acquired_at?: string };
+type HistoryIdentity = { asset_class?:string; isin?: string; conid?: string; exchange?: string; provider_id?: string; acquired_at?: string };
 export type SeriesIdentities = Record<string, HistoryIdentity>;
 export type HistoryInputEvidence = {
   sha256: string; bytes: number; input: "FILE" | "PASTED_UTF8"; importedUtc: string;
@@ -32,7 +32,7 @@ export function publicListingMatch(asset:string, position:InstrumentIdentity | u
   return !!((position.conid && position.conid===listed.conid) || (position.isin && position.isin===listed.isin) || position.ticker===series);
 }
 
-const identityHeaders = ["isin", "conid", "exchange", "provider_id", "acquired_at"] as const;
+const identityHeaders = ["isin", "conid", "exchange", "provider_id", "acquired_at", "asset_class"] as const;
 function bad(field: string, row?: number): never {
   throw new HistoryImportError("Invalid history metadata", {code: "metadata", field, row});
 }
@@ -55,6 +55,7 @@ export function readHistoricalFile(input: string, json: boolean) {
   const keep = fields.map((f,i)=>identityHeaders.some(k=>k===f) ? -1 : i).filter(i=>i>=0);
   const basic = [keep.map(i=>fields[i]).join(",")];
   const assetIndex = fields.indexOf("asset");
+  const dateIndex = fields.indexOf("date");
   if (assetIndex<0) bad("asset",1);
   for (let i=1;i<lines.length;i++) {
     if (!lines[i].trim()) continue;
@@ -69,12 +70,28 @@ export function readHistoricalFile(input: string, json: boolean) {
         (key==="acquired_at" && (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/.test(field) || !isIsoDate(field.slice(0,10)) || !Number.isFinite(Date.parse(field))))) bad(key,i+1);
       identity[key]=field;
     }
+    if (identity.acquired_at && dateIndex>=0 && values[dateIndex]>identity.acquired_at.slice(0,10)) bad("acquired_at",i+1);
     const asset=values[assetIndex].toUpperCase();
     if (asset in identities && JSON.stringify(identity)!==JSON.stringify(identities[asset])) bad("identity",i+1);
     identities[asset]=identity;
     basic.push(keep.map(index=>values[index]).join(","));
   }
   return {rows:parseHistoryCsv(basic.join("\n")),identities};
+}
+
+// The local read time is not a provider vintage. Older formats can leave acquisition unspecified.
+export function localVintageAtCutoff(receipt: LocalReceipt | undefined, series: readonly string[], cutoff: string) {
+  const dates=new Map<string,string>();
+  const record=(key:string,date:string|undefined)=>{
+    if (date && isIsoDate(date) && date>(dates.get(key)??"")) dates.set(key,date);
+  };
+  if (receipt && !receipt.publicSource) {
+    for (const [asset,id] of Object.entries(receipt.identities)) record(asset,id.acquired_at?.slice(0,10));
+    for (const input of receipt.inputs??[]) for (const asset of input.assets) record(asset,input.declaredAcquisitionDate);
+  }
+  const blocked=new Map([...dates].filter(([,date])=>date>cutoff));
+  const unknown=receipt && !receipt.publicSource ? series.filter(key=>!dates.has(key)) : [];
+  return {blocked,unknown,dates};
 }
 
 export function evidenceAtCutoff(rows: readonly HistoryObservation[], cutoff: string) {
@@ -135,11 +152,23 @@ export function unambiguousLinks(
 }
 
 // A local assertion cannot promote a known provider-native profile into the frozen return-basis contract.
-export function incompatibleNativeSource(row:HistoryObservation, identity?:InstrumentIdentity) {
+export function incompatibleNativeSource(row:HistoryObservation, identity?:InstrumentIdentity, series?:HistoryIdentity, originalSeriesId?:string) {
   const declaration=row.source+" "+row.provenance;
-  const nativeYahoo=/pfl-yahoo-adjusted-source\/|YAHOO_ADJUSTED_RETURN_LEVEL|(?:yahoo|yfinance).{0,35}adj(?:usted)?[ _.-]?close/i.test(declaration);
-  const knownSpot=/^(crypto|cryptocurrency|cryptocurrencies|digital assets?)$/i.test(identity?.assetClass ?? "");
-  const coinbaseSpot=/pfl-coinbase-source\/|coinbase/i.test(declaration) &&
-    /(^|[^a-z0-9])(BTC|ETH|XBT)([-/:.]?(USD|USDC|EUR))?($|[^a-z0-9])/i.test([row.assetId,identity?.providerId,declaration].join(" "));
-  return nativeYahoo ? "NATIVE_ADJUSTED_LEVEL" : knownSpot || coinbaseSpot ? "UNQUALIFIED_SPOT_GRID" : null;
+  const basisText=(declaration+" "+(series?.provider_id??"")+" "+(originalSeriesId??"")).normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[_()\[\]-]/g," ").replace(/\s+/g," ");
+  if (/\btot return index net dvds\b|\bnet (?:of (?:withholding )?tax(?:es)?|total return|dividends?|dvds)\b|\b(?:total return|rendimiento total|retorno total) (?:index )?net(?:o)?\b|\b(?:after tax|neto de (?:impuestos|retenciones))\b|(?:^|\s)NTR(?:$|\s)/i.test(basisText)) return "INCOMPATIBLE_RETURN_CONVENTION";
+  if (/\b(?:NAV|net asset value|valor liquidativo) (?:based|return|total return|per share|por participacion|con dividendos)\b|\b(?:total return|rendimiento total|retorno total) (?:index |level )?(?:at |on |de |del |sobre )?(?:NAV|net asset value|valor liquidativo)\b/i.test(basisText)) return "INCOMPATIBLE_RETURN_CONVENTION";
+  if (/pfl-yahoo-adjusted-source\/|YAHOO_ADJUSTED_RETURN_LEVEL|(?:yahoo|yfinance).{0,35}adj(?:usted)?[ _.-]?close/i.test(declaration)) return "NATIVE_ADJUSTED_LEVEL";
+  const spotClass=/^(?:crypto|cryptocurrency|cryptocurrencies|digital assets?|spot|crypto spot)$/i;
+  if ([identity?.assetClass,series?.asset_class].some(s=>s && spotClass.test(s))) return "UNQUALIFIED_SPOT_GRID";
+  const ids=[row.assetId,originalSeriesId,identity?.ticker,identity?.providerId,series?.provider_id].filter((s):s is string=>!!s);
+  // A quoted spot pair is distinct from a listed security whose exchange ticker happens to be BTC or ETH.
+  const quotedPair=/(?:^|[^a-z0-9])(?:BTC|XBT|ETH)[-/:._]?(?:USD|USDC|USDT|EUR|GBP|JPY)(?:$|[^a-z0-9])/i;
+  if (ids.some(s=>quotedPair.test(s)) || (/pfl-coinbase-source\/|coinbase/i.test(declaration) && /(?:^|[^a-z0-9])(?:BTC|ETH|XBT)(?:$|[^a-z0-9])/i.test([...ids,declaration].join(" ")))) return "UNQUALIFIED_SPOT_GRID";
+  if (!ids.some(s=>/^(?:BTC|ETH|XBT|BITCOIN|ETHEREUM)$/i.test(s))) return null;
+  const listedClass=/^(?:ETF|ETP|STK|stocks?|equity|equities|fund|exchange[- ]traded (?:fund|product))$/i;
+  const documentedListing=(symbolClass:string|undefined,isin:string|undefined,venue:string|undefined)=>
+    !!symbolClass && listedClass.test(symbolClass) && !!isin && /^[A-Z]{2}[A-Z0-9]{9}\d$/.test(isin) &&
+      !!venue?.trim() && !/^(?:smart|coinbase|binance|crypto|spot|unknown)$/i.test(venue);
+  if (documentedListing(identity?.assetClass,identity?.isin,identity?.exchange) || documentedListing(series?.asset_class,series?.isin,series?.exchange)) return null;
+  return "AMBIGUOUS_SPOT_OR_LISTED_PRODUCT";
 }

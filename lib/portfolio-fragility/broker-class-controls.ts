@@ -36,7 +36,8 @@ export type ClassCheck = Pick<
   | 'currency'
   | 'native'
   | 'symbol'
-  | 'side' | 'field'
+  | 'side'
+  | 'field'
   | 'duplicateOf'
   | 'isin'
   | 'conid'
@@ -137,7 +138,8 @@ export function reconcileClasses(
         !members.length &&
         relevant.some((p) => ['stock', 'etf'].includes(p.scope))) ||
       (control.scope === 'stock' && relevant.some((p) => p.scope === 'etf') && !overlapping('etf')) ||
-      (control.scope !== 'positions' && control.scope !== 'net_assets' &&
+      (control.scope !== 'positions' &&
+        control.scope !== 'net_assets' &&
         control.scope !== 'cash' &&
         relevant.some((p) => p.scope === 'unknown'))
     ) {
@@ -148,11 +150,17 @@ export function reconcileClasses(
       return result;
     const declared = sourceMoneyTerm(control.raw, control.currency);
     if (!declared) return result;
-    if (control.scope === 'net_assets' && audit.adjustments.some(a=>a.value !== 0)) return result;
-    const sideTerms = terms.filter((d): d is BrokerClassDetail => !!d && (control.side === 'net' ||
-      (control.side === 'long' ? d.native.amount.coefficient > BigInt(0) : d.native.amount.coefficient < BigInt(0))));
-    const actual = sumMoney(sideTerms.map(d=>control.native ? d.native : d.converted));
-    result.detailLines = sideTerms.map(d=>d.line).filter(Boolean);
+    if (control.scope === 'net_assets' && audit.adjustments.some((a) => a.value !== 0)) return result;
+    const sideTerms = terms.filter(
+      (d): d is BrokerClassDetail =>
+        !!d &&
+        (control.side === 'net' ||
+          (control.side === 'long'
+            ? d.native.amount.coefficient > BigInt(0)
+            : d.native.amount.coefficient < BigInt(0))),
+    );
+    const actual = sumMoney(sideTerms.map((d) => (control.native ? d.native : d.converted)));
+    result.detailLines = sideTerms.map((d) => d.line).filter(Boolean);
     const cmp = compareMoney(actual, declared, control.currency);
     if (!cmp.available) return result;
     const status = cmp.match ? 'MATCH' : 'DIFFERENCE';

@@ -656,6 +656,9 @@ export async function publicHistory(page, {origin, capturePrefix, exportCsv}) {
   await section.locator('[data-pfl-public-vintage="eligible"]').waitFor();
   const confirm = page.locator('#pfl-accept-history-mapping');
   assert.equal(await confirm.isEnabled(), false, 'unconfirmed tickers were bound automatically');
+  const choices = page.locator('[data-pfl-history-map="GLD"] option');
+  assert.deepEqual((await choices.evaluateAll(options => options.map(o => o.value).filter(Boolean))).sort(), ['EWJ','FXI','GLD','SPY','TLT']);
+  assert.equal(await page.locator('[data-pfl-history-map="GLD"] option[value="SPY"]').isDisabled(), true, 'a SPY series could be assigned to GLD by ticker');
   for (const ticker of ['GLD','TLT']) {
     const select = page.locator(`[data-pfl-history-map="${ticker}"]`);
     assert.equal(await select.inputValue(), '');

@@ -365,7 +365,12 @@ export function IntakeEvidence({
                     </thead>
                     <tbody>
                       {nav.classControls.map((c) => (
-                        <tr key={`${c.line}-${c.field}-${c.side}`} data-line={c.line} data-side={c.side} data-status={c.status}>
+                        <tr
+                          key={`${c.line}-${c.field}-${c.side}`}
+                          data-line={c.line}
+                          data-side={c.side}
+                          data-status={c.status}
+                        >
                           <th scope="row" className="px-2 text-left font-normal">
                             {c.label || t.empty} · {c.currency}
                             <small className="block">
@@ -435,7 +440,9 @@ export function IntakeEvidence({
                         'detail_rows',
                         'duplicate_of',
                         'currency_scope',
-                        'side', 'source_field', 'provider_symbol',
+                        'side',
+                        'source_field',
+                        'provider_symbol',
                         'conid',
                         'isin',
                         'exchange',
@@ -456,7 +463,9 @@ export function IntakeEvidence({
                         c.detailLines.join('|'),
                         c.duplicateOf ?? null,
                         c.native ? 'NATIVE_CURRENCY' : 'BASE_CURRENCY',
-                        c.side, c.field, c.symbol,
+                        c.side,
+                        c.field,
+                        c.symbol,
                         c.conid,
                         c.isin,
                         c.exchange,

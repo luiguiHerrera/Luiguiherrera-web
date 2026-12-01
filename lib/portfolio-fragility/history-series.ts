@@ -8,7 +8,7 @@ import type { HistoryDataset } from "./session.ts";
 export type SeriesEntry = {
   asset: string; providerId: string; source: string; reference: string; currency: string;
   calendar: "" | "WEEKDAYS" | "EVERY_DAY"; closures: string; confirmed: boolean; synthetic: boolean;
-  isin: string; exchange: string; conid: string; acquired: string;
+  isin: string; exchange: string; conid: string; acquired: string; assetClass?:string;
   dateOrder: "ISO" | "DMY" | "MDY"; decimal: "dot" | "comma";
 };
 export type SeriesProblem = "columns" | "basis" | "date" | "value" | "duplicate" | "evidence" | "identity" | "currency" | "calendar" | "limit" | "read";
@@ -22,7 +22,7 @@ const fieldKey = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g,""
 // Only explicit index LEVEL fields are accepted. A price, daily return or account index needs a different authority.
 const dateFields = new Set(["date","fecha","valuationdate","fechadevaloracion","asofdate"]);
 const levelFields = new Set(["totalreturnindex","totalreturnlevel","totalreturnindexlevel","indicederetornototal",
-  "niveldelindicederetornototal","nivelderetornototal","indicederentabilidadtotal","totreturnindexgrossdvds","totreturnindexnetdvds","ri"]);
+  "niveldelindicederetornototal","nivelderetornototal","indicederentabilidadtotal","totreturnindexgrossdvds","ri"]);
 function sourceDate(s: string, order: SeriesEntry["dateOrder"]) {
   if (order === "ISO") return isIsoDate(s) ? s : null;
   const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s);
@@ -36,7 +36,7 @@ export function importSeriesColumns(input: string, entry: SeriesEntry, position?
   if (!entry.confirmed || [entry.source,entry.reference,entry.providerId].some(s => !s.trim() || s.length > 200 || /[\r\n]/.test(s))) fail("evidence");
   if (entry.acquired && (!isIsoDate(entry.acquired) || entry.acquired > new Date().toISOString().slice(0,10))) fail("date");
   const currency = entry.currency.trim().toUpperCase();
-  const identity = {provider_id:entry.providerId.trim(),isin:entry.isin.trim().toUpperCase(),exchange:entry.exchange.trim().toUpperCase(),conid:entry.conid.trim()};
+  const identity = {asset_class:entry.assetClass?.trim(),provider_id:entry.providerId.trim(),isin:entry.isin.trim().toUpperCase(),exchange:entry.exchange.trim().toUpperCase(),conid:entry.conid.trim()};
   if ((identity.isin && !/^[A-Z]{2}[A-Z0-9]{9}\d$/.test(identity.isin)) || (identity.conid && !/^\d{1,30}$/.test(identity.conid)) ||
       identity.exchange.length > 100 || identityConflict(position,identity)) fail("identity");
   if (position?.currency && position.currency !== currency) fail("currency");
@@ -78,7 +78,8 @@ export function importSeriesColumns(input: string, entry: SeriesEntry, position?
   const provenance=entry.reference.trim();
   const rows=parsed.map(row=>({...row,source,provenance,calendar:entry.calendar||undefined,
     frequency:entry.calendar?"DAILY" as const:undefined,closedDates:closures}));
-  if (incompatibleNativeSource(rows[0],position)) fail("basis");
+  const nativeIssue=incompatibleNativeSource(rows[0],position,identity);
+  if (nativeIssue) fail(nativeIssue==="AMBIGUOUS_SPOT_OR_LISTED_PRODUCT"?"identity":"basis");
   return {rows,identity,dateField:header[dateCol],levelField:header[levelCol]};
 }
 

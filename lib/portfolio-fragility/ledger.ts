@@ -200,7 +200,9 @@ function trade(row: OperationInput) {
   const quantity = units ?? (price && gross ? exactQuotient(gross, price) : null);
   const paid = gross ?? (price && quantity ? multiply(price, quantity) : null);
   if (!positive(quantity) || !positive(paid) || !representable(paid)) return null;
-  if (price && units && gross && !assessedMark(units, row.price, row.amount, symbol(row.currency))) return null;
+  const currency = symbol(row.currency);
+  if (currency && !moneyRepresentable(paid, currency)) return null;
+  if (price && units && gross && !assessedMark(units, row.price, row.amount, currency)) return null;
   const unitPrice = price ?? readDecimal(String(asNumber(paid) / asNumber(quantity)));
   if (!positive(unitPrice)) return null;
   return { quantity, gross: paid, price: unitPrice };
@@ -308,6 +310,7 @@ export function reconstructLedger(
         if (
           !val ||
           val.coefficient < zero.coefficient ||
+          !moneyRepresentable(val, currency) ||
           (q && asNumber(q) !== asNumber(val)) ||
           (entry.price.trim() && readAmount(entry.price) !== 1)
         )
@@ -332,8 +335,8 @@ export function reconstructLedger(
   ]
     .sort()
     .reverse();
-  const classifyBalance = (balance: Decimal, line: number) => {
-    if (!representable(balance)) errors.push({ row: line, code: 'precision' });
+  const classifyBalance = (balance: Decimal, currency: string, line: number) => {
+    if (!moneyRepresentable(balance, currency)) errors.push({ row: line, code: 'precision' });
     else if (balance.coefficient < zero.coefficient) errors.push({ row: line, code: 'financing' });
   };
   function settleThrough(date: string) {
@@ -344,7 +347,7 @@ export function reconstructLedger(
       for (const due of settlements.get(dueDate) ?? []) {
         const balance = add(available.get(due.currency) ?? zero, due.amount);
         available.set(due.currency, balance);
-        classifyBalance(balance, due.line);
+        classifyBalance(balance, due.currency, due.line);
       }
       settlements.delete(dueDate);
     }
@@ -408,11 +411,11 @@ export function reconstructLedger(
     for (const [ccy, delta] of changes) {
       const balance = add(balances.get(ccy) ?? zero, delta);
       balances.set(ccy, balance);
-      if (!representable(balance)) fail('precision');
+      if (!moneyRepresentable(balance, ccy)) fail('precision');
       const availableChange = pending && ccy === currency ? add(delta, negate(pending)) : delta;
       const settled = add(available.get(ccy) ?? zero, availableChange);
       available.set(ccy, settled);
-      classifyBalance(settled, i + 1);
+      classifyBalance(settled, ccy, i + 1);
     }
   }
   settleThrough(asOf);
@@ -444,7 +447,7 @@ function positionMark(row: PositionInput) {
     ? moneyTerm(row.marketValue || row.quantity, symbol(row.currency))
     : assessedMark(q, row.price, row.marketValue, symbol(row.currency));
   const marketValue = term?.amount;
-  if (!marketValue || (q && positive(q) !== positive(marketValue))) return null;
+  if (!marketValue || !moneyRepresentable(marketValue, symbol(row.currency)) || (q && positive(q) !== positive(marketValue))) return null;
   return { q, price, marketValue };
 }
 export function valueCurrentPositions(

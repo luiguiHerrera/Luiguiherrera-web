@@ -14,3 +14,8 @@ Las otras entradas afectadas en el árbol original eran dependientes sin aviso p
 El cambio solo modifica el lockfile. Las pruebas del sitio, el verificador de dependencias de CI y los protocolos independientes conservan su configuración. Para reproducir el inventario, ejecutar `npm ci`, `npm audit --json`, `npm audit --omit=dev --json` y `npm ls uuid minimatch baseline-browser-mapping postcss-selector-parser --all` en la revisión indicada.
 
 [Baseline Browser Mapping](https://github.com/advisories/GHSA-w5vr-8v7q-w6rv) · [PostCSS](https://github.com/advisories/GHSA-rj75-hqrm-r3gf) · [minimatch](https://github.com/advisories/GHSA-g3hv-75wg-m249) · [uuid](https://github.com/advisories/GHSA-w5hq-g745-h8pq)
+
+
+## Revisión sobre la base de producción ff0debce
+
+El 1 de diciembre se repitió la auditoría con el árbol completo y con el de producción. Hay dos entradas moderadas (ExcelJS y su dependencia uuid) asociadas al mismo aviso. El árbol de PFL no usa ExcelJS; en el código instalado de esa biblioteca las llamadas encontradas corresponden a uuid v4 sin búfer. La revisión de cierre conserva el lockfile y no fuerza una actualización fuera del rango declarado. El trabajo Chromium archiva ambos informes de npm del commit de entrega. Una base de avisos cambiante puede producir cifras diferentes en otra fecha.

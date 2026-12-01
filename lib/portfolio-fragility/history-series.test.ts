@@ -54,3 +54,50 @@ test("files append atomically with original byte hashes, stable evidence, analys
   await assert.rejects(collectLocalSeries(first,encode("\uFEFF"+table),"FILE",{...entry,asset:"DEF",providerId:"another"},undefined,stamp,"Local"));
   await assert.rejects(collectLocalSeries(first,encode(next),"FILE",{...entry,asset:"DEF"},undefined,stamp,"Local"));
 });
+
+test("guided and advanced imports share the ambiguity gate for a BTC ticker and distinguish a listed trust from spot",async()=>{
+  const {incompatibleNativeSource}=await import("./history-admission.ts");
+  const {rows}=importSeriesColumns(table,{...entry,asset:"other"});
+  const spotRow={...rows[0],assetId:"BTC",source:"Private local generic service",provenance:"User-labelled weekday index"};
+  assert.equal(incompatibleNativeSource(spotRow),"AMBIGUOUS_SPOT_OR_LISTED_PRODUCT");
+  assert.throws(()=>importSeriesColumns(table,{...entry,asset:"BTC"}),(e:unknown)=>e instanceof SeriesInputError && e.code==="identity");
+  assert.equal(incompatibleNativeSource({...spotRow,assetId:"ETH-USD"}),"UNQUALIFIED_SPOT_GRID");
+  assert.equal(incompatibleNativeSource({...spotRow,assetId:"CUSTOM"},undefined,undefined,"ETH-USD"),"UNQUALIFIED_SPOT_GRID");
+  assert.equal(incompatibleNativeSource({...spotRow,assetId:"CUSTOM"},undefined,undefined,"ETH"),"AMBIGUOUS_SPOT_OR_LISTED_PRODUCT");
+  // Grayscale Bitcoin Mini Trust ETF shares have ticker BTC on NYSE Arca, separately from bitcoin spot.
+  const listed={isin:"US3899302075",exchange:"ARCX",asset_class:"ETF",provider_id:"BTC.ARCX"};
+  const csv="date,asset,value,currency,return_basis,isin,exchange,asset_class,provider_id\n2026-01-02,BTC,100,USD,TOTAL_RETURN,"+
+    [listed.isin,listed.exchange,listed.asset_class,listed.provider_id].join(",");
+  const advanced=readHistoricalFile(csv,false);
+  assert.equal(incompatibleNativeSource(advanced.rows[0],undefined,advanced.identities.BTC),null);
+  const local=importSeriesColumns(table,{...entry,asset:"BTC",assetClass:"ETF",isin:listed.isin,exchange:listed.exchange,providerId:listed.provider_id});
+  assert.equal(incompatibleNativeSource(local.rows[0],undefined,local.identity),null);
+  assert.equal(incompatibleNativeSource(advanced.rows[0],undefined,{...listed,asset_class:"Crypto"}),"UNQUALIFIED_SPOT_GRID");
+  assert.equal(incompatibleNativeSource(advanced.rows[0],undefined,{...listed,provider_id:"BTC/USD"}),"UNQUALIFIED_SPOT_GRID");
+  assert.equal(incompatibleNativeSource(advanced.rows[0],undefined,{...listed,exchange:"SMART"}),"AMBIGUOUS_SPOT_OR_LISTED_PRODUCT");
+});
+
+test("net withholding, NAV return and gross market-price return are distinct field conventions",async()=>{
+  const {incompatibleNativeSource}=await import("./history-admission.ts");
+  const gross=importSeriesColumns(table.replace("Total Return Index","TOT_RETURN_INDEX_GROSS_DVDS"),entry);
+  assert.throws(()=>importSeriesColumns(table.replace("Total Return Index","TOT_RETURN_INDEX_NET_DVDS"),entry));
+  assert.equal(incompatibleNativeSource(gross.rows[0]),null);
+  for(const reference of ["TOT_RETURN_INDEX_NET_DVDS","net-of-tax return","NAV-based TRI","Total Return Index (NAV)","Retorno total sobre valor liquidativo"]){
+    assert.throws(()=>importSeriesColumns(table,{...entry,reference}), (e:unknown)=>e instanceof SeriesInputError && e.code==="basis");
+    const advanced=readHistoricalFile("date,asset,value,currency,return_basis,provenance\n2026-01-02,ABC,100,USD,TOTAL_RETURN,"+reference,false);
+    assert.equal(incompatibleNativeSource(advanced.rows[0]),"INCOMPATIBLE_RETURN_CONVENTION",reference);
+  }
+});
+test("local declared acquisition cutoff applies to each input; the date of reading never supplies a vintage",async()=>{
+  const {localVintageAtCutoff}=await import("./history-admission.ts");
+  const stamp="2026-12-01T10:00:00Z";
+  const guided=await collectLocalSeries(null,encode(table),"FILE",{...entry,acquired:"2026-05-04"},undefined,stamp,"demo");
+  const {identities}=readHistoricalFile("date,asset,value,currency,return_basis,acquired_at\n2026-01-02,ETF2,120,USD,TOTAL_RETURN,2026-05-05T09:00:00Z",false);
+  assert.throws(()=>readHistoricalFile("date,asset,value,currency,return_basis,acquired_at\n2026-06-02,ETF2,120,USD,TOTAL_RETURN,2026-05-05T09:00:00Z",false));
+  const known={...guided.receipt!,identities:{...guided.receipt!.identities,...identities}};
+  const before=localVintageAtCutoff(known,["ABC","ETF2","NO_DECLARATION"],"2026-05-03");
+  assert.deepEqual([...before.blocked].sort(),[["ABC","2026-05-04"],["ETF2","2026-05-05"]]);
+  assert.deepEqual(before.unknown,["NO_DECLARATION"]);
+  assert.deepEqual([...localVintageAtCutoff(known,["ABC","ETF2"],"2026-05-04").blocked],[["ETF2","2026-05-05"]]);
+  assert.equal(localVintageAtCutoff(known,["ABC","ETF2"],"2026-05-05").blocked.size,0);
+});

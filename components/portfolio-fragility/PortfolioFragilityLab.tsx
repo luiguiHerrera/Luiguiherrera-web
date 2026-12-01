@@ -22,7 +22,7 @@ import { evidenceAtCutoff, matchingRows, readHistoricalFile, unambiguousLinks, i
 import { addNominalCash } from "@/lib/portfolio-fragility/nominal-cash";
 import { PublicHistoryPack } from "./PublicHistoryPack";
 import type { HistoryDataset } from "@/lib/portfolio-fragility/session";
-import { publicListingMatch, publicVintageEligible } from "@/lib/portfolio-fragility/history-admission";
+import { localVintageAtCutoff, publicListingMatch, publicVintageEligible } from "@/lib/portfolio-fragility/history-admission";
 import { HistorySeriesImport } from "./HistorySeriesImport";
 import { collectLocalSeries, SeriesInputError, type SeriesEntry } from "@/lib/portfolio-fragility/history-series";
 import { HistoryMapping, nominalSelection, positionIdentity } from "./HistoryMapping";
@@ -82,6 +82,9 @@ function Metric({ label, value, detail }: { label: string; value: string; detail
   return <div className={card}><p className="text-xs font-semibold text-muted">{label}</p><p className="mt-2 break-words text-2xl font-semibold text-ink">{value}</p>{detail && <p className="mt-2 text-sm leading-6 text-muted">{detail}</p>}</div>;
 }
 function reasonCopy(reason: Unavailable | null | undefined, t: P0Copy, supplied: boolean) {
+  if (reason?.observed.source_issue === "INCOMPATIBLE_RETURN_CONVENTION") return t.returnConvention;
+  if (reason?.observed.source_issue === "LOCAL_ACQUISITION_AFTER_CUTOFF") return t.localVintage;
+  if (reason?.observed.source_issue === "AMBIGUOUS_SPOT_OR_LISTED_PRODUCT") return t.spotIdentity;
   if (reason?.observed.source_issue === "VINTAGE_AFTER_CUTOFF") return t.publicVintage;
   if (reason?.observed.source_issue === "NATIVE_ADJUSTED_LEVEL") return t.price;
   if (reason?.observed.frequency_issue === "UNEXPECTED_SESSION") return t.unexpectedSession + " " + t.annualizationUnavailable;
@@ -229,40 +232,45 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
   const today=new Date().toISOString().slice(0,10);
   const maxCutoff=portfolioOrigin?.date && portfolioOrigin.date<today ? portfolioOrigin.date : today;
   const analysisDate=cutoff>maxCutoff ? maxCutoff : cutoff;
+  const localVintages=useMemo(()=>localVintageAtCutoff(receipt,sourceKeys,analysisDate),[receipt,sourceKeys,analysisDate]);
   const blockedVintage=!!publicSource && !publicVintageEligible(publicSource,analysisDate);
   const selectedHistory=useMemo(()=>evidenceAtCutoff(rawHistory,analysisDate),[rawHistory,analysisDate]);
   const history=useMemo(()=>{
     if (blockedVintage) return [];
-    if (!needsMatching || state.historyKind!=="local") return selectedHistory.eligible;
+    const eligible=localVintages.blocked.size ? selectedHistory.eligible.filter(row=>!localVintages.blocked.has(row.assetId)) : selectedHistory.eligible;
+    if (!needsMatching || state.historyKind!=="local") return eligible;
     if (!linksConfirmed) return [];
     const matches=new Map(Array.from(links).filter(([asset,v])=>v && v!==nominalSelection && (!publicSource || publicOptions.get(asset)?.has(v))));
-    const mapped=matchingRows(selectedHistory.eligible,matches);
+    const mapped=matchingRows(eligible,matches);
     const cash="CASH."+positionCurrency;
     if (links.get(cash)!==nominalSelection) return mapped;
     return addNominalCash(mapped,allIds.filter(id=>id!==cash),cash,positionCurrency,true);
-  },[selectedHistory,needsMatching,publicSource,publicOptions,blockedVintage,positionCurrency,links,linksConfirmed,allIds,state.historyKind]);
+  },[selectedHistory,localVintages,needsMatching,publicSource,publicOptions,blockedVintage,positionCurrency,links,linksConfirmed,allIds,state.historyKind]);
   const reportingIssue = useMemo(() => {
     if (!state.committed) return null;
     if (blockedVintage) return unavailable("INVALID_INPUT","Public data vintage is later than the analysis cutoff.",allIds,
       {earliest_analysis_date:publicSource?.acquiredUtc.slice(0,10)},{source_issue:"VINTAGE_AFTER_CUTOFF"});
     const active = new Set(state.committed.holdings.filter(row => row.rawWeight > 0).map(row => row.assetId));
+    const blockedLocalIds=[...active].filter(asset=>localVintages.blocked.has(needsMatching?(linksConfirmed?links.get(asset)??"":""):asset));
+    if (blockedLocalIds.length) return unavailable("INVALID_INPUT","Declared source acquisition is later than the cutoff.",blockedLocalIds,{},
+      {source_issue:"LOCAL_ACQUISITION_AFTER_CUTOFF",analysis_date:analysisDate});
     const native=new Map<string,string>();
     for (const row of history) if (active.has(row.assetId) && !native.has(row.assetId)) {
       const instrument=portfolioOrigin?.instruments?.find(i=>i.asset===row.assetId)?.identity ??
         positionIdentity(row.assetId,portfolioOrigin?.identities ?? []);
-      native.set(row.assetId,incompatibleNativeSource(row,instrument) ?? "");
+      native.set(row.assetId,incompatibleNativeSource(row,instrument,receipt?.identities[links.get(row.assetId) ?? row.assetId],links.get(row.assetId)) ?? "");
     }
     const blocked=[...native].filter(([,issue])=>issue);
     if (blocked.length) {
       const issue=blocked[0][1];
       return unavailable(issue==="NATIVE_ADJUSTED_LEVEL"?"UNAVAILABLE_PRICE_ONLY":"INVALID_INPUT",
         "Provider-native series outside the admitted return basis or calendar.",blocked.map(([id])=>id),{},
-        issue==="NATIVE_ADJUSTED_LEVEL"?{source_issue:issue}:{frequency_issue:issue});
+        issue==="UNQUALIFIED_SPOT_GRID"?{frequency_issue:issue}:{source_issue:issue});
     }
     if (!portfolioOrigin) return null;
     const mismatched = history.filter(row => active.has(row.assetId) && row.currency !== portfolioOrigin.reporting_currency);
     return mismatched.length ? unavailable("FX_UNAVAILABLE", "Historical valuations must be supplied in the chosen reporting currency.", mismatched.map(row => row.assetId)) : null;
-  }, [portfolioOrigin, state.committed, history, blockedVintage, publicSource, allIds]);
+  }, [portfolioOrigin, state.committed, history, blockedVintage, publicSource, allIds, receipt, links, localVintages, needsMatching, linksConfirmed, analysisDate]);
   const analysis = useMemo(() => {
     if (!state.committed) return null;
     const result = analyzePortfolioForDisplay(state.committed.holdings, reportingIssue ? [] : history);
@@ -329,7 +337,7 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
     const publicListings=publicSource ? [...new Set(metadata.map(row=>row.source_series).filter((id):id is string=>!!id && id!==nominalSelection))] : undefined;
     const seriesEvidence={source_kind:historyOrigin,public_source:publicSource,public_listings:publicListings,
       attribution:publicListings?.map(id=>({publisher:publicSource!.publisher,edition:publicSource!.edition,url:"https://etfiq.com/funds/"+id.toLowerCase()})),local_import_utc:receipt?.importedUtc ?? null,
-      local_file_sha256:receipt?.sha256 ?? null,source_inputs:receipt?.inputs ?? null,latest_available:selectedHistory.latestAvailable,excluded_after_cutoff:selectedHistory.excluded,
+      local_vintage_excluded:Object.fromEntries(localVintages.blocked),local_acquisition_unknown:localVintages.unknown,local_file_sha256:receipt?.sha256 ?? null,source_inputs:receipt?.inputs ?? null,latest_available:selectedHistory.latestAvailable,excluded_after_cutoff:selectedHistory.excluded,
       confirmed_links:linksConfirmed ? Object.fromEntries(links) : null,series:metadata};
     const shared: Omit<ExportContext, "module"> = {
       analysisDate,historyOrigin,seriesEvidence,
@@ -346,6 +354,8 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
         ...(evidence?.lowSample ? ["LOW_SAMPLE"] : []),
         ...(portfolioOrigin?.limitations ?? []), ...(portfolioOrigin?.scope==="PARTIAL" ? ["PARTIAL_INCLUDED_CAPITAL_ONLY"] : []),
         ...(blockedVintage?["PUBLIC_EDITION_AFTER_ANALYSIS_CUTOFF"]:[]),
+        ...(localVintages.blocked.size?["LOCAL_SOURCE_ACQUISITION_AFTER_CUTOFF"]:[]),
+        ...(localVintages.unknown.length?["LOCAL_SOURCE_ACQUISITION_DATE_UNDECLARED"]:[]),
         ...(historyOrigin==="USER_DECLARED_LOCAL_SERIES" ? ["LOCAL_SERIES_AND_IDENTITIES_USER_DECLARED","FILE_DIGEST_IS_NOT_SOURCE_AUTHENTICATION"] : [])],
     };
     const alternateWeights = experiment?.changed.status === "OK" ? experiment.changed.normalized_weights : null;
@@ -366,7 +376,7 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
           effective: replay.aligned_window, valuations: replay.observation_count } : undefined,
         limitations: replay?.status === "OK" ? [...shared.limitations as string[], ...replay.limitations as string[]] : shared.limitations },
     } satisfies Record<string, ExportContext>;
-  }, [n, state.portfolioSource, state.preview, state.scenario, metadata, synthetic, evidence, h, appliedExperiment, experiment, replay, reviewedOrigin, portfolioOrigin, analysisDate, state.historyKind, receipt, publicSource, blockedVintage, selectedHistory, linksConfirmed, links]);
+  }, [n, state.portfolioSource, state.preview, state.scenario, metadata, synthetic, evidence, h, appliedExperiment, experiment, replay, reviewedOrigin, portfolioOrigin, analysisDate, state.historyKind, receipt, publicSource, blockedVintage, localVintages, selectedHistory, linksConfirmed, links]);
   const badge = synthetic ? <p className="rounded border border-brass/40 bg-[#fbf5e8] p-3 text-xs font-bold text-ink">{publicSource ? (locale==="es"?"Composición sintética · históricos de ETFIQ":"Synthetic holdings · ETFIQ history") : t.synthetic}</p> : null;
 
   function preview() {
@@ -605,6 +615,9 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
         {publicSource && <p className="text-sm" data-pfl-public-vintage={blockedVintage?"blocked":"eligible"}>{blockedVintage ?
           (locale==="es"?"El paquete se adquirió después del corte. Puedes inspeccionar su procedencia. Los cálculos históricos requieren un corte igual o posterior a la adquisición.":"The pack was acquired after the cutoff. Its provenance is available for inspection. Historical calculations require a cutoff on or after acquisition.") :
           (locale==="es"?"Paquete público cargado. Confirma la cotización de cada posición.":"Public pack loaded. Confirm each holding’s listing.")} · {publicSource.acquiredUtc}</p>}
+        {localVintages.blocked.size>0 && <p className="text-sm font-semibold" data-pfl-local-vintage="blocked">{t.localVintage} ·
+          {" "}{[...localVintages.blocked].map(([asset,date])=>asset+" ("+date+")").join(", ")}</p>}
+        {localVintages.unknown.length>0 && <p className="text-sm" data-pfl-local-vintage="undeclared">{locale==="es"?"Fecha de adquisición no declarada. Las fechas de observación permiten una reconstrucción retrospectiva. Se desconoce la edición que estaba disponible en el corte.":"Acquisition date undeclared. Observation dates support retrospective reconstruction. The edition available at the cutoff is unknown."} · {localVintages.unknown.join(", ")}</p>}
         {publicSource && selectedHistory.latestAvailable && selectedHistory.latestAvailable<analysisDate &&
           <p className="text-sm font-semibold" data-pfl-public-last>{locale==="es"?"Última valoración del paquete":"Last valuation in the pack"} · {selectedHistory.latestAvailable}
             {" · "}{locale==="es"?"Fecha del análisis":"Analysis date"} · {analysisDate}</p>}

@@ -178,6 +178,7 @@ jobs:
             sleep 1
           done
           node scripts/portfolio-fragility-browser-baseline.mjs
+          node scripts/portfolio-fragility-browser-routes.mjs
       - uses: actions/upload-artifact@v4
         if: ${{ always() }}
         with:

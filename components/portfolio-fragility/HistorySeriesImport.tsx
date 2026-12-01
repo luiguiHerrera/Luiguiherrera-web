@@ -18,15 +18,15 @@ const copy = {
     file:"Archivo CSV o TSV", paste:"O pegar dos columnas con cabeceras", date:"Formato de fechas", dot:"Punto",comma:"Coma",decimal:"Separador decimal",
     calendar:"Frecuencia y calendario documentados", unknown:"Sin declaración suficiente",week:"Diaria · lunes a viernes",daily:"Diaria · siete días",
     closures:"Cierres declarados (AAAA-MM-DD, en orden)",currency:"Moneda de la serie", identifiers:"Identidad y adquisición, si constan en la fuente",
-    exchange:"Mercado de la serie", acquired:"Fecha de adquisición declarada", synthetic:"Los niveles son sintéticos",
-    confirm:"He comprobado que la serie corresponde a esta posición y a su moneda, que el campo documenta niveles de retorno total y que puedo usar el archivo localmente.",
+    assetClass:"Clase del instrumento según la fuente",exchange:"Mercado de la serie", acquired:"Fecha de adquisición declarada", synthetic:"Los niveles son sintéticos",
+    confirm:"He comprobado que la serie corresponde a esta posición y a su moneda, que el campo documenta retorno total a precio de mercado con dividendos reinvertidos, antes de retenciones personales, y puedo usar el archivo localmente.",
     add:"Incorporar esta serie",saved:"Serie local incorporada", working:"Leyendo la serie…",cancelled:"Lectura cancelada.",
     eligible:"Disponible en el paquete público · confirma la cotización",review:"Serie pública en revisión",vintage:"Se necesita una edición disponible al corte",pending:"Falta histórico", imported:"Serie aportada",mapped:"Serie vinculada al corte", heading:"Históricos de tus posiciones", waiting:"Pendiente de correspondencia o de fechas válidas al corte",
     cash:"Consultar la hipótesis de efectivo al vincular las series",foreignCash:"Requiere historial de la divisa y conversión compatible",noInput:"Abre un archivo o pega las dos columnas.", max:"Hasta 9.999 valoraciones por archivo. Se admiten coma, punto y coma y tabulador. Los niveles se importan en las fechas observadas.",
     note:"Procedencia declarada por el usuario. La comprobación de la base, la moneda y el calendario determina qué análisis se habilitan.",
     problems:{columns:"Se necesitan exactamente dos columnas con cabeceras, una de ellas Date o Fecha.",basis:"El campo debe identificar un nivel de retorno total admitido. Verifica la definición original del proveedor.",date:"La fecha es inválida o posterior a la adquisición declarada.",
       value:"El nivel debe ser positivo, finito y usar el decimal seleccionado, sin separadores de miles.",duplicate:"Fecha, archivo, serie o posición duplicada. Para sustituir un conjunto ya cargado utiliza el importador avanzado o limpia el histórico.",
-      evidence:"Indica la fuente, su identificador y la referencia metodológica, y confirma el origen y uso.",identity:"La identidad declarada para la serie entra en conflicto con la posición.",
+      evidence:"Indica la fuente, su identificador y la referencia metodológica, y confirma el origen y uso.",identity:"Comprueba la identidad de la serie. Para un producto cotizado con símbolo BTC o ETH hacen falta clase, ISIN y mercado.",
       currency:"La moneda de la serie es inválida o difiere de la moneda documentada de la posición.",calendar:"Comprueba el calendario y sus cierres declarados.",limit:"Se ha superado el límite de tamaño o de observaciones.",read:"No se ha podido leer el archivo en UTF-8."},
   },
   en: {
@@ -39,8 +39,8 @@ const copy = {
     file:"CSV or TSV file",paste:"Or paste two columns with headers",date:"Date format",dot:"Dot",comma:"Comma",decimal:"Decimal separator",
     calendar:"Documented frequency and calendar",unknown:"Insufficient declaration",week:"Daily · Monday to Friday",daily:"Daily · seven days",
     closures:"Declared closures (YYYY-MM-DD, sorted)",currency:"Series currency",identifiers:"Identity and acquisition, if reported by the source",
-    exchange:"Series exchange",acquired:"Declared acquisition date",synthetic:"The levels are synthetic",
-    confirm:"I checked that the series matches this holding and its currency, the documented field contains total-return levels, and I may use the file locally.",
+    assetClass:"Source-reported instrument class",exchange:"Series exchange",acquired:"Declared acquisition date",synthetic:"The levels are synthetic",
+    confirm:"I checked that the series matches this holding and its currency, the documented field contains market-price total-return levels with reinvested distributions before personal withholding, and I may use the file locally.",
     add:"Add this series",saved:"Local series added",working:"Reading series…",cancelled:"Read canceled.",
     eligible:"Available in the public pack · confirm the listing",review:"Public series under review",vintage:"A vintage available at cutoff is required",pending:"History needed",imported:"Series supplied",mapped:"Series matched at cutoff",heading:"History for your holdings",waiting:"Awaiting matching or eligible observations at cutoff",
     cash:"Review the cash assumption when matching the series",foreignCash:"Requires currency history and compatible conversion",noInput:"Open a file or paste the two columns.",max:"Up to 9,999 valuations per file. Commas, semicolons and tabs are supported. Levels retain their observed dates.",
@@ -48,7 +48,7 @@ const copy = {
     problems:{columns:"Exactly two columns with headers are required, one titled Date or Fecha.",basis:"The field must identify a supported total-return level. Check the provider’s original definition.",
       date:"A date is invalid or later than the declared acquisition.",value:"The level must be positive and finite, with the selected decimal and no thousands separators.",
       duplicate:"Duplicate date, file, series or holding. To replace a loaded dataset, use the advanced importer or clear history.",
-      evidence:"Enter the source, source identifier and methodology reference, then confirm the source and use.",identity:"The reported series identity conflicts with the holding.",
+      evidence:"Enter the source, source identifier and methodology reference, then confirm the source and use.",identity:"Check the series identity. A listed product with ticker BTC or ETH requires its class, ISIN and exchange.",
       currency:"The series currency is invalid or differs from the holding’s documented currency.",calendar:"Check the calendar and its declared closures.",limit:"The file size or observation limit was exceeded.",read:"The file could not be read as UTF-8."},
   },
 } as const;
@@ -99,7 +99,7 @@ function SeriesForm({locale,asset,currency,onImport}:{locale:Locale;asset:string
     if (hasFile===!!paste.trim()) { setResult({status:"missing"});return; }
     const entry:SeriesEntry={asset,providerId:get("provider-id"),source:get("source"),reference:get("reference"),currency:get("currency"),calendar:calendar as SeriesEntry["calendar"],
       closures:get("closures"),dateOrder:get("date") as SeriesEntry["dateOrder"],decimal:get("decimal") as SeriesEntry["decimal"],isin:get("isin"),conid:get("conid"),
-      exchange:get("exchange"),acquired:get("acquired"),synthetic:data.has("synthetic") || (hasFile && /syn(th)?etic|sint[eé]tic/i.test(file.name)),confirmed:data.has("confirm")};
+      exchange:get("exchange"),assetClass:get("asset-class"),acquired:get("acquired"),synthetic:data.has("synthetic") || (hasFile && /syn(th)?etic|sint[eé]tic/i.test(file.name)),confirmed:data.has("confirm")};
     setBusy(true);setResult(null);
     try { setResult({status:await onImport(entry,hasFile?file:paste)?"saved":"cancelled"}); }
     catch (e) { setResult(e instanceof SeriesInputError ? {status:e.code,row:e.row}:{status:"read"}); }
@@ -119,7 +119,7 @@ function SeriesForm({locale,asset,currency,onImport}:{locale:Locale;asset:string
         {calendar==="WEEKDAYS" && input("closures",t.closures)}
       </div>
       <details className="rounded border border-line p-2"><summary className="min-h-11 cursor-pointer py-2">{t.identifiers}</summary>
-        <div className="grid gap-3 sm:grid-cols-2">{input("isin","ISIN")}{input("conid","ConID")}{input("exchange",t.exchange)}{input("acquired",t.acquired,false,"","date")}</div>
+        <div className="grid gap-3 sm:grid-cols-2">{input("isin","ISIN")}{input("conid","ConID")}{input("exchange",t.exchange)}{input("asset-class",t.assetClass)}{input("acquired",t.acquired,false,"","date")}</div>
       </details>
       <label className="flex min-h-11 items-center gap-2"><input name="synthetic" id="pfl-series-synthetic" type="checkbox"/>{t.synthetic}</label>
       <label className="flex min-h-11 items-start gap-2"><input className="mt-1" name="confirm" id="pfl-series-confirm" type="checkbox" required/>{t.confirm}</label>

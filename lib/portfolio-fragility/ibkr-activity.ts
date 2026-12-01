@@ -279,7 +279,9 @@ export function interpretActivity(data: string[][]) {
         ? 'cash'
         : r.section.toLowerCase() === 'open positions' && !label
           ? 'positions'
-          : r.section.toLowerCase() === 'net asset value' && label.toLowerCase() === 'total' ? 'net_assets' : brokerClass(label);
+          : r.section.toLowerCase() === 'net asset value' && label.toLowerCase() === 'total'
+            ? 'net_assets'
+            : brokerClass(label);
     const conid = field(r, 'Conid', 'Con ID').trim(),
       isin = field(r, 'ISIN').trim().toUpperCase(),
       exchange = field(r, 'Listing Exch', 'Listing Exchange', 'Exchange').trim().toUpperCase();
@@ -287,7 +289,14 @@ export function interpretActivity(data: string[][]) {
       line: r.line,
       section: r.section,
       label,
-      scope, side, field: sourceField || r.header.find(h => ['value','market value','position value','total'].includes(h.toLowerCase())) || '',
+      scope,
+      side,
+      field:
+        sourceField ||
+        r.header.find((h) =>
+          ['value', 'market value', 'position value', 'total'].includes(h.toLowerCase()),
+        ) ||
+        '',
       conid,
       isin,
       exchange,
@@ -301,7 +310,7 @@ export function interpretActivity(data: string[][]) {
           ? 'unclassified'
           : symbol || conid || isin || exchange
             ? 'restricted'
-            : ['positions', 'stocks_etfs','net_assets'].includes(scope)
+            : ['positions', 'stocks_etfs', 'net_assets'].includes(scope)
               ? 'aggregate'
               : 'independent',
     };
@@ -312,7 +321,8 @@ export function interpretActivity(data: string[][]) {
       r.section,
       scope === 'unknown' ? label : scope,
       currency,
-      native, side,
+      native,
+      side,
       symbol,
       conid,
       isin,
@@ -320,7 +330,13 @@ export function interpretActivity(data: string[][]) {
     ]);
     const signature = JSON.stringify([r.type, r.header, r.cells]);
     const first = firstControls.get(key);
-    if (first && first.control.line !== r.line && first.control.raw === raw && first.signature === signature && !first.control.conflict) {
+    if (
+      first &&
+      first.control.line !== r.line &&
+      first.control.raw === raw &&
+      first.signature === signature &&
+      !first.control.conflict
+    ) {
       control.duplicateOf = first.control.line;
       markControl(r, 'context', 'DUPLICATE', 'repeated');
       return;
@@ -396,6 +412,13 @@ export function interpretActivity(data: string[][]) {
     }
     if (r.cells.slice(r.header.length).some(Boolean)) {
       mark(r, scope, 'PENDING', 'layout');
+      continue;
+    }
+    if (
+      (sec === 'open positions' || sec === 'net asset value') &&
+      r.header.filter((h) => ['asset class', 'asset category'].includes(h.toLowerCase())).length > 1
+    ) {
+      mark(r, 'snapshot', 'PENDING', 'layout');
       continue;
     }
     if (r.type !== 'Data') {
@@ -493,9 +516,16 @@ export function interpretActivity(data: string[][]) {
         mark(r, 'context', 'INTERPRETED', 'reference');
         continue;
       }
-      const index = r.header.findIndex((h) =>
-        ['current total', 'ending total', 'ending nav', 'ending value'].includes(h.toLowerCase()),
+      const valueColumns = r.header.flatMap((heading, i) =>
+        ['current total', 'ending total', 'ending nav', 'ending value'].includes(heading.toLowerCase())
+          ? [i]
+          : [],
       );
+      if (valueColumns.length !== 1) {
+        mark(r, 'snapshot', 'PENDING', 'layout');
+        continue;
+      }
+      const index = valueColumns[0];
       const raw = r.cells[index] ?? '',
         v = num(raw);
       const classLabel = field(r, 'Asset Class');
@@ -508,17 +538,25 @@ export function interpretActivity(data: string[][]) {
         continue;
       }
       const denomination = field(r, 'Currency', 'Currency Code').trim().toUpperCase() || audit.baseCurrency;
-      const adjustment = /^(?:(?:interest|dividend) accruals?|accrued (?:interest|dividends?)|(?:other )?(?:assets?|liabilit(?:y|ies)|receivables?|payables?))$/.test(navLabel);
+      const adjustment =
+        /^(?:(?:interest|dividend) accruals?|accrued (?:interest|dividends?)|(?:other )?(?:assets?|liabilit(?:y|ies)|receivables?|payables?))$/.test(
+          navLabel,
+        );
       const sides = r.header.flatMap((heading, i) => {
         const side = /^(?:current |ending )?(long|short)$/.exec(heading.toLowerCase())?.[1];
-        return side === 'long' || side === 'short' ? [{ side, heading, raw:r.cells[i] ?? '' } as const] : [];
+        return side === 'long' || side === 'short' ? [{ side, heading, raw: r.cells[i] ?? '' } as const] : [];
       });
-      if (index >= 0 && classLabel && navLabel !== 'total' && !adjustment) {
-        recordControl(r, classLabel, raw, denomination, false, '', 'net', r.header[index]);
-        for (const f of sides) recordControl(r, classLabel, f.raw, denomination, false, '', f.side, f.heading);
+      if (new Set(sides.map((f) => f.side)).size !== sides.length) {
+        mark(r, 'snapshot', 'PENDING', 'layout');
         continue;
       }
-      if (index < 0 || v === null || denomination !== audit.baseCurrency || !classLabel) {
+      if (classLabel && navLabel !== 'total' && !adjustment) {
+        recordControl(r, classLabel, raw, denomination, false, '', 'net', r.header[index]);
+        for (const f of sides)
+          recordControl(r, classLabel, f.raw, denomination, false, '', f.side, f.heading);
+        continue;
+      }
+      if (v === null || denomination !== audit.baseCurrency || !classLabel) {
         mark(r, 'snapshot', 'ERROR', 'invalid');
         continue;
       }
@@ -527,7 +565,8 @@ export function interpretActivity(data: string[][]) {
         audit.navRaw = raw;
         audit.nav = v;
         markControl(r, 'context', 'INTERPRETED', 'net');
-        for (const f of sides) recordControl(r, classLabel, f.raw, denomination, false, '', f.side, f.heading);
+        for (const f of sides)
+          recordControl(r, classLabel, f.raw, denomination, false, '', f.side, f.heading);
         continue;
       }
       // These totals are reported NAV components. They remain explicitly outside investable weights.
@@ -548,7 +587,7 @@ export function interpretActivity(data: string[][]) {
           raw,
           label: classLabel,
         });
-        if (v === 0 && sides.some(f => num(f.raw) !== 0)) mark(r, 'snapshot', 'PENDING', 'ambiguous');
+        if (v === 0 && sides.some((f) => num(f.raw) !== 0)) mark(r, 'snapshot', 'PENDING', 'ambiguous');
         else mark(r, 'context', 'INTERPRETED', 'accrual');
         continue;
       }

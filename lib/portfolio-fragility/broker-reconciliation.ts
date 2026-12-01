@@ -98,6 +98,7 @@ export function reconcileBroker(
     const rate = readDecimal(p.currency === reporting ? '1' : (fx[p.currency] ?? ''));
     if (
       !native ||
+      !moneyRepresentable(native.amount, p.currency) ||
       !positive(rate) ||
       (q &&
         ((q.coefficient > BigInt(0) && !positive(native.amount)) ||

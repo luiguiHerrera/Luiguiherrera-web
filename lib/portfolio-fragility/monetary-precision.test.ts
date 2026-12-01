@@ -131,3 +131,29 @@ test('binary presentation cannot reverse an exact rejection or certify an unrepr
   );
   assert.ok(s.errors.some((e) => e.code === 'precision'));
 });
+
+test('a small converted equivalent cannot conceal lost minor-unit precision in a local cash balance', () => {
+  const row = { ...emptyPosition, asset: 'CASH.USD', currency: 'USD', marketValue: '1000000000000000.01' };
+  const fx = { USD: '0.000000000001' };
+  assert.ok(valueCurrentPositions([row], '2026-01-30', 'EUR', fx, true).errors.length);
+  const file = interpretBrokerCsv(
+    readBrokerCsv(
+      sample
+        .replace('Base Currency,USD', 'Base Currency,EUR')
+        .replace('Ending Cash,USD,100', 'Ending Cash,USD,1000000000000000.01'),
+    ),
+  );
+  assert.equal(file.kind, 'ibkr');
+  const rec = reconcileBroker(file.audit, file.positions, file.asOf, 'EUR', fx);
+  const cashLine = file.positions.find((p) => p.asset === 'CASH.USD')!.sourceLine!;
+  assert.ok(rec.blockingRows.includes(cashLine));
+  assert.ok(!rec.includedLines.includes(cashLine));
+  const gross = deriveTrade({
+    ...emptyOperation,
+    currency: 'USD',
+    asset: 'SPY',
+    quantity: '1',
+    price: '1000000000000000.01',
+  });
+  assert.equal(gross, null);
+});
