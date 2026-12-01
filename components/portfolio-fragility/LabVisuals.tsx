@@ -97,8 +97,9 @@ export function DataTable({ title, columns, rows, locale, formats = [], total, f
     if (!scope || !filename) return;
     const context = weightsOnly ? {
       module: scope.module, nature: scope.portfolioNature ?? "WEIGHTS_ONLY", composition: scope.composition, currency: scope.valuation ? scope.currency : undefined, valuation: scope.valuation,
+      analysisDate: scope.analysisDate, historyOrigin: "WEIGHTS_ONLY",
       hypothetical: scope.hypothetical, stress: scope.stress, experiment: scope.experiment,
-      limitations: ["Weights-based calculation; no valuation history used."],
+      limitations: ["WEIGHTS_BASED", ...(Array.isArray(scope.limitations) ? scope.limitations.filter(s=>typeof s==="string" && /PARTIAL|NAV|EXPOSURE|AMENDED|USER_EDIT/.test(s)) : [])],
     } : scope;
     const file = contextualCsv(filename, columns, sorted.map(({ row }) => row), total, context, new Date().toISOString());
     const url = URL.createObjectURL(new Blob([file.content], { type: "text/csv;charset=utf-8" }));

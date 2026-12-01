@@ -2,13 +2,13 @@
 
 import { useRef, useState } from 'react';
 import { createFormatters, type Locale } from '@/lib/portfolio-fragility/format';
-import { CATALOG_REVISION, HISTORY_CATALOG, R1_REGISTRY } from '@/lib/portfolio-fragility/history-catalog';
+import { CATALOG_REVISION, HISTORY_CATALOG, R1_REGISTRY, matchCatalogIdentity, type CatalogMatchInput } from '@/lib/portfolio-fragility/history-catalog';
 import { inspectSourceReceipt, receiptAtDate, type SourceReceiptEvidence } from '@/lib/portfolio-fragility/source-receipt';
 import { DataTable, ExportScope } from './LabVisuals';
 
 const copy = {
   es: {
-    catalog:'Disponibilidad de históricos por instrumento', title:'Inspeccionar un archivo local del colector PFL',
+    matched:'Cotización identificada en el extracto',unmatched:'Sin correspondencia acreditada en este catálogo',catalog:'Disponibilidad de históricos por instrumento', title:'Inspeccionar un archivo local del colector PFL',
     privacy:'Este catálogo es el mismo para todas las carteras. La página no consulta símbolos a proveedores.',
     etf:'Los seis ETF tienen una revisión local de niveles ajustados hasta el 30 de enero de 2026. Yahoo restringe su redistribución. El laboratorio requiere niveles de retorno total.',
     crypto:'BTC y ETH tienen un contrato independiente para contado en USD y cierres diarios UTC. El calendario de siete días y la licencia de Coinbase impiden incorporarlos a este laboratorio.',
@@ -28,7 +28,7 @@ const copy = {
     clear:'Quitar el archivo', termsYahoo:'Condiciones de Yahoo Finance', termsCrypto:'Condiciones de Coinbase',revision:'Revisión del catálogo',
   },
   en: {
-    catalog:'History availability by instrument',title:'Inspect a local PFL collector file',
+    matched:'Statement listing identified',unmatched:'No documented listing match in this catalog',catalog:'History availability by instrument',title:'Inspect a local PFL collector file',
     privacy:'Every portfolio uses the same catalog. This page sends no instrument queries to providers.',
     etf:'The six ETFs have a local adjusted-level review through January 30, 2026. Yahoo restricts redistribution. The lab requires total-return levels.',
     crypto:'BTC and ETH have a separate contract for USD spot and daily UTC closes. The seven-day calendar and Coinbase license prevent admission to this lab.',
@@ -49,12 +49,19 @@ const copy = {
   },
 } as const;
 
-export function SourceReceipt({locale,analysisDate}: {locale:Locale; analysisDate?:string|null}) {
+export function SourceReceipt({locale,analysisDate,identities=[]}: {locale:Locale; analysisDate?:string|null; identities?:readonly CatalogMatchInput[]}) {
   const [receipt,setReceipt] = useState<SourceReceiptEvidence|null>(null);
   const [status,setStatus] = useState<'idle'|'loading'|'error'>('idle');
   const [synthetic,setSynthetic] = useState(false);
+  const [importedAt,setImportedAt]=useState<string|null>(null);
   const token=useRef(0);
   const t=copy[locale], format=createFormatters(locale);
+  const matched=new Set<string>(), unmatched=new Set<string>();
+  for (const id of identities) {
+    const row=matchCatalogIdentity(id);
+    if (row) matched.add(row.id);
+    else if (id.ticker) unmatched.add(id.ticker);
+  }
   async function load(file?: File) {
     if (!file) return;
     const request=++token.current;
@@ -63,7 +70,7 @@ export function SourceReceipt({locale,analysisDate}: {locale:Locale; analysisDat
       if (file.size>2_000_000) throw new Error('size');
       const next=await inspectSourceReceipt(await file.arrayBuffer());
       if (request===token.current) {
-        setReceipt(next);setStatus('idle');
+        setReceipt(next);setStatus('idle');setImportedAt(new Date().toISOString());
         setSynthetic(next.synthetic || /synthetic|sint[eé]tic/i.test(file.name));
       }
     } catch { if (request===token.current) setStatus('error'); }
@@ -79,13 +86,14 @@ export function SourceReceipt({locale,analysisDate}: {locale:Locale; analysisDat
         <table className="w-full border-collapse text-left text-xs" aria-label={t.catalog}>
           <thead><tr>{t.cols.map(col=><th className="border-b border-line p-2" key={col} scope="col">{col}</th>)}</tr></thead>
           <tbody>{HISTORY_CATALOG.map(s=><tr key={s.id} data-pfl-catalog-id={s.ticker} data-pfl-catalog-state={s.gate}>
-            <th className="border-b border-line p-2" scope="row">{s.ticker}</th>
+            <th className="border-b border-line p-2" scope="row">{s.ticker}{matched.has(s.id) && <span className="block font-normal">{t.matched}</span>}</th>
             {[s.isin ? s.isin+' · '+s.mic : s.id,s.source==='MODEL'?t.model:s.source,s.currency || t.currency,s.basis,
               s.calendar==='ACTIVE_ELIGIBLE_GRID'?t.cashGrid:s.calendar,s.first ? s.first+' → '+s.last : t.unknown,t.gate[s.gate]
             ].map((v,i)=><td key={i} className="border-b border-line p-2">{v}</td>)}
           </tr>)}</tbody>
         </table>
       </div>
+      {!!unmatched.size && <p>{t.unmatched} · {[...unmatched].join(', ')}</p>}
       <p>{t.etf}</p><p>{t.crypto}</p><p>{t.cash}</p>
       <p><a className="inline-flex min-h-11 items-center underline" href="https://help.yahoo.com/kb/finance/article-exchanges-data-delays-sln2310.html" rel="noreferrer">{t.termsYahoo}</a>
         {' · '}<a className="inline-flex min-h-11 items-center underline" href="https://www.coinbase.com/legal/market_data" rel="noreferrer">{t.termsCrypto}</a></p>
@@ -98,12 +106,15 @@ export function SourceReceipt({locale,analysisDate}: {locale:Locale; analysisDat
       {status==='loading' && <p role="status">{t.loading}</p>}{status==='error' && <p role="alert">{t.error}</p>}
       {(receipt || status !== 'idle') && <button type="button" className="min-h-11 underline" onClick={()=>{++token.current;setReceipt(null);setStatus('idle');setSynthetic(false);}}>{t.clear}</button>}
       {receipt && clipped && <ExportScope.Provider value={{ module:'LOCAL_SOURCE_INSPECTION',nature:synthetic?'SYNTHETIC':'USER_LOCAL',
+        analysisDate:analysisDate ?? null,historyOrigin:trust,seriesEvidence:clipped.map(s=>({id:s.identity.id,isin:s.identity.isin,
+          ticker:s.ticker,mic:s.identity.mic,currency:s.identity.currency,basis:s.identity.basis,source:s.identity.source,calendar:s.identity.calendar,
+          available_start:receipt.start,available_end:receipt.end,effective_start:s.start,effective_end:s.end,observations_used_for_inspection:s.count,
+          source_acquired_utc:s.acquired,source_vintage:s.vintage,source_levels_sha256:s.priceHash,source_raw_sha256:s.rawHash})),
         currency:'USD',basis:receipt.basis,frequency:'DAILY',calendar:[...new Set(clipped.map(s=>s.identity.calendar))],
         trajectory:{start:clipped[0].start,end:clipped[0].end,valuations:clipped[0].count},
         valuation:{effective_analysis_date:analysisDate ?? null,latest_available_observation:receipt.end},
         provenance:{trust,profile:receipt.profile,methodology:'pfl-methodology/1.1.0',authority_digest:receipt.method,registry:R1_REGISTRY,
-          file_sha256:receipt.fileHash,series:clipped.map(s=>({id:s.identity.id,isin:s.identity.isin,mic:s.identity.mic,
-            acquired_utc:s.acquired,native_prices_sha256:s.priceHash,source_vintage:s.vintage,raw_sha256:s.rawHash}))},
+          file_sha256:receipt.fileHash,file_imported_utc:importedAt},
         limitations:['SOURCE_INSPECTION_ONLY','R1_SCOPE_END_2026-01-30',...(afterCutoff?['VINTAGE_AFTER_ANALYSIS_DATE']:[])]}}>
         <p data-pfl-receipt-trust={trust}>{synthetic?t.synthetic:receipt.controlledCapture?t.controlled:t.local}</p>
         <p>{t.date} · {analysisDate ?? t.none} · {t.capture} · {receipt.end} · {receipt.basis}</p>

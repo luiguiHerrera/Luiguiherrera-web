@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
 
 export const privateAccount = "ACCOUNT_PRIVATE_PFL_772938";
 export const privateStatement = "statement-private-ccd82319";
@@ -151,6 +153,14 @@ async function valueAt(reconciliation, concept) {
   return Number(text);
 }
 
+async function exportedRecordSet(page,button,filename) {
+  const wait=page.waitForEvent("download");
+  await button.click();
+  const download=await wait;
+  assert.equal(download.suggestedFilename(),filename);
+  return records(await readFile(await download.path(),"utf8"));
+}
+
 export async function brokerGates(page, marker) {
   const scope = page.locator('[data-pfl-intake="broker"]');
   const nav = scope.locator("[data-pfl-reconciliation]");
@@ -169,6 +179,14 @@ export async function brokerGates(page, marker) {
   for (const number of numbers) assert.equal(rawLines.find(([line])=>line===number)[1],"PENDING");
   assert.notEqual(await nav.getAttribute("data-status"), "RECONCILED");
   await verifyNoPreview(scope,page);
+  await register.locator(":scope > summary").click();
+  const rows=await exportedRecordSet(page,scope.locator("[data-pfl-register-export]"),"pfl-row-register-SYNTHETIC.csv");
+  const sourceHash=createHash("sha256").update(statement(marker,unresolved)).digest("hex");
+  assert.ok(rows.every(r=>JSON.parse(r.pfl_provenance).source_sha256===sourceHash));
+  assert.deepEqual(rows.filter(r=>r.pending_snapshot==="YES").map(r=>Number(r.row)),numbers);
+  assert.ok(rows.some(r=>r.original_fields.includes("bad-value") && r.original_status==="PENDING"));
+  assert.ok(rows.some(r=>r.instrument_identity && JSON.parse(r.instrument_identity).conid==="19283746"));
+  await register.locator(":scope > summary").click();
   const partial = scope.locator("[data-pfl-partial-analysis]");
   await partial.check();
   await scope.locator(review).click();
@@ -187,12 +205,27 @@ export async function brokerGates(page, marker) {
   assert.equal(await valueAt(nav,"reconstructed"),250);
   assert.equal(await valueAt(nav,"declared"),270);
   assert.equal(Math.abs(await valueAt(nav,"difference")),20);
+  const items=await exportedRecordSet(page,scope.locator("[data-pfl-nav-export]"),"pfl-nav-reconciliation.csv");
+  assert.equal(Number(items.find(r=>r.concept==="declared").value),270);
+  assert.equal(Number(items.find(r=>r.concept==="difference").value),20);
+  assert.ok(Math.abs(Number(items.find(r=>r.concept==="relative").value)-20/270)<1e-14);
+  const tolerance=Number(items.find(r=>r.concept==="tolerance").value);
+  assert.ok(tolerance>0 && tolerance<.1);
   assert.equal(await partial.isChecked(),false,"partial acknowledgement survived replacement");
   await verifyNoPreview(scope,page);
 
   await scope.locator("[data-pfl-intake-cancel]").click();
   assert.equal(await scope.getByText("nav-difference.csv", {exact:false}).count(),0);
   assert.equal(await scope.locator("[data-pfl-reconciliation]").count(),0,"cancel retained old financial evidence");
+  const sameSymbol=statement(marker,["Open Positions,Data,Summary,Stocks,USD,"+marker+",3,1,25,30,90,565656,ARCA"],"340");
+  await brokerFile(scope,sameSymbol,"dual-listing.csv");
+  assert.equal(await nav.getAttribute("data-status"),"RECONCILED");
+  await scope.locator(review).click();
+  const preview=page.locator("#pfl-preview");
+  await preview.waitFor();
+  assert.match(await preview.innerText(),/IBKR\.19283746/);
+  assert.match(await preview.innerText(),/IBKR\.565656/);
+  await scope.locator("[data-pfl-intake-cancel]").click();
   return failures;
 }
 
@@ -248,6 +281,8 @@ export async function exerciseSimple(page,manual,marker,width) {
   await manual.locator('[data-pfl-add-cash]').click();
   await manual.locator('[data-pfl-simple-cash]').fill("50");
   await manual.locator('[data-pfl-cash-confirmed]').check();
+  await verifyNoPreview(manual,page);
+  await manual.locator('[data-pfl-same-instruments]').check();
   await manualLayout(manual,width);
   await manual.locator(review).click();
   await page.locator("#pfl-preview").waitFor();
@@ -286,7 +321,11 @@ export async function exerciseInterrupted(page, manual, exportCsv) {
   assert.ok(row);
   assert.equal(Object.values(row)[1],"","TWR unavailable must be blank in export");
   const periods=account.locator('[data-pfl-table=pfl-account-periods]');
-  assert.ok(await periods.locator("tbody tr").count()>=2,"independent periods were lost");
+  assert.equal(await periods.locator("tbody tr").count(),2,"independent periods were lost");
+  const periodData=records(await exportCsv(page,periods,"pfl-account-periods"));
+  assert.deepEqual(periodData.map(row=>Object.values(row).slice(0,3)),[
+    ["2026-11-01","2026-11-06","-100"],["2026-11-06","2026-11-27","100"],
+  ]);
   return auditPanel(page,"twr-interrupted");
 }
 
@@ -305,5 +344,37 @@ export async function exerciseCatalog(page) {
     const row=entries.find(([id])=>id.startsWith(asset));
     assert.equal(row[1],"CALENDAR_AND_LICENSE_BLOCKED");
   }
+  const result=await auditPanel(page,"history-catalog");
   await catalog.locator("summary").click();
+  return result;
+}
+
+
+export async function exerciseOpening(page,marker,exportCsv) {
+  await page.locator('[data-pfl-entry-mode="manual"]').click();
+  const manual=page.locator('[data-pfl-intake="manual"]');
+  await manual.locator('[data-pfl-manual-mode="complete"]').click();
+  await manual.locator('[data-pfl-opening-mode="snapshot"]').click();
+  await manual.locator('[data-pfl-as-of]').fill("2026-01-30");
+  await manual.locator('[data-pfl-reporting]').fill("USD");
+  await manual.locator('[data-pfl-opening-date]').fill("2026-01-01");
+  await manual.locator('[data-pfl-opening-add-cash]').click();
+  await manual.locator('[data-pfl-opening-row] [data-field="quantity"]').fill("200");
+  const trades=manual.locator('[data-pfl-op-row]');
+  await fillFields(trades.first(),{asset:marker,date:"2026-01-02",price:"100",quantity:"1",currency:"USD",fee:"0"});
+  await manual.locator('[data-pfl-add-operation]').click();
+  await fillFields(trades.nth(1),{kind:"sell",asset:marker,date:"2026-01-02",price:"110",quantity:"1",currency:"USD",fee:"0"});
+  await manual.locator('[data-pfl-same-instruments]').check();
+  await manual.locator('[data-pfl-ledger-complete]').check();
+  await verifyNoPreview(manual,page);
+  await manual.locator('[data-pfl-order-confirmed]').check();
+  await manual.locator(review).click();
+  await page.locator("#pfl-preview").waitFor();
+  await page.locator('[data-pfl-locale]').getByRole("button",{name:/Analyze shown weights|Analizar.*pesos/i}).click();
+  const account=page.locator(accountTable);
+  const data=records(await exportCsv(page,account,"pfl-account-performance"));
+  const twr=data.find(record=>Object.values(record).some(v=>v.includes("TWR") && /reconstr/i.test(v)));
+  assert.ok(Math.abs(Number(Object.values(twr)[1])-5)<1e-10);
+  assert.ok(data.every(row=>row.pfl_limitations.includes("DOCUMENTED_OPENING")));
+  return auditPanel(page,"documented-opening");
 }

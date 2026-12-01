@@ -26,13 +26,14 @@ test('listing proof requires a corroborated ISIN and venue or a scoped provider 
 
 test('internal consistency cannot authenticate self-declarations; cutoff clips only the displayed sample',async()=>{
   const raw=syntheticSourceReceipt();
-  const original=JSON.stringify(raw);
+  const original=JSON.stringify({...raw,data_nature:undefined});
   const local=await inspectSourceReceipt(original);
-  assert.equal(local.controlledCapture,false);
+  assert.equal(local.controlledCapture,false);assert.equal(local.synthetic,false);
   const tagged=await inspectSourceReceipt(JSON.stringify({...raw,data_nature:'SYNTHETIC'}));assert.equal(tagged.synthetic,true);
   const withBom=Uint8Array.from([0xef,0xbb,0xbf,...new TextEncoder().encode(original)]);
   assert.notEqual((await inspectSourceReceipt(withBom.buffer)).fileHash,local.fileHash);
   assert.equal(receiptAtDate(local,'2024-12-31')[0].first,null);
+  assert.equal(receiptAtDate(local,'invalid')[0].count,0);
   assert.deepEqual(receiptAtDate(local,'2025-01-30').map(s=>[s.start,s.end,s.count,s.first,s.last]),[['2025-01-30','2025-01-30',1,100,100]]);
   assert.equal(receiptAtDate(local,'2026-12-01')[0].count,252);
   assert.equal(local.series[0].count,252);
@@ -40,4 +41,18 @@ test('internal consistency cannot authenticate self-declarations; cutoff clips o
     const changed=structuredClone(raw);Object.assign(changed.assets[0].acquisition,{capture_completed_at:value});
     await assert.rejects(inspectSourceReceipt(JSON.stringify(changed)));
   }
+});
+
+test('source inspection rejects conflicting responses, profiles, expired capture parameters and malformed files',async()=>{
+  for (const change of [{provider:'COINBASE'},{requested_symbol:'QQQ'},{endpoint:'https://example.test/chart/SPY'},
+    {stack:{python:'3.12.13',yfinance:'0.2.0'}},{source_profile_id:'other'},{basis_id:'TOTAL_RETURN'},
+    {request_flags:{auto_adjust:true}},{authority_digests:{}},{actual_bounds:{first:'2007-01-30',last:'2026-01-30',count:252}},
+    {capture_completed_at:'2026-02-31T12:00:00Z'},{capture_started_at:'2026-03-01T10:00:00Z',capture_completed_at:'2026-02-01T10:00:00Z'}]) {
+    const raw=syntheticSourceReceipt();Object.assign(raw.assets[0].acquisition,change);
+    await assert.rejects(inspectSourceReceipt(JSON.stringify(raw)));
+  }
+  await assert.rejects(inspectSourceReceipt(new Uint8Array([0xc3,0x28]).buffer));
+  await assert.rejects(inspectSourceReceipt(new ArrayBuffer(2_000_001)));
+  await assert.rejects(inspectSourceReceipt(JSON.stringify({...syntheticSourceReceipt(),status:'SOURCE_FAILURE'})));
+  await assert.rejects(inspectSourceReceipt(JSON.stringify({...syntheticSourceReceipt(),assets:[]})));
 });

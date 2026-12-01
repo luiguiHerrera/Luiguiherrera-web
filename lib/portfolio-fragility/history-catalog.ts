@@ -43,7 +43,9 @@ export function matchCatalogIdentity(input:CatalogMatchInput) {
   const assetClass = (input.assetClass ?? '').toUpperCase().trim();
   if (input.multiplier?.trim() && Number(input.multiplier) !== 1) return null;
   if (assetClass && !['ETF','STK','STOCK','STOCKS','EQUITY','FUND','CRYPTO','CRYPTOCURRENCY','SPOT'].includes(assetClass)) return null;
-  const byId = HISTORY_CATALOG.find(row=>row.id === input.providerId);
+  const provider = (input.provider ?? '').toUpperCase().trim();
+  const byId = HISTORY_CATALOG.find(row => row.id === input.providerId &&
+    (provider === 'PFL' || (provider === 'COINBASE' && row.source === 'Coinbase Exchange')));
   const byIsin = isin && HISTORY_CATALOG.find(row=>row.isin === isin);
   const candidate = byId ?? byIsin;
   if (!candidate || candidate.ticker === 'CASH') return null;

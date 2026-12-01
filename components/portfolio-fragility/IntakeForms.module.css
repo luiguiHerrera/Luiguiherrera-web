@@ -1,18 +1,73 @@
-.editor { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: .875rem; }
-.editor th { text-align: start; font-weight: 600; }
-.editor :is(th,td) { padding: .25rem; vertical-align: top; overflow-wrap: anywhere; min-width: 0; }
-.editor tbody tr + tr { border-top: 1px solid var(--color-line,#d4d7d4); }
-.editor td input,.editor td select { height: 2.75rem; }
-.editor td details { min-width: 0; }
-.editor td summary { cursor: pointer; min-height: 2.75rem; padding-top:.5rem; }
-.advanced { display: grid; gap: .4rem; }
-.editor .mobileLabel {display:none;}
+.editor {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 0.875rem;
+}
+.editor th {
+  text-align: start;
+  font-weight: 600;
+}
+.editor :is(th, td) {
+  padding: 0.25rem;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.editor tbody tr + tr {
+  border-top: 1px solid var(--color-line, #d4d7d4);
+}
+.editor td input,
+.editor td select {
+  height: 2.75rem;
+}
+.editor td details {
+  min-width: 0;
+}
+.editor td summary {
+  cursor: pointer;
+  min-height: 2.75rem;
+  padding-top: 0.5rem;
+}
+.advanced {
+  display: grid;
+  gap: 0.4rem;
+}
+.editor .mobileLabel {
+  display: none;
+}
 @media (max-width: 860px) {
-  .editor, .editor tbody { display:block; }
-  .editor thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
-  .editor tbody tr { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.45rem; margin-block:.6rem; padding-block:.6rem; }
-  .editor td { display:block; padding:0; }
-  .editor td .mobileLabel { display:block; font-size:.8rem; font-weight:600; }
-  .editor td:has(details) { grid-column:1/-1; }
-  .advanced { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .editor,
+  .editor tbody {
+    display: block;
+  }
+  .editor thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .editor tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.45rem;
+    margin-block: 0.6rem;
+    padding-block: 0.6rem;
+  }
+  .editor td {
+    display: block;
+    padding: 0;
+  }
+  .editor td .mobileLabel {
+    display: block;
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+  .editor td:has(details) {
+    grid-column: 1/-1;
+  }
+  .advanced {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }

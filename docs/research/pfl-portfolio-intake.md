@@ -18,7 +18,7 @@ Un extracto parcial sin posiciones actuales ni saldo inicial verificado queda pe
 | CSV local o paquete PFL listo para importar | Compatible con el flujo de admisión existente. El paquete JSON versionado contiene las mismas valoraciones y pasa las validaciones originales, incluyendo identidad, moneda, base, calendario y cobertura. |
 | Yahoo en la referencia Python | El conector de adquisición es optativo y local. Su salida de precio ajustado o cierre no se identifica como retorno total en el contrato web. Queda pendiente un método aprobado para convertir o usar esa base y una revisión de derechos de redistribución. |
 | Autoridad de fuente Coinbase en Python | El contrato normativo de fuente está congelado aparte. Sus resultados de cripto al contado y calendario 24/7 quedan fuera de la admisión diaria común de lunes a viernes del contrato web actual. |
-| Catálogo público futuro | Un catálogo estático de paquetes con identidad, mercado, moneda, calendario, licencia, fecha y huella permite descargarlos sin enviar transacciones ni el extracto. La activación requiere una fuente con retorno total y redistribución autorizada. |
+| Catálogo público | Todos los visitantes reciben el mismo inventario de nueve entradas. Los paquetes públicos de precios siguen pendientes de licencia y admisión metodológica. |
 
 ## Rendimiento de la cuenta
 
@@ -30,11 +30,9 @@ Para un registro completo desde cero, el saldo reconstruido después de gastos y
 
 El riesgo de los pesos confirmados y la trayectoria hipotética con cantidades constantes conservan la admisión del motor web 0.1. El resultado observado de la cuenta tiene su propia tabla y exportación.
 
-## Histórico personal sin preparar CSV
+## Fuentes de mercado revisadas
 
-El repositorio Python local incluye la revisión R1 del adaptador `pfl-yahoo-adjusted-source/1.0.0` bajo `pfl-methodology/1.1.0`, posterior a la implementación Python de contraste fijada para esta web. El registro R1 tiene la huella `b42ff24463e798a1c8c6427ccd054c9d08225ce4c0dd49e96db52d4ed1c4e380`. Incluye seis cotizaciones en USD (SPY, QQQ, TLT, GLD, EWJ y FXI), con 524 sesiones en MAX o 252 en 1Y, ambas hasta el 30 de enero de 2026. La revisión de acciones corporativas y calendarios delimita el periodo.
-
-En **Comportamiento histórico → Históricos de seis ETF con PFL Python**, el colector descargable solicita siempre las seis identidades públicas. Se ejecuta en un entorno local con el adaptador R1 de PFL y las versiones cualificadas de Python 3.12.13, yfinance 1.6.0, pandas 3.0.5, NumPy 2.5.3 y curl_cffi 0.16.3. Genera un JSON para inspección local cuando las comprobaciones del proveedor pasan. El navegador contrasta la identidad, los calendarios completos y los hashes SHA-256 de fechas y precios con la codificación binaria del adaptador. La huella del archivo identifica los bytes recibidos y no autentica por sí sola a un tercero. La evidencia agrupada conserva su base `YAHOO_ADJUSTED_RETURN_LEVEL`. La web muestra el periodo y los niveles por instrumento en una tabla exportable. Los módulos de riesgo, estrés y replay siguen exigiendo su base aprobada. El paquete PFL de retorno total y el CSV avanzado siguen disponibles.
+El laboratorio incluye un catálogo público común, importación local de recibos R1 y correspondencia de instrumentos antes de admitir series. El alcance por cotización, la evidencia de adquisición real, el tratamiento del efectivo y las restricciones para redistribuir precios se detallan en el [informe de fuentes](pfl-history-acquisition-20261201.md).
 
 ## Referencias
 

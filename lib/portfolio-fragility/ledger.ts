@@ -100,6 +100,33 @@ export function readAmount(text: string) {
   return d === null ? null : asNumber(d);
 }
 
+// CASH.<CCY> is a nominal balance in that currency. A negative signed
+// balance may still be carried into reconciliation as a liability.
+export function validCashPosition(row: PositionInput): boolean {
+  const asset = symbol(row.asset);
+  if (!asset.startsWith('CASH.')) return true;
+  const currency = symbol(row.currency);
+  const declaredClass = row.identity?.assetClass.trim().toUpperCase();
+  if (
+    !validCurrency(currency) ||
+    asset !== 'CASH.' + currency ||
+    (declaredClass && declaredClass !== 'CASH') ||
+    (row.identity?.currency && symbol(row.identity.currency) !== currency)
+  )
+    return false;
+  const units = readDecimal(row.quantity);
+  const value = readDecimal(row.marketValue);
+  if ((!units && row.quantity.trim()) || (!value && row.marketValue.trim()) || (!units && !value))
+    return false;
+  const par: Decimal = { coefficient: BigInt(1), exponent: 0 };
+  for (const raw of [row.price, row.identity?.multiplier ?? '']) {
+    if (!raw.trim()) continue;
+    const parsed = readDecimal(raw);
+    if (!parsed || add(parsed, negate(par)).coefficient !== zero.coefficient) return false;
+  }
+  return !units || !value || add(units, negate(value)).coefficient === zero.coefficient;
+}
+
 function timeKey(row: OperationInput): string | null {
   const embedded = /^(?:\d{4}-\d{2}-\d{2}|\d{8})[ T,;]+(\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?)$/.exec(
     row.date.trim(),
@@ -118,7 +145,7 @@ export function orderedOperations(rows: readonly OperationInput[], asOf: string,
     if (
       !date ||
       date > asOf ||
-      (row.time && !time) ||
+      ((row.time || /^(?:\d{4}-\d{2}-\d{2}|\d{8})[ T,;]/.test(row.date.trim())) && !time) ||
       (row.settlementDate && (!isIsoDate(row.settlementDate) || row.settlementDate < date))
     ) {
       errors.push({ row: i + 1, code: 'date' });
@@ -131,6 +158,15 @@ export function orderedOperations(rows: readonly OperationInput[], asOf: string,
   const dated = [...days.keys()].sort().flatMap((date) => {
     const items = days.get(date)!;
     if (items.length < 2) return items;
+    const allCashDebits = items.every(({ row }) => {
+      if (['fee', 'tax', 'expense'].includes(row.kind)) return true;
+      if (row.kind !== 'buy') return false;
+      const charge = readAmount(row.fee);
+      return charge !== null && (row.feeEffect === 'cash' ? charge <= 0 : charge >= 0);
+    });
+    const allIncome = items.every(({ row }) => ['income', 'rebate', 'interest'].includes(row.kind));
+    // Same-direction non-external postings commute for both the solvency check and TWR.
+    const needsOrder = !orderConfirmed && !allCashDebits && !allIncome;
     const seq = items.map((x) => x.row.sequence);
     if (seq.every((x) => Number.isSafeInteger(x)) && new Set(seq).size === items.length)
       return items.sort((a, b) => a.row.sequence! - b.row.sequence!);
@@ -139,15 +175,16 @@ export function orderedOperations(rows: readonly OperationInput[], asOf: string,
       new Set(items.map((x) => x.row.timezone?.trim() ?? '')).size === 1
     ) {
       items.sort((a, b) => a.time!.localeCompare(b.time!));
-      if (!orderConfirmed && items.some((x, i) => i > 0 && x.time === items[i - 1].time))
+      if (needsOrder && items.some((x, i) => i > 0 && x.time === items[i - 1].time))
         errors.push({ row: items[0].i + 1, code: 'order' });
-    } else if (!orderConfirmed) errors.push({ row: items[0].i + 1, code: 'order' });
+    } else if (needsOrder) errors.push({ row: items[0].i + 1, code: 'order' });
     return items;
   });
   return { dated, errors };
 }
 
 function trade(row: OperationInput) {
+  if (symbol(row.asset).startsWith('CASH.')) return null;
   const price = readDecimal(row.price),
     units = readDecimal(row.quantity),
     gross = readDecimal(row.amount);
@@ -261,6 +298,7 @@ export function reconstructLedger(
       if (
         !validAsset(asset) ||
         !validCurrency(currency) ||
+        !validCashPosition(entry) ||
         entry.unsupported ||
         entry.date !== opening.date ||
         assets.has(asset + ':' + currency)
@@ -287,7 +325,17 @@ export function reconstructLedger(
     }
   }
   const available = new Map(balances);
-  const settlements: { date: string; currency: string; amount: Decimal; line: number }[] = [];
+  type Settlement = { date: string; currency: string; amount: Decimal; line: number };
+  const settlements = new Map<string, Settlement[]>();
+  const dueDates = [
+    ...new Set(
+      dated.flatMap(({ row, date }) =>
+        row.settlementDate && row.settlementDate > date ? [row.settlementDate] : [],
+      ),
+    ),
+  ]
+    .sort()
+    .reverse();
   const classifyBalance = (balance: Decimal, line: number) => {
     if (!representable(balance)) errors.push({ row: line, code: 'precision' });
     else if (balance.coefficient < zero.coefficient) errors.push({ row: line, code: 'financing' });
@@ -295,11 +343,14 @@ export function reconstructLedger(
   function settleThrough(date: string) {
     // At a shared settlement date no intraday sequence is asserted. Preserve
     // individual debits, rather than silently netting them against future credits.
-    while (settlements.length && settlements[0].date <= date) {
-      const due = settlements.shift()!;
-      const balance = add(available.get(due.currency) ?? zero, due.amount);
-      available.set(due.currency, balance);
-      classifyBalance(balance, due.line);
+    while (dueDates.length && dueDates[dueDates.length - 1] <= date) {
+      const dueDate = dueDates.pop()!;
+      for (const due of settlements.get(dueDate) ?? []) {
+        const balance = add(available.get(due.currency) ?? zero, due.amount);
+        available.set(due.currency, balance);
+        classifyBalance(balance, due.line);
+      }
+      settlements.delete(dueDate);
     }
   }
   const creditKinds: readonly OperationKind[] = ['deposit', 'interest', 'income', 'rebate'];
@@ -353,8 +404,9 @@ export function reconstructLedger(
       );
       if (row.settlementDate && row.settlementDate > date) {
         pending = proceeds;
-        settlements.push({ date: row.settlementDate, currency, amount: pending, line: i + 1 });
-        settlements.sort((a, b) => a.date.localeCompare(b.date));
+        const batch = settlements.get(row.settlementDate) ?? [];
+        batch.push({ date: row.settlementDate, currency, amount: pending, line: i + 1 });
+        settlements.set(row.settlementDate, batch);
       }
     }
     for (const [ccy, delta] of changes) {
@@ -370,19 +422,21 @@ export function reconstructLedger(
   settleThrough(asOf);
   // Outstanding settlement receivables/payables are outside the long-only cash
   // position contract. Keep evidence, and require a separate current snapshot.
-  if (settlements.length) errors.push({ code: 'incomplete' });
+  if (settlements.size) errors.push({ code: 'incomplete' });
   return {
     errors,
     hold: holdings(held),
     cash: new Map([...balances].map(([key, val]) => [key, asNumber(val)])),
     availableCash: new Map([...available].map(([key, val]) => [key, asNumber(val)])),
-    pendingSettlement: settlements.map((item) => ({ ...item, amount: asNumber(item.amount) })),
+    pendingSettlement: [...settlements.values()]
+      .flat()
+      .map((item) => ({ ...item, amount: asNumber(item.amount) })),
   };
 }
 
 function positionMark(row: PositionInput) {
   const q = readDecimal(row.quantity),
-    price = readDecimal(row.price),
+    price = readDecimal(row.price || (symbol(row.asset).startsWith('CASH.') ? '1' : '')),
     value = readDecimal(row.marketValue);
   if (
     (row.quantity.trim() && (!q || q.coefficient < zero.coefficient)) ||
@@ -435,7 +489,7 @@ export function valueCurrentPositions(
     const asset = symbol(row.asset),
       currency = symbol(row.currency),
       line = i + 1;
-    if (!validAsset(asset) || row.unsupported || seen.has(asset)) {
+    if (!validAsset(asset) || !validCashPosition(row) || row.unsupported || seen.has(asset)) {
       errors.push({ row: line, code: 'position' });
       continue;
     }

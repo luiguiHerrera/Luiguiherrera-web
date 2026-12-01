@@ -1,3 +1,4 @@
+import { isIsoDate } from './engine.ts';
 import { HISTORY_CATALOG, R1_REGISTRY, R1_BASIS, R1_PROFILE } from './history-catalog.ts';
 export const REGISTRY = R1_REGISTRY;
 // Exact output bytes of the two independent local R1 operations in the acquisition report.
@@ -15,6 +16,19 @@ const basis = R1_BASIS, profile = R1_PROFILE;
 function object(value:unknown): Record<string,unknown> {
   if (!value || Array.isArray(value) || typeof value !== 'object') throw new Error('schema');
   return value as Record<string,unknown>;
+}
+const r1Stack = {python:'3.12.13',curl_cffi:'0.16.3',pandas:'3.0.5',numpy:'2.5.3',yfinance:'1.6.0'};
+const authorities = {methodology_canonical_sha256:method,authority_manifest_sha256:'21b5287b529f97aa14da264d5d38c64d22b951473acc005f794156709858cb21',
+  source_contract_sha256:'7abb7ea0bd1a64539f79aeea663aa52c77425bb15710fae2858609ddcc566032',incorporated_contract_sha256:'debcc76c318b8807e131b192305f67ada679d95f0e0d3a93aafcd409c6b00851'};
+function requireDeclaredFields(raw:unknown, expected:Record<string,string|number|boolean>) {
+  if (raw === undefined) return;
+  const data=object(raw);
+  if (Object.entries(expected).some(([k,v])=>data[k]!==v)) throw new Error('inconsistent acquisition');
+}
+function utcInstant(value:unknown) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/.test(value) ||
+      !Number.isFinite(Date.parse(value)) || new Date(value).toISOString().slice(0,19) !== value.slice(0,19)) throw new Error('vintage');
+  return value;
 }
 async function sha256(value:string | ArrayBuffer) {
   const hash = await crypto.subtle.digest('SHA-256',typeof value === 'string' ? new TextEncoder().encode(value) : value);
@@ -62,9 +76,17 @@ export async function inspectSourceReceipt(input:string | ArrayBuffer) {
       sha256(JSON.stringify(['a',values.map(row=>['n',asBinary64(row.value)])])),
     ]);
     if (calendar !== range.calendar || dateHash !== acq.native_date_list_sha256 || levelHash !== acq.native_adj_close_sha256) throw new Error('integrity');
-    const acquired = acq.capture_completed_at;
-    if (acquired !== undefined && (typeof acquired !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/.test(acquired) ||
-        !Number.isFinite(Date.parse(acquired)) || acquired.slice(0,10) < end || Date.parse(acquired) > Date.now())) throw new Error('vintage');
+    const claimed = {provider:'YAHOO',requested_symbol:ticker,interval:'1d',methodology_id:'pfl-methodology/1.1.0',basis_id:basis,source_profile_id:profile};
+    if (Object.entries(claimed).some(([key,expected]) => key in acq && acq[key] !== expected) ||
+        (acq.endpoint!==undefined && !['query1','query2'].some(host=>acq.endpoint==='https://'+host+'.finance.yahoo.com/v8/finance/chart/'+ticker))) throw new Error('identity');
+    requireDeclaredFields(q.capture_stack,r1Stack); requireDeclaredFields(acq.stack,r1Stack);
+    requireDeclaredFields(acq.authority_digests,authorities); requireDeclaredFields(q.authority_digests,authorities);
+    requireDeclaredFields(acq.actual_bounds,{first:range.start,last:end,count:range.sessions});
+    requireDeclaredFields(acq.request_bounds,{start_inclusive:range.start,end_inclusive:end});
+    requireDeclaredFields(acq.request_flags,{interval:'1d',auto_adjust:false,back_adjust:false,actions:true,repair:false,rounding:false});
+    const acquired = acq.capture_completed_at===undefined ? null : utcInstant(acq.capture_completed_at);
+    if (acquired && (acquired.slice(0,10) < end || Date.parse(acquired)>Date.now())) throw new Error('vintage');
+    if (acq.capture_started_at!==undefined && (!acquired || Date.parse(utcInstant(acq.capture_started_at))>Date.parse(acquired))) throw new Error('vintage');
     for (const digest of [a.source_vintage, acq.raw_response_sha256]) {
       if (digest !== undefined && (typeof digest !== 'string' || !/^[0-9a-f]{64}$/.test(digest))) throw new Error('digest');
     }
@@ -81,8 +103,9 @@ export async function inspectSourceReceipt(input:string | ArrayBuffer) {
 export type SourceReceiptEvidence = Awaited<ReturnType<typeof inspectSourceReceipt>>;
 
 export function receiptAtDate(receipt:SourceReceiptEvidence, asOf?: string | null) {
+  const valid = asOf != null && isIsoDate(asOf);
   return receipt.series.map(({ values, ...series }) => {
-    const eligible=asOf ? values.filter(row=>row.date<=asOf) : values;
+    const eligible=asOf == null ? values : valid ? values.filter(row=>row.date<=asOf) : [];
     return {...series, count:eligible.length, start:eligible.at(0)?.date ?? null, end:eligible.at(-1)?.date ?? null,
       first:eligible.at(0)?.value ?? null,last:eligible.at(-1)?.value ?? null};
   });

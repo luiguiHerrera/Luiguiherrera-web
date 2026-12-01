@@ -9,8 +9,8 @@ export function positionIdentity(asset: string, identities: readonly InstrumentI
   return candidates.length===1 ? candidates[0] : undefined;
 }
 
-export function HistoryMapping({assets,series,identities,seriesIdentities,currency,locale,links,onChange,onConfirm,confirmed}:{
-  assets:readonly string[]; series:readonly string[]; identities:readonly InstrumentIdentity[]; seriesIdentities: SeriesIdentities;
+export function HistoryMapping({assets,series,identities,instruments,seriesIdentities,currency,locale,links,onChange,onConfirm,confirmed}:{
+  assets:readonly string[]; series:readonly string[]; identities:readonly InstrumentIdentity[]; instruments?:readonly {asset:string;identity:InstrumentIdentity}[]; seriesIdentities: SeriesIdentities;
   currency:string; locale:Locale; links:ReadonlyMap<string,string>; onChange:(asset:string,series:string)=>void; onConfirm:()=>void; confirmed:boolean;
 }) {
   const es=locale==="es";
@@ -19,7 +19,7 @@ export function HistoryMapping({assets,series,identities,seriesIdentities,curren
     <legend className="px-1 text-sm font-semibold">{es?"Correspondencia entre posiciones y series":"Match positions to historical series"}</legend>
     <p className="text-sm">{es?"Confirma el instrumento de cada serie local. Una posición sin correspondencia conserva su peso y limita los cálculos que requieren su histórico.":"Confirm the instrument for each local series. An unmatched holding retains its weight and limits calculations that require its history."}</p>
     {assets.map(asset=>{
-      const id=positionIdentity(asset,identities);
+      const id=instruments?.find(i=>i.asset===asset)?.identity ?? positionIdentity(asset,identities);
       return <label key={asset} className="grid gap-1 text-sm sm:grid-cols-2"><span>{[asset,id?.isin,id?.conid && "ConID "+id.conid,id?.exchange,id?.currency].filter(Boolean).join(" · ")}</span>
         <select data-pfl-history-map={asset} className="min-h-11 w-full rounded border border-line" value={links.get(asset)??""} onChange={event=>onChange(asset,event.currentTarget.value)}>
           <option value="">{es?"Sin correspondencia confirmada":"No confirmed match"}</option>

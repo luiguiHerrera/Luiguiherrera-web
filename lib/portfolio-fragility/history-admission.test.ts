@@ -30,3 +30,20 @@ test("future returns and values cannot affect any historical result at the valua
   assert.deepEqual(analyzePortfolioForDisplay(holdings,hostile.eligible),result);
   assert.deepEqual(evidenceAtCutoff(raw,"bad-cutoff").eligible,[]);
 });
+
+test("declared prices cannot promote native Yahoo levels or native crypto to total return weekdays",async()=>{
+  const {incompatibleNativeSource}=await import("./history-admission.ts");
+  const row=readHistoricalFile(csv,false).rows[0];
+  assert.equal(incompatibleNativeSource({...row,source:"yfinance adjusted close"}),"NATIVE_ADJUSTED_LEVEL");
+  assert.equal(incompatibleNativeSource({...row,assetId:"BTC-USD",source:"Coinbase Exchange"}),"UNQUALIFIED_SPOT_GRID");
+  assert.equal(incompatibleNativeSource(row,{...id,assetClass:"Crypto"}),"UNQUALIFIED_SPOT_GRID");
+  assert.equal(incompatibleNativeSource({...row,assetId:"BTC"}, {...id,assetClass:"ETF"}),null);
+});
+
+test("future closure declarations stay in the original file and cannot alter the sample grid",()=>{
+  const row=readHistoricalFile(csv,false).rows[0];
+  const closedDates=["2026-01-01","2026-12-25"];
+  const result=evidenceAtCutoff([{...row,closedDates}],"2026-01-30");
+  assert.deepEqual(result.eligible[0].closedDates,["2026-01-01"]);
+  assert.deepEqual(closedDates,["2026-01-01","2026-12-25"]);
+});

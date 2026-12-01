@@ -103,6 +103,8 @@ export function AccountPerformance({
   rows.push([evidence.kind === 'IBKR_TWR' ? t.broker : t.ledger, percent(fraction), '%']);
   const scope: ExportContext = {
     module: 'ACCOUNT_PERFORMANCE',
+    analysisDate: evidence.end,
+    historyOrigin: evidence.kind === 'IBKR_TWR' ? 'IBKR_STATEMENT_REPORTED' : 'USER_RECONSTRUCTED_LEDGER',
     nature: synthetic ? 'SYNTHETIC' : 'USER_LOCAL',
     currency: evidence.currency,
     basis: evidence.kind,
@@ -152,6 +154,11 @@ export function AccountPerformance({
       {flows.length > 0 && (
         <details>
           <summary className="min-h-11 cursor-pointer py-2 text-sm">{t.before}</summary>
+          <p className="text-sm">
+            {locale === 'es'
+              ? 'Introduce los decimales con punto o coma, sin separadores de miles.'
+              : 'Enter decimals with a point or comma. Omit thousands separators.'}
+          </p>
           <div className="grid gap-2 sm:grid-cols-2">
             {flows.map((flow, i) => (
               <label key={i} className="text-sm">

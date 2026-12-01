@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {
-  auditPanel, brokerGates, exerciseGeneric, exerciseSimple, exerciseInterrupted, exerciseCatalog,
+  auditPanel, brokerGates, exerciseGeneric, exerciseSimple, exerciseInterrupted, exerciseCatalog, exerciseOpening,
   fillFields, manualLayout, observePrivacy, persistence, privateAccount, privateStatement, records, statement,
 } from "./portfolio-fragility-browser-integrity.mjs";
 import { syntheticSourceReceipt } from "../lib/portfolio-fragility/fixtures/synthetic-source-receipt.ts";
@@ -105,7 +105,7 @@ async function testIntake(page, locale, width, captures, outputPrefix) {
   assert.equal(accountExport[0].pfl_return_basis,"IBKR_TWR");
   assert.ok(Object.values(accountExport[0]).includes("-1.25"));
   assert.equal(accountExport[0].pfl_currency,"USD");
-  await exerciseCatalog(page);
+  reports.push(await exerciseCatalog(page));
   const source = page.locator('[data-pfl-source-receipt]');
   await source.locator('summary').click();
   const fixture = syntheticSourceReceipt();
@@ -116,6 +116,14 @@ async function testIntake(page, locale, width, captures, outputPrefix) {
   assert.match(await sourceTable.innerText(),/SPY/);
   assert.match(await source.locator('[data-pfl-receipt-trust]').innerText(),/SYNTHETIC|synthetic|sintético/i);
   assert.match(await exportCsv(page,sourceTable,"pfl-local-source",true), /YAHOO_ADJUSTED_RETURN_LEVEL/);
+  // Same internally consistent numbers with a self-declared provider label do
+  // not become authenticated market evidence by merely passing hash checks.
+  const untrusted={...fixture,data_nature:"USER_LOCAL"};
+  await source.locator('input').setInputFiles({name:"local-receipt.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(untrusted))});
+  await source.locator('[data-pfl-receipt-trust="USER_DECLARED"]').waitFor();
+  const localSourceExport = records(await exportCsv(page,sourceTable,"pfl-local-source"));
+  assert.equal(localSourceExport[0].pfl_data_nature,"USER_LOCAL");
+  assert.match(localSourceExport[0].pfl_limitations,/SOURCE_INSPECTION_ONLY/);
   fixture.assets[0].levels[0].value += 1;
   await source.locator('input').setInputFiles(sourceFile(fixture));
   await source.getByRole('alert').waitFor();
@@ -189,6 +197,11 @@ async function testIntake(page, locale, width, captures, outputPrefix) {
   page.once("dialog", dialog => dialog.accept());
   await click(page,/End session and erase data|Finalizar sesión y borrar datos/i);
   assert.equal(await page.locator('[data-pfl-intake]').count(),0);
+  reports.push(await exerciseOpening(page,marker,exportCsv));
+  page.once("dialog", dialog => dialog.accept());
+  await click(page,/End session and erase data|Finalizar sesión y borrar datos/i);
+  assert.equal(await page.locator('[data-pfl-intake]').count(),0);
+  assert.equal(await page.locator('[data-pfl-account-performance]').count(),0);
   return reports;
 }
 

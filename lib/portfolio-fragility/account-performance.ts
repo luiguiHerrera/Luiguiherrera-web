@@ -1,6 +1,12 @@
-import { neumaierSum } from './engine.ts';
-import { recordedDate, validCurrency, orderedOperations, readAmount, type OperationInput } from './intake.ts';
-import { isIsoDate } from './engine.ts';
+import { isIsoDate, neumaierSum } from './engine.ts';
+import {
+  recordedDate,
+  validCurrency,
+  orderedOperations,
+  readAmount,
+  suggestMapping,
+  type OperationInput,
+} from './intake.ts';
 
 export type FundingEvent = {
   date: string;
@@ -21,16 +27,38 @@ export type AccountEvidence =
       initialBalance?: number;
     };
 
+// A statement may identify subaccounts in data columns outside its account summary.
+export function activityAccountIds(rows: readonly string[][]) {
+  const accountColumns = new Map<string, number>(),
+    accounts = new Set<string>();
+  for (const [section, type, ...cells] of rows) {
+    if (type === 'Header') {
+      accountColumns.set(section, suggestMapping(cells).account ?? -1);
+      continue;
+    }
+    if (type !== 'Data') continue;
+    const field = cells[0]?.trim().toLowerCase();
+    if (
+      section === 'Account Information' &&
+      ['account', 'account id', 'accountid', 'clientaccountid'].includes(field)
+    ) {
+      const account = cells[1]?.trim();
+      if (account) accounts.add(account);
+    }
+    const detail = cells[accountColumns.get(section) ?? -1]?.trim();
+    if (detail) accounts.add(detail);
+  }
+  return accounts;
+}
+
 // A default Activity Statement can contain several distinct tables with the same section name.
 export function brokerPerformance(rows: readonly string[][]): AccountEvidence | null {
   const periods = rows.filter((r) => r[0] === 'Statement' && r[1] === 'Data' && r[2] === 'Period');
-  const accounts = rows.filter(
-    (r) => r[0] === 'Account Information' && r[1] === 'Data' && r[2] === 'Account',
-  );
+  const accounts = activityAccountIds(rows);
   const currencies = rows.filter(
     (r) => r[0] === 'Account Information' && r[1] === 'Data' && r[2] === 'Base Currency',
   );
-  if (periods.length !== 1 || accounts.length > 1 || currencies.length !== 1) return null;
+  if (periods.length !== 1 || accounts.size > 1 || currencies.length !== 1) return null;
   const parts = (periods[0][3] ?? '').split(/\s+-\s+/);
   const start = recordedDate(parts[0] ?? ''),
     end = recordedDate(parts.at(-1) ?? '');
@@ -51,7 +79,7 @@ export function brokerPerformance(rows: readonly string[][]): AccountEvidence | 
   const percent = readAmount(values[0].replace('%', '').trim());
   if (percent === null) return null;
   const fraction = percent / 100;
-  const account = accounts[0]?.[3]?.trim();
+  const account = [...accounts][0];
   return Number.isFinite(fraction) && fraction >= -1 && (!percent || fraction !== 0)
     ? { kind: 'IBKR_TWR', start, end, currency, fraction, ...(account ? { account } : {}) }
     : null;
@@ -136,7 +164,7 @@ export function ledgerReturn(
   if (!(opening > 0) || !Number.isFinite(opening)) return result;
   const flows = evidence.initialBalance === undefined ? evidence.flows.slice(1) : evidence.flows;
   function close(end: string, closing: AccountPeriod['closing']) {
-    if (!Number.isFinite(growth)) return;
+    if (!Number.isFinite(growth) || (growth > 0 && growth - 1 === -1)) return;
     periods.push({ start, end, fraction: growth - 1, closing });
     result.periods = periods;
     growth = 1;
@@ -169,6 +197,6 @@ export function ledgerReturn(
   )
     return result;
   if (periods.length) close(evidence.end, evidence.endingValue === 0 ? 'TOTAL_LOSS' : 'PERIOD_END');
-  else result.fraction = growth - 1;
+  else if (growth === 0 || growth - 1 !== -1) result.fraction = growth - 1;
   return result;
 }

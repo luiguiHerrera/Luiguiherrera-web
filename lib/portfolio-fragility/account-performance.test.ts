@@ -39,3 +39,19 @@ test('initial contributions alone distinguish zero gain from missing observation
   assert.equal(ledgerReturn(evidence,[]).fraction,0);
   assert.equal(ledgerReturn({...evidence,endingValue:0},[]).fraction,-1);
 });
+
+test('IBKR TWR scope checks accounts across sections, dated period and percent representability', () => {
+  const csv=readBrokerCsv(statement.join('\n'));
+  const detail=[['Trades','Header','Account ID','Amount'],['Trades','Data','U-A','100']];
+  const one=brokerPerformance([...csv,...detail]);
+  assert.ok(one?.kind==='IBKR_TWR');
+  assert.equal(one.account,'U-A');
+  assert.equal(brokerPerformance([...csv,...detail,['Trades','Data','U-B','200']]),null);
+  assert.equal(brokerPerformance([...csv,...detail,['Account Information','Data','Account','U-B']]),null);
+  const tiny=csv.map(row=>row[2]==='-1.25%'?[...row.slice(0,2),'0.'+'0'.repeat(322)+'5%']:row);
+  assert.equal(brokerPerformance(tiny),null);
+  assert.equal(brokerPerformance(csv.filter(row=>row[2]!=='Period')),null);
+  const hundredth=csv.map(row=>row[2]==='-1.25%'?[...row.slice(0,2),'0.01%']:row);
+  const percent=brokerPerformance(hundredth);
+  assert.ok(percent?.kind==='IBKR_TWR');assert.equal(percent.fraction,.0001);
+});

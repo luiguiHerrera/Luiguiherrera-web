@@ -56,11 +56,18 @@ export function evidenceAtCutoff(rows: readonly HistoryObservation[], cutoff: st
   let latestAvailable: string | null = null;
   let excluded = 0;
   const eligible: HistoryObservation[] = [];
+  const closures=new Map<readonly string[],readonly string[]>();
   const valid=isIsoDate(cutoff);
   for (const row of rows) {
     if (latestAvailable===null || row.date>latestAvailable) latestAvailable=row.date;
-    if (valid && row.date<=cutoff) eligible.push(row);
-    else excluded++;
+    if (!valid || row.date>cutoff) {excluded++;continue;}
+    if (!row.closedDates?.length) {eligible.push(row);continue;}
+    let pastClosures=closures.get(row.closedDates);
+    if (!pastClosures) {
+      pastClosures=row.closedDates.filter(date=>date<=cutoff);
+      closures.set(row.closedDates,pastClosures);
+    }
+    eligible.push({...row,closedDates:pastClosures});
   }
   return { eligible, excluded, latestAvailable };
 }
@@ -100,4 +107,14 @@ export function unambiguousLinks(
   const occurrences=new Map<string,number>();
   for (const series of links.values()) occurrences.set(series,(occurrences.get(series)??0)+1);
   return new Map([...links].filter(([,series])=>occurrences.get(series)===1));
+}
+
+// A local assertion cannot promote a known provider-native profile into the frozen return-basis contract.
+export function incompatibleNativeSource(row:HistoryObservation, identity?:InstrumentIdentity) {
+  const declaration=row.source+" "+row.provenance;
+  const nativeYahoo=/pfl-yahoo-adjusted-source\/|YAHOO_ADJUSTED_RETURN_LEVEL|(?:yahoo|yfinance).{0,35}adj(?:usted)?[ _.-]?close/i.test(declaration);
+  const knownSpot=/^(crypto|cryptocurrency|cryptocurrencies|digital assets?)$/i.test(identity?.assetClass ?? "");
+  const coinbaseSpot=/pfl-coinbase-source\/|coinbase/i.test(declaration) &&
+    /(^|[^a-z0-9])(BTC|ETH|XBT)([-/:.]?(USD|USDC|EUR))?($|[^a-z0-9])/i.test([row.assetId,identity?.providerId,declaration].join(" "));
+  return nativeYahoo ? "NATIVE_ADJUSTED_LEVEL" : knownSpot || coinbaseSpot ? "UNQUALIFIED_SPOT_GRID" : null;
 }

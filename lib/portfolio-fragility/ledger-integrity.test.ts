@@ -213,3 +213,28 @@ test('derived fractional quantities liquidate precisely; a recurring quantity re
   assert.equal(result.cash.get('USD'), 100);
   assert.equal(deriveTrade({ ...entry, amount: '1', price: '3' }), null);
 });
+
+test('cash aliases use local-currency face value, including foreign cash; trades cannot manufacture nominal cash', () => {
+  const marked = pos('CASH.USD', '10', '100');
+  for (const entry of [
+    { ...marked, marketValue: '1000' },
+    pos('CASH.EUR', '10', '1', 'USD'),
+    { ...marked, price: '1', marketValue: '10.00000000000000000001' },
+  ]) {
+    assert.ok(valueCurrentPositions([entry], start, 'USD', {}, true).errors.length > 0);
+    assert.ok(
+      reconstructLedger([], false, start, { opening: { date: start, rows: [entry] } }).errors.length > 0,
+    );
+  }
+  const foreign = pos('CASH.EUR', '10', '', 'EUR');
+  const result = valueCurrentPositions([foreign], start, 'USD', { EUR: '1.2' }, true);
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.positions[0].marketValue, 10);
+  assert.equal(result.total, 12);
+  for (const kind of ['buy', 'sell'] as const) {
+    const fake = { ...buy, asset: 'CASH.USD', quantity: '1', price: '100', kind };
+    assert.ok(reconstructLedger([deposit, fake], true, end).errors.some((e) => e.code === 'operation'));
+    assert.equal(deriveTrade(fake), null);
+    assert.ok(simplifyPurchases([fake], end).errors.length > 0);
+  }
+});

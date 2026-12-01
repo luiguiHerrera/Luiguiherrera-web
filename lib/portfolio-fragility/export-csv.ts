@@ -11,7 +11,7 @@ export type ExportContext = {
   nature: "SYNTHETIC" | "USER_LOCAL" | "WEIGHTS_ONLY";
   portfolioNature?: "SYNTHETIC" | "WEIGHTS_ONLY" | "USER_LOCAL";
   hypothetical?: boolean;
-  analysisDate?: string;
+  analysisDate?: string | null;
   historyOrigin?: string;
   seriesEvidence?: ExportValue;
   currency?: string | null;
