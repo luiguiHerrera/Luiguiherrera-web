@@ -13,13 +13,18 @@ const controls = ["import", "rows", "positions", "values", "trades", "cash", "fx
   "fees", "income", "flows", "performance", "coverage", "scope", "repeat", "clear"];
 const states = ["UNTESTED", "MATCH", "DISCREPANCY", "NOT_IN_STATEMENT", "UNSUPPORTED"];
 try {
-  const context = await browser.newContext({ offline: true, viewport: { width: 375, height: 812 } });
+  // WebKit's network emulation can reject even the initial file:// navigation when offline.
+  // Deny HTTP(S) before opening the actual file, then exercise every control in offline mode.
+  const context = await browser.newContext({ offline: engine !== "webkit", viewport: { width: 375, height: 812 } });
+  await context.route(/^https?:\/\//, route => route.abort());
   const page = await context.newPage();
   const externalRequests = [];
   page.on("request", req => { if (!req.url().startsWith("blob:") && req.url() !== url) externalRequests.push(req.resourceType()); });
   const errors = [];
   page.on("pageerror", err => errors.push(err.name));
   await page.goto(url);
+  await context.setOffline(true);
+  assert.equal(page.url(), url);
   const report = async () => JSON.parse(await page.locator("#preview").textContent());
   assert.equal((await report()).result, "UNCHECKED");
   assert.equal(await page.locator("input,textarea,form").count(), 0);
