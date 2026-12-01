@@ -14,6 +14,7 @@ test('native IBKR tables with repeated section headers retain the reported TWR a
   const csv=readBrokerCsv(statement.join('\n'));
   assert.equal(interpretBrokerCsv(csv).kind,'ibkr');
   assert.deepEqual(brokerPerformance(csv),{kind:'IBKR_TWR',start:'2026-01-02',end:'2026-01-30',currency:'USD',fraction:-.0125});
+  assert.deepEqual(brokerPerformance(csv.map(row=>row[0]==='Net Asset Value' ? [...row,''] : row)),brokerPerformance(csv));
   for (const extra of ['Net Asset Value,Data,-1.25%','Account Information,Data,Base Currency,GBP']) assert.equal(brokerPerformance([...csv,extra.split(',')]),null);
   assert.equal(brokerPerformance(csv.filter(row=>row[2]!=='Time Weighted Rate of Return')),null);
   assert.equal(brokerPerformance(csv.map(row=>row[2]==='-1.25%' ? [...row.slice(0,2),'0%'] : row))?.kind,'IBKR_TWR');

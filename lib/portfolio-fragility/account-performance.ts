@@ -20,6 +20,7 @@ export function brokerPerformance(rows: readonly string[][]): AccountEvidence | 
   const values: string[] = [];
   for (const [section, type, ...cells] of rows) {
     if (section !== 'Net Asset Value') continue;
+    while (cells.length && cells[cells.length - 1] === '') cells.pop();
     if (type === 'Header') rateTable = cells.length === 1 && cells[0] === 'Time Weighted Rate of Return';
     else if (type === 'Data' && rateTable) {
       if (cells.length !== 1) return null;
