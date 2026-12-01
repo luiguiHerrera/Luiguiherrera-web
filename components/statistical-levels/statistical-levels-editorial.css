@@ -274,6 +274,7 @@
   .sl-options-body p { grid-column: auto; }
   .sl-data-dates { flex-direction: column; align-items: flex-start; padding: 14px 0; gap: 7px; }
   .sl-data-dates p { font-size: 11px; }
+  .sl-date-evidence dl { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .sl-overview { grid-template-columns: minmax(0, 1fr); padding: 22px; }
   .sl-overview::before { background: linear-gradient(90deg, #173d31 15%, #173d31b5 80%), url('/images/statistical-levels/mountain-landscape.webp') right 55% / cover; }
   .sl-overview-asset { display: flex; gap: 16px; align-items: center; padding: 0 0 20px; }

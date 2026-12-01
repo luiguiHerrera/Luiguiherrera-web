@@ -405,5 +405,17 @@ test('bilingual freshness uses the selected completed daily close independently 
     const failed = renderToStaticMarkup(createElement(Overview, {asset: JSON.parse(readFileSync('lib/statistical-levels/generated/assets/ETHUSD.json','utf8')), frequency: 'weekly', window: '5Y', manifest, locale, publication: retained, evaluatedAt: now}));
     assert.match(failed, /data-sl-freshness="retained"/);
     assert.ok(failed.includes(locale === 'es' ? 'Falló una ejecución posterior' : 'A subsequent producer run failed'));
+
+    const complete = {...manifest, summaries:manifest.summaries.map((row: {ticker:string}) => ({...row, historicalThroughDate:'2026-11-30'}))};
+    const focus = JSON.parse(readFileSync('lib/statistical-levels/generated/assets/SPY.json','utf8'));
+    focus.dataAuthority.lastCompletedObservation.daily = focus.frequencies.daily.lastDate = '2026-11-30';
+    const verified = {...retained, producerRunId:41};
+    const view = (summaries: typeof complete.summaries, readFailure: string | null = null) => renderToStaticMarkup(createElement(Overview, {asset:focus, frequency:'weekly', window:'5Y', manifest:{...complete,summaries}, locale, revision:'a'.repeat(40), publication:{...verified,readFailure}, evaluatedAt:now}));
+    const redundantAttempt = view(complete.summaries);
+    assert.match(redundantAttempt, /data-sl-freshness="current"/);
+    assert.doesNotMatch(redundantAttempt, /data-sl-operational-notice/);
+    assert.match(redundantAttempt, /dateTime="2026-12-01T19:51:00.000Z"/i);
+    assert.match(view(complete.summaries.slice(0,39)), /data-sl-freshness="retained"/);
+    assert.match(view(complete.summaries, 'READ_FAILED'), /data-sl-freshness="retained"/);
   }
 });

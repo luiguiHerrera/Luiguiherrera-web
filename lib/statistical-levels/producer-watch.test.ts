@@ -35,16 +35,30 @@ test('pending and failed producer have distinct outcomes', async () => {
 });
 test('a green run must be connected to the visible authority of that UTC day',async()=>{
   const input = feed([successful]);
-  for(const changed of [{producerRunId:123},{publishedAt:'2026-11-28T17:15:00Z'},{revision:null}]) {
+  for(const changed of [{producerRunId:123},{publishedAt:'2026-11-28T17:15:00Z'},{publishedAt:'2026-12-01T22:15:00Z'},{revision:null}]) {
     assert.equal((await inspectProducerSlot(clock,async()=>({...visible,...changed}),input)).state,'NO_NEW_PUBLICATION_VERIFIED');
   }
   assert.equal((await inspectProducerSlot(clock,async()=>({...visible,readFailure:'HTTP_503'}),input)).state,'PUBLICATION_READ_FAILED');
-  assert.equal((await inspectProducerSlot(clock,async()=>({...visible,producerFailureAt:'2026-12-01T19:00:00Z'}),input)).state,'PREVIOUS_CUT_RETAINED');
+  assert.equal((await inspectProducerSlot(clock,async()=>({...visible,producerRunId:123,producerFailureAt:'2026-12-01T19:00:00Z'}),input)).state,'PREVIOUS_CUT_RETAINED');
 });
 test('actually published manual recovery is distinguished from a scheduled delivery; a later successful noop may coexist',async()=>{
   const list = [{...successful,id:322}, {...successful, event:'workflow_dispatch'}];
   const both = await inspectProducerSlot(clock,async()=>visible,feed(list)); assert.equal(both.ok,true); assert.equal(both.scheduleObserved,true);
   const manual = await inspectProducerSlot(clock,async()=>visible,feed([list[1]])); assert.equal(manual.state,'PUBLICATION_VISIBLE'); assert.equal(manual.scheduleObserved,false);
+});
+test('a later rejected delivery preserves the evidence of a complete publication earlier that day', async () => {
+  const failedAt = '2026-12-01T19:00:00Z';
+  const later = {...successful, id:419, conclusion:'failure', created_at:failedAt, run_started_at:failedAt};
+  const result = await inspectProducerSlot(clock, async () => ({...visible, producerFailureAt:failedAt}), feed([later, successful]));
+  assert.equal(result.ok, true);
+  assert.equal(result.state, 'PUBLICATION_VISIBLE');
+  assert.ok('laterAttemptFailedAt' in result);
+  assert.equal(result.laterAttemptFailedAt, failedAt);
+  assert.equal(result.runs.find(run => run.id === later.id)?.conclusion, 'failure');
+  const summaries=visible.summaries.map(row => row.ticker === 'BTCUSD' ? {...row,historicalThroughDate:'2026-11-29'} : row);
+  const partial=await inspectProducerSlot(clock,async()=>({...visible,summaries,producerFailureAt:failedAt}),feed([later,successful]));
+  assert.equal(partial.state,'OBSERVATIONS_INCOMPLETE');
+  assert.equal(partial.ok,false);
 });
 test('the last completed daily interval for each of the 40 instruments is tested independently', async()=>{
   const summaries=visible.summaries.map(v=>v.ticker==='SPY'?{...v,historicalThroughDate:'2026-11-27',lastDate:'2026-12-01'}:v);

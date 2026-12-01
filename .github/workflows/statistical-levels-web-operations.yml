@@ -12,6 +12,7 @@ on:
       - 'components/statistical-levels/**'
       - 'lib/statistical-levels/**'
       - 'scripts/qa-web01-operational.mjs'
+      - 'scripts/qa-web01-runtime.mjs'
       - 'scripts/statistical-levels-web01-parity.mjs'
       - 'docs/research/web01-*'
 permissions:
@@ -74,7 +75,7 @@ jobs:
           done
           node scripts/qa-web01-operational.mjs http://127.0.0.1:31876 "$RUNNER_TEMP/web01" '${{ matrix.engine }}'
           if [ '${{ matrix.engine }}' = chromium ]; then
-            node scripts/qa-statistical-levels-runtime.mjs http://127.0.0.1:31876 "$RUNNER_TEMP/web01/runtime-product.json"
+            node scripts/qa-web01-runtime.mjs http://127.0.0.1:31876 "$RUNNER_TEMP/web01/runtime-product.json"
           fi
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: always()

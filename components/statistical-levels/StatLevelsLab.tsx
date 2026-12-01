@@ -93,10 +93,10 @@ export function StatLevelsLab({ initial, snapshot, locale = 'es', publication, e
     window.addEventListener('popstate',pop);
     return()=>{alive.current=false;window.removeEventListener('popstate',pop);};
   },[initial.manifest]);
-  return <StatLevelsView {...current} locale={locale} publication={publication} evaluatedAt={evaluatedAt} navigate={navigate} loadState={loadState} runtimeCommit={runtimeCommit} />;
+  return <StatLevelsView {...current} revision={snapshot.revision} locale={locale} publication={publication} evaluatedAt={evaluatedAt} navigate={navigate} loadState={loadState} runtimeCommit={runtimeCommit} />;
 }
 
-function StatLevelsView({ asset, locale = 'es', manifest, seasonality, selection, publication, evaluatedAt, navigate, loadState, runtimeCommit }: Props & OperationalProps & {navigate:(next:Partial<Props['selection']>)=>void;loadState:'ready'|'loading'|'error';runtimeCommit:LoadedRuntimeAsset|null}) {
+function StatLevelsView({ asset, locale = 'es', manifest, seasonality, selection, publication, revision, evaluatedAt, navigate, loadState, runtimeCommit }: Props & OperationalProps & {revision?:string;navigate:(next:Partial<Props['selection']>)=>void;loadState:'ready'|'loading'|'error';runtimeCommit:LoadedRuntimeAsset|null}) {
   void runtimeCommit; // The committed data owner retains the exact consumed payload object.
   const [query, setQuery] = useState('');
   const { frequency, window } = selection;
@@ -134,7 +134,7 @@ function StatLevelsView({ asset, locale = 'es', manifest, seasonality, selection
     </div>
     <div className="sl-data-area" data-loading={loadState === 'loading'} aria-busy={loadState === 'loading'}>
     <div className="sl-data-content" aria-hidden={loadState === 'loading' || undefined} inert={loadState === 'loading' || undefined}>
-    <StatisticalOverview asset={asset} frequency={frequency} window={window} manifest={manifest} locale={locale} publication={publication} evaluatedAt={evaluatedAt} />
+    <StatisticalOverview revision={revision} asset={asset} frequency={frequency} window={window} manifest={manifest} locale={locale} publication={publication} evaluatedAt={evaluatedAt} />
     <section id="sl-interpretation" className="sl-interpretation" aria-live="polite">
       <div className="sl-context"><span>{ticker} · {displayStatName(asset.ticker, asset.name)}</span><span>{frequencyName(frequency, locale)} · {windowName(window, locale)} · {en ? 'Completed history through' : 'Historial completado hasta'} {data.lastDate ?? 'n/d'}</span></div>
       <h2>{historicalInterpretation(ticker, metric, frequency, locale)}</h2>

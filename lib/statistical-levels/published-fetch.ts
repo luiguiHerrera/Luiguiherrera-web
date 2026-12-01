@@ -7,9 +7,11 @@ const budgetMs = 15000;
 
 export class PublishedReadError extends Error {
   readonly code: string;
-  constructor(code: string) {
+  readonly transient: boolean;
+  constructor(code: string, transient = false) {
     super(code);
     this.code = code;
+    this.transient = transient;
     this.name = "PublishedReadError";
   }
 }
@@ -27,7 +29,7 @@ async function requestText(url: string, revalidate: number) {
   for (let attempt = 0; attempt < attempts; attempt++) {
     let waitMs = 250;
     const remaining = budgetMs - (Date.now() - started);
-    if (remaining <= 0) throw new PublishedReadError("SOURCE_TIMEOUT");
+    if (remaining <= 0) throw new PublishedReadError("SOURCE_TIMEOUT", true);
     try {
       const response = await fetch(url, { headers: { "User-Agent": "Statistical-Levels-Web" },
         redirect: "error", signal: AbortSignal.timeout(Math.min(timeoutMs, remaining)), next: { revalidate } });
@@ -40,13 +42,13 @@ async function requestText(url: string, revalidate: number) {
         waitMs = Number.isFinite(seconds) ? Math.max(250, seconds * 1000) : Infinity;
       }
       try { await response.body?.cancel(); } catch { /* Preserve the original upstream failure. */ }
-      if (!transient || attempt === attempts - 1 || waitMs > 1000) throw new PublishedReadError("HTTP_" + response.status);
+      if (!transient || attempt === attempts - 1 || waitMs > 1000) throw new PublishedReadError("HTTP_" + response.status, transient);
     } catch (error) {
       if (error instanceof PublishedReadError) throw error;
       if (!networkFailure(error)) throw new PublishedReadError("SOURCE_READ_FAILED");
-      if (attempt === attempts - 1) throw new PublishedReadError(error instanceof TypeError ? "NETWORK_FAILED" : "SOURCE_TIMEOUT");
+      if (attempt === attempts - 1) throw new PublishedReadError(error instanceof TypeError ? "NETWORK_FAILED" : "SOURCE_TIMEOUT", true);
     }
-    if (Date.now() - started + waitMs >= budgetMs) throw new PublishedReadError("SOURCE_TIMEOUT");
+    if (Date.now() - started + waitMs >= budgetMs) throw new PublishedReadError("SOURCE_TIMEOUT", true);
     await new Promise(resolve => setTimeout(resolve, waitMs));
   }
   throw new PublishedReadError("SOURCE_READ_FAILED");

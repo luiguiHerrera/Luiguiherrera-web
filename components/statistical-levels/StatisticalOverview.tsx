@@ -2,6 +2,7 @@ import type { AssetStatRecord, StatisticalFrequency, StatisticalLevelsManifest, 
 import { displayStatName, displayStatTicker } from '@/lib/statistical-levels/display';
 import { extensionSample, frequencyName, number, percent, windowName } from '@/lib/statistical-levels/interpretation';
 import { useEffect, useState } from 'react';
+import { inspectPublicationCoverage } from '@/lib/statistical-levels/publication-coverage';
 import { evaluateFreshness } from '@/lib/statistical-levels/operational-freshness';
 import type { PublishedOperationalEvidence } from '@/lib/statistical-levels/published-data';
 
@@ -18,12 +19,12 @@ function recordedDate(value: string | null | undefined, locale: 'es' | 'en') {
 
 type DatesProps = {
   asset: AssetStatRecord; frequency: StatisticalFrequency; manifest: StatisticalLevelsManifest; locale: 'es' | 'en';
-  publication: PublishedOperationalEvidence; evaluatedAt: string;
+  publication: PublishedOperationalEvidence; evaluatedAt: string; revision?: string;
 };
 
 // The first client render uses exactly the server clock. Thereafter an open tab ages
 // the same committed observations, including after a background or sleeping tab returns.
-function OperationalDates({ asset, frequency, manifest, locale, publication, evaluatedAt }: DatesProps) {
+function OperationalDates({ asset, frequency, manifest, locale, publication, revision, evaluatedAt }: DatesProps) {
   const [nowUtc, setNowUtc] = useState(evaluatedAt);
   useEffect(() => {
     const offset = Date.parse(evaluatedAt) - Date.now();
@@ -35,8 +36,11 @@ function OperationalDates({ asset, frequency, manifest, locale, publication, eva
   const en = locale === 'en';
   const daily = asset.dataAuthority ? asset.dataAuthority.lastCompletedObservation.daily : asset.frequencies.daily.lastDate;
   const observedSession = asset.status === 'unavailable' ? null : daily;
+  const coveredAfterFailure = publication.producerFailureAt && !publication.readFailure &&
+    manifest.summaries.find(row => row.ticker === asset.ticker)?.historicalThroughDate === observedSession &&
+    inspectPublicationCoverage({revision, publishedAt:publication.publishedAt, producerRunId:publication.producerRunId, summaries:manifest.summaries}, nowUtc).sufficient;
   const freshness = evaluateFreshness({ticker: asset.ticker, observedSession, nowUtc,
-    retained: Boolean(publication.readFailure || publication.producerFailureAt)});
+    retained: Boolean(publication.readFailure || (publication.producerFailureAt && !coveredAfterFailure))});
   const labels = en ? {
     current: 'Up to date', pending: 'Awaiting the scheduled update', delayed: 'Delayed',
     retained: 'Previous release retained', unavailable: 'Unavailable', unassessed: 'Calendar not assessed',
@@ -79,7 +83,7 @@ function OperationalDates({ asset, frequency, manifest, locale, publication, eva
   </div>;
 }
 
-export function StatisticalOverview({ asset, frequency, window, manifest, locale, publication, evaluatedAt }: DatesProps & {window: StatisticalWindow}) {
+export function StatisticalOverview({ asset, frequency, window, manifest, locale, publication, revision, evaluatedAt }: DatesProps & {window: StatisticalWindow}) {
   const en = locale === 'en';
   const data = asset.frequencies[frequency];
   const metric = data.windows[window];
@@ -91,7 +95,7 @@ export function StatisticalOverview({ asset, frequency, window, manifest, locale
   const extension = metric.available ? metric.ma200Extension : null;
   const percentile = metric.available && sample >= 2 ? metric.ma200ExtensionPercentile : null;
   return <>
-    <OperationalDates key={evaluatedAt} asset={asset} frequency={frequency} manifest={manifest} locale={locale} publication={publication} evaluatedAt={evaluatedAt} />
+    <OperationalDates revision={revision} key={evaluatedAt} asset={asset} frequency={frequency} manifest={manifest} locale={locale} publication={publication} evaluatedAt={evaluatedAt} />
     <section className="sl-overview" aria-label={en ? 'Selected asset overview' : 'Resumen del activo seleccionado'}>
       <div className="sl-overview-asset"><strong>{displayStatTicker(asset.ticker)}</strong><span>{displayStatName(asset.ticker, asset.name)}</span></div>
       <dl className="sl-overview-metrics">
