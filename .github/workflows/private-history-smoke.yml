@@ -1,0 +1,39 @@
+name: PFL history first-pass browser
+on:
+  push:
+    branches: [codex/pfl-history-browser-smoke-20261201]
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: bb60eba1417a1fff7b7adc78c543f625e6ca4f89
+          path: candidate
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build exact candidate
+        run: |
+          npm --prefix candidate ci
+          npm install --prefix "$RUNNER_TEMP/tools" --no-save --ignore-scripts playwright@1.62.1 axe-core@4.12.1
+          "$RUNNER_TEMP/tools/node_modules/.bin/playwright" install chromium
+          npm --prefix candidate run build
+          npm --prefix candidate run start -- --hostname 127.0.0.1 --port 3171 > "$RUNNER_TEMP/server.log" 2>&1 &
+          for i in {1..60}; do if curl -sf http://127.0.0.1:3171/en/portfolio-fragility -o /dev/null; then break; fi; sleep 1; done
+      - name: Run both new history journeys
+        run: node closure-isolated-check.mjs financialHistoryJourneys
+      - name: Run public-native SPY with private FX
+        if: ${{ !cancelled() }}
+        run: node closure-isolated-check.mjs publicFxJourney
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: isolated-browser-evidence
+          path: ${{ runner.temp }}/artifacts
