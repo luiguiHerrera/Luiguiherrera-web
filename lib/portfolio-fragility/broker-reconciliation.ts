@@ -1,8 +1,25 @@
-import { neumaierSum, isIsoDate } from './engine.ts';
+import { isIsoDate } from './engine.ts';
 import { ASSET_ID, MAX_ASSET_ID } from './holdings-input.ts';
-import { readAmount, validCashPosition, type PositionInput } from './ledger.ts';
+import { validCashPosition, type PositionInput } from './ledger.ts';
 import { validCurrency } from './intake.ts';
 import { unresolved, type BrokerAudit } from './broker-types.ts';
+
+import {
+  asNumber,
+  assessedMark,
+  compareDecimals,
+  compareMoney,
+  convertMoney,
+  moneyRepresentable,
+  moneyTerm,
+  positive,
+  readDecimal,
+  sameDecimalText,
+  sourceMoneyTerm,
+  sumMoney,
+  type MoneyTerm,
+} from './ledger-money.ts';
+import { reconcileClasses, type BrokerClassDetail } from './broker-class-controls.ts';
 
 export type ReconciliationStatus =
   | 'RECONCILED'
@@ -10,26 +27,6 @@ export type ReconciliationStatus =
   | 'NAV_UNAVAILABLE'
   | 'INSUFFICIENT'
   | 'UNSUPPORTED';
-function minorUnit(currency: string) {
-  try {
-    return (
-      10 **
-      -(
-        new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions()
-          .maximumFractionDigits ?? 2
-      )
-    );
-  } catch {
-    return 0.01;
-  }
-}
-// Rounding uncertainty is capped at one half of a currency minor unit per source term.
-// This avoids treating the unpadded integer "1000" as permission to ignore dollars.
-function rounding(raw: string, unit: number) {
-  const match = /^[+-]?\d+(?:\.(\d+))?(?:e([+-]?\d+))?$/i.exec(raw.replaceAll(',', ''));
-  const quantum = match ? 10 ** (Number(match[2] ?? 0) - (match[1]?.length ?? 0)) : unit;
-  return Math.min(quantum, unit) / 2;
-}
 export function reconcileBroker(
   audit: BrokerAudit,
   rows: readonly PositionInput[],
@@ -41,23 +38,20 @@ export function reconcileBroker(
   const blocked = new Set(
     audit.rows.filter((r) => r.scope === 'snapshot' && unresolved(r)).map((r) => r.line),
   );
-  const values: number[] = [],
-    balances: number[] = [],
-    liabilityValues: number[] = [],
-    includedLines: number[] = [],
+  const values: MoneyTerm[] = [],
+    balances: MoneyTerm[] = [],
+    liabilityValues: MoneyTerm[] = [];
+  const includedLines: number[] = [],
     includedIndices: number[] = [],
     addedIndices: number[] = [];
-  const amended = new Set<number>();
-  const repaired = new Set<number>(),
-    keys = new Set<string>(),
+  const includedValues: MoneyTerm[] = [];
+  const classDetails: BrokerClassDetail[] = [];
+  const amended = new Set<number>(),
+    repaired = new Set<number>();
+  const keys = new Set<string>(),
     repeated = new Set<string>();
   const unrepresented = new Set<number>();
-  const includedValues: number[] = [],
-    cashDebts: number[] = [],
-    shorts: number[] = [];
-  const unit = minorUnit(reporting);
-  let uncertainty = 0,
-    invalidManual = false;
+  let invalidManual = false;
   for (const p of rows) {
     const key = p.asset.trim().toUpperCase();
     if (keys.has(key)) repeated.add(key);
@@ -75,9 +69,8 @@ export function reconcileBroker(
       if (r.status === 'UNSUPPORTED_INSTRUMENT') unrepresented.add(line);
       else continue;
     }
-    const q = readAmount(p.quantity),
-      price = readAmount(p.price),
-      quoted = readAmount(p.marketValue);
+    const q = readDecimal(p.quantity),
+      price = readDecimal(p.price);
     if (
       !validCashPosition(p) ||
       !ASSET_ID.test(asset) ||
@@ -87,54 +80,56 @@ export function reconcileBroker(
       !isIsoDate(asOf) ||
       (p.date && p.date !== asOf) ||
       (p.quantity && q === null) ||
-      (p.price && (price === null || price <= 0)) ||
-      (p.marketValue && quoted === null) ||
+      (p.price && !positive(price)) ||
       (r?.asset && r.asset !== p.asset) ||
-      (r?.currency && r.currency !== p.currency)
+      (r?.currency && r.currency !== p.currency) ||
+      (r?.providerClass !== undefined && r.providerClass !== p.identity?.assetClass)
     ) {
       reject();
       continue;
     }
-    const product = q !== null && price !== null ? q * price : null;
-    const value = quoted ?? (p.unsupported ? null : product);
-    const rate = p.currency === reporting ? 1 : readAmount(fx[p.currency] ?? '');
-    const localUnit = minorUnit(p.currency);
+    // Derivatives may have a non-unit multiplier. Their separately declared market
+    // value is still an economic line in the bridge, even when outside portfolio scope.
+    const native = p.unsupported
+      ? moneyTerm(p.marketValue, p.currency)
+      : asset.startsWith('CASH.')
+        ? moneyTerm(p.marketValue || p.quantity, p.currency)
+        : assessedMark(q, p.price, p.marketValue, p.currency);
+    const rate = readDecimal(p.currency === reporting ? '1' : (fx[p.currency] ?? ''));
     if (
-      value === null ||
-      !Number.isFinite(value) ||
-      (q !== null && ((q > 0 && value <= 0) || (q === 0 && value !== 0))) ||
-      rate === null ||
-      rate <= 0 ||
-      (product !== null && (!Number.isFinite(product) || (q !== 0 && product === 0))) ||
-      (product !== null &&
-        quoted !== null &&
-        !p.unsupported &&
-        Math.abs(quoted - product) >
-          rounding(p.raw?.value ?? p.marketValue, localUnit) + 4 * Number.EPSILON * Math.abs(product))
+      !native ||
+      !positive(rate) ||
+      (q &&
+        ((q.coefficient > BigInt(0) && !positive(native.amount)) ||
+          (q.coefficient === BigInt(0) && native.amount.coefficient !== BigInt(0))))
     ) {
+      reject();
+      continue;
+    }
+    const converted = convertMoney(native, rate);
+    if (!moneyRepresentable(converted.amount, reporting)) {
       reject();
       continue;
     }
     if (r?.original && r.status === 'INTERPRETED') {
       const original = r.original;
       const changed =
-        (['quantity', 'price', 'marketValue'] as const).some(
-          (k) => readAmount(p[k]) !== readAmount(original[k]),
-        ) ||
+        !sameDecimalText(p.quantity, original.quantity) ||
+        (['price', 'marketValue'] as const).some((key) => {
+          if (!sameDecimalText(p[key], original[key])) return true;
+          const before = moneyTerm(original[key], p.currency),
+            after = moneyTerm(p[key], p.currency);
+          return !!before && !!after && compareDecimals(before.budget, after.budget) !== 0;
+        }) ||
         (!!original.date && original.date !== p.date);
       if (changed) amended.add(line);
     }
-    const converted = value * rate;
-    if (!Number.isFinite(converted) || (value !== 0 && converted === 0)) {
-      reject();
-      continue;
-    }
+    const value = asNumber(native.amount);
     if (p.unsupported || value < 0) {
       unrepresented.add(line);
       reject();
       if (value < 0) {
         liabilityValues.push(converted);
-        (asset.startsWith('CASH.') ? cashDebts : shorts).push(converted);
       } else values.push(converted);
     } else if (!blocked.has(line) || r?.repairable) {
       if (r?.repairable) {
@@ -148,7 +143,15 @@ export function reconcileBroker(
       includedIndices.push(index);
       includedValues.push(converted);
     }
-    uncertainty += rounding(p.raw?.value ?? p.marketValue, localUnit) * rate;
+    classDetails.push({
+      line,
+      asset,
+      providerClass: p.identity?.assetClass ?? '',
+      currency: p.currency,
+      native,
+      converted,
+      rate,
+    });
   }
   const includedSet = new Set(includedLines);
   for (const r of audit.rows) {
@@ -161,8 +164,10 @@ export function reconcileBroker(
     )
       blocked.add(r.line);
   }
-  const pos = neumaierSum(values),
-    cash = neumaierSum(balances);
+  const positionTerm = sumMoney(values),
+    cashTerm = sumMoney(balances);
+  const pos = asNumber(positionTerm.amount),
+    cash = asNumber(cashTerm.amount);
   const scope =
     !audit.unsupportedAccount &&
     validCurrency(reporting) &&
@@ -170,56 +175,43 @@ export function reconcileBroker(
     (!audit.asOf || audit.asOf === asOf) &&
     (!audit.baseCurrency || audit.baseCurrency === reporting);
   const hasExtras = audit.adjustments.some((a) => a.value !== 0);
-  const other = scope
-    ? neumaierSum(audit.adjustments.filter((a) => a.category === 'other').map((a) => a.value))
-    : null;
-  const liabilities = scope
-    ? neumaierSum([
-        ...liabilityValues,
-        ...audit.adjustments.filter((a) => a.category === 'liability').map((a) => a.value),
-      ])
-    : null;
-  if (scope) for (const item of audit.adjustments) uncertainty += rounding(item.raw, unit);
-  const reconstructed = scope && rows.length ? neumaierSum([pos, cash, other ?? 0, liabilities ?? 0]) : null;
+  const otherParts: MoneyTerm[] = [];
+  for (const item of audit.adjustments) {
+    const term = sourceMoneyTerm(item.raw, reporting);
+    if (!term) {
+      blocked.add(item.line);
+      continue;
+    }
+    (item.category === 'other' ? otherParts : liabilityValues).push(term);
+  }
+  const otherTerm = sumMoney(otherParts),
+    liabilityTerm = sumMoney(liabilityValues);
+  const other = scope ? asNumber(otherTerm.amount) : null;
+  const liabilities = scope ? asNumber(liabilityTerm.amount) : null;
+  const totalTerm = sumMoney([positionTerm, cashTerm, otherTerm, liabilityTerm]);
+  const reconstructed = scope && rows.length ? asNumber(totalTerm.amount) : null;
   const declared = scope ? audit.nav : null;
-  const delta = declared === null || reconstructed === null ? null : declared - reconstructed;
-  const difference = delta !== null && Number.isFinite(delta) ? delta : null;
-  const relative =
-    difference !== null && declared !== null && declared !== 0 ? difference / Math.abs(declared) : null;
-  const scale = Math.max(Math.abs(declared ?? 0), Math.abs(reconstructed ?? 0));
-  const tolerance = uncertainty + rounding(audit.navRaw, unit) + 4 * Number.EPSILON * scale;
-  const numericScale = Math.max(Math.abs(declared ?? 0), Math.abs(reconstructed ?? 0));
+  const navTerm = declared === null ? null : sourceMoneyTerm(audit.navRaw, reporting);
+  const navComparison =
+    navTerm && reconstructed !== null ? compareMoney(totalTerm, navTerm, reporting) : null;
+  const difference = navComparison?.difference ?? null,
+    relative = navComparison?.relative ?? null;
+  const tolerance = navComparison?.tolerance ?? null;
   const available =
-    4 * Number.EPSILON * numericScale <= unit &&
-    Number.isFinite(uncertainty) &&
-    Number.isFinite(reconstructed) &&
-    Number.isFinite(pos) &&
-    Number.isFinite(cash) &&
-    Number.isFinite(liabilities);
-  const positionControls = audit.controls.filter((c) => c.kind === 'positions');
-  const controls = [
-    ...audit.controls
-      .filter((c) => c.kind === 'cash')
-      .map((c) => ({ ...c, actual: neumaierSum([cash, ...cashDebts]) })),
-    ...(positionControls.length
-      ? [
-          {
-            value: neumaierSum(positionControls.map((c) => c.value)),
-            actual: neumaierSum([pos, ...shorts]),
-            raw: '',
-          },
-        ]
-      : []),
-  ];
-  const controlMismatch =
-    scope &&
-    controls.some(
-      (c) =>
-        Math.abs(c.value - c.actual) >
-        uncertainty +
-          rounding(c.raw, unit) +
-          4 * Number.EPSILON * Math.max(Math.abs(c.value), Math.abs(c.actual)),
+    reconstructed !== null &&
+    (declared === null || !!navComparison?.available) &&
+    [totalTerm, positionTerm, cashTerm, otherTerm, liabilityTerm].every((t) =>
+      moneyRepresentable(t.amount, reporting),
     );
+  const classes = reconcileClasses(audit, rows, classDetails, scope);
+  const navStatus: ReconciliationStatus =
+    !scope || !available
+      ? 'INSUFFICIENT'
+      : declared === null
+        ? 'NAV_UNAVAILABLE'
+        : navComparison?.match
+          ? 'RECONCILED'
+          : 'DIFFERENCE';
   const unsupported =
     audit.unsupportedAccount ||
     hasExtras ||
@@ -229,16 +221,20 @@ export function reconcileBroker(
     ? 'UNSUPPORTED'
     : !scope || !available || invalidManual || amended.size > 0 || blocked.size > unrepresented.size
       ? 'INSUFFICIENT'
-      : (difference !== null && Math.abs(difference) > tolerance) || controlMismatch
+      : navStatus === 'DIFFERENCE' || classes.status === 'DIFFERENCE'
         ? 'DIFFERENCE'
         : unsupported
           ? 'UNSUPPORTED'
-          : declared === null
-            ? 'NAV_UNAVAILABLE'
-            : 'RECONCILED';
-  const included = neumaierSum(includedValues);
+          : classes.status === 'INSUFFICIENT'
+            ? 'INSUFFICIENT'
+            : navStatus;
+  const included = asNumber(sumMoney(includedValues).amount);
   return {
     status,
+    navStatus,
+    classStatus: classes.status,
+    classControls: classes.checks,
+    uncoveredClassLines: classes.uncoveredLines,
     positions: Number.isFinite(pos) ? pos : null,
     cash: Number.isFinite(cash) ? cash : null,
     other,
@@ -251,7 +247,15 @@ export function reconcileBroker(
     amendedLines: [...amended],
     includedIndices,
     addedIndices,
-    blockingRows: [...new Set([...blocked, ...amended])].sort((a, b) => a - b),
+    blockingRows: [
+      ...new Set([
+        ...blocked,
+        ...amended,
+        ...classes.checks
+          .filter((c) => c.status === 'DIFFERENCE' || c.status === 'AMBIGUOUS')
+          .map((c) => c.line),
+      ]),
+    ].sort((a, b) => a - b),
     includedLines,
     repairedLines: [...repaired],
     included: Number.isFinite(included) ? included : 0,

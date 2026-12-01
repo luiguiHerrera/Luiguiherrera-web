@@ -16,10 +16,15 @@ import { OBSERVED_METRICS_VERSION } from "@/lib/portfolio-fragility/observed-met
 import { ExportScope, visualText } from "./LabVisuals";
 import { Behaviour, Comparisons, Composition, DirectStressVisual, Evidence, Matrix, ObservedPath, PairedWeights, ReviewTable, RiskBreakdown } from "./LabModules";
 import type { HistoryObservation } from "@/lib/portfolio-fragility/engine";
-import type { SeriesIdentities } from "@/lib/portfolio-fragility/history-admission";
+import type { PublicSeriesSource, SeriesIdentities } from "@/lib/portfolio-fragility/history-admission";
 import type { EntryMode } from "@/lib/portfolio-fragility/intake";
 import { evidenceAtCutoff, matchingRows, readHistoricalFile, unambiguousLinks, incompatibleNativeSource } from "@/lib/portfolio-fragility/history-admission";
 import { addNominalCash } from "@/lib/portfolio-fragility/nominal-cash";
+import { PublicHistoryPack } from "./PublicHistoryPack";
+import type { HistoryDataset } from "@/lib/portfolio-fragility/session";
+import { publicListingMatch, publicVintageEligible } from "@/lib/portfolio-fragility/history-admission";
+import { HistorySeriesImport } from "./HistorySeriesImport";
+import { collectLocalSeries, SeriesInputError, type SeriesEntry } from "@/lib/portfolio-fragility/history-series";
 import { HistoryMapping, nominalSelection, positionIdentity } from "./HistoryMapping";
 import { entryLabels, PortfolioIntake, type IntakeSource } from "./PortfolioIntake";
 import { SourceReceipt } from "./SourceReceipt";
@@ -58,16 +63,26 @@ function Section({ id, title, children, hidden, deferred, exportContext,locale }
   id: string; title: string; locale: Locale; children: React.ReactNode; hidden?: boolean; deferred?: boolean; exportContext?: ExportContext;
 }) {
   return <section id={id} hidden={hidden} aria-labelledby={`${id}-title`} className="min-w-0 scroll-mt-24 border-t border-line py-8"><h2 id={`${id}-title`} tabIndex={-1} className={styles.sectionHeading + " scroll-mt-24 text-3xl text-ink focus:outline-petrol lg:scroll-mt-36"}>{title}</h2><div className="mt-5 space-y-4">{!deferred && <ExportScope.Provider value={exportContext ?? null}>{children}
+    {exportContext?.historyOrigin==="PUBLIC_PROVIDER" && <ProviderAttribution context={exportContext} locale={locale}/>}
     {exportContext?.seriesEvidence != null && <details className={details} data-pfl-series-evidence><summary>{locale==="es"?"Corte y procedencia de las series":"Cutoff and series provenance"}</summary>
       <p>{locale==="es"?"Fecha efectiva":"Effective date"} · {exportContext.analysisDate}</p>
       {exportContext.historyOrigin==="USER_DECLARED_LOCAL_SERIES" && <p>{locale==="es"?"El archivo local conserva las declaraciones de quien lo aporta. La huella identifica sus bytes. Una adquisición posterior puede incorporar revisiones.":"Local files retain the contributor’s declarations. The digest identifies the file bytes. A later acquisition may include revisions."}</p>}
       <pre className="whitespace-pre-wrap break-all text-xs">{JSON.stringify(exportContext.seriesEvidence,null,2)}</pre>
     </details>}</ExportScope.Provider>}</div></section>;
 }
+function ProviderAttribution({context,locale}:{context:ExportContext;locale:Locale}) {
+  const evidence=context.seriesEvidence as {public_source?:PublicSeriesSource;public_listings?:string[]};
+  const source=evidence.public_source;
+  if (!source) return null;
+  return <p className="text-sm" data-pfl-provider-credit>{locale==="es"?"Índices de retorno total de ":"Total-return indices by "}{source.publisher} · {source.edition}
+    {" · "}<a href={source.license} rel="noreferrer" className="underline">{locale==="es"?"Licencia":"License"}</a>
+    {evidence.public_listings?.map(id=><span key={id}>{" · "}<a className="underline" rel="noreferrer" href={"https://etfiq.com/funds/"+id.toLowerCase()}>{id}</a></span>)}</p>;
+}
 function Metric({ label, value, detail }: { label: string; value: string; detail?: string }) {
   return <div className={card}><p className="text-xs font-semibold text-muted">{label}</p><p className="mt-2 break-words text-2xl font-semibold text-ink">{value}</p>{detail && <p className="mt-2 text-sm leading-6 text-muted">{detail}</p>}</div>;
 }
 function reasonCopy(reason: Unavailable | null | undefined, t: P0Copy, supplied: boolean) {
+  if (reason?.observed.source_issue === "VINTAGE_AFTER_CUTOFF") return t.publicVintage;
   if (reason?.observed.source_issue === "NATIVE_ADJUSTED_LEVEL") return t.price;
   if (reason?.observed.frequency_issue === "UNEXPECTED_SESSION") return t.unexpectedSession + " " + t.annualizationUnavailable;
   if (reason?.observed.frequency_issue === "MISSING_SESSION") return t.missingSession + " " + t.annualizationUnavailable;
@@ -130,6 +145,7 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
   const [reviewedOrigin, setReviewedOrigin] = useState<IntakeSource | null>(null);
   const [portfolioOrigin, setPortfolioOrigin] = useState<IntakeSource | null>(null);
   const [cutoff,setCutoff] = useState("");
+  const [seriesFormRevision,setSeriesFormRevision]=useState(0);
   const [links,setLinks] = useState<ReadonlyMap<string,string>>(()=>new Map());
   const [linksConfirmed,setLinksConfirmed] = useState(false);
   const weightsDraft = useRef<PortfolioDraft>(state.draft);
@@ -192,21 +208,43 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
   const allIds=useMemo(()=>state.committed?.holdings.filter(row=>row.rawWeight>0).map(row=>row.assetId) ?? [],[state.committed]);
   const sourceKeys=useMemo(()=>Array.from(new Set(rawHistory.map(row=>row.assetId))),[rawHistory]);
   const receipt=state.historyKind==="local" ? state.importedHistory?.receipt : undefined;
+  const publicSource=receipt?.publicSource;
+  const guidedSource=!!receipt?.inputs?.some(input=>input.scope==="USER_CONFIRMED_INSTRUMENT");
+  const needsMatching=!!portfolioOrigin || !!publicSource || guidedSource;
+  const positionCurrency=portfolioOrigin?.reporting_currency ?? (publicSource ? "USD" : "");
+  const publicSeriesCurrencies=useMemo(()=>{
+    const result=new Map<string,string>();
+    if (publicSource) for (const row of rawHistory) result.set(row.assetId,row.currency);
+    return result;
+  },[publicSource,rawHistory]);
+  const publicOptions=useMemo(()=>{
+    const allowed=new Map<string,Set<string>>();
+    if (!publicSource) return allowed;
+    for (const asset of allIds) {
+      const position=portfolioOrigin?.instruments?.find(i=>i.asset===asset)?.identity ?? positionIdentity(asset,portfolioOrigin?.identities ?? []);
+      allowed.set(asset,new Set(sourceKeys.filter(series=>publicListingMatch(asset,position,series,receipt?.identities[series],publicSeriesCurrencies.get(series) ?? ""))));
+    }
+    return allowed;
+  },[allIds,portfolioOrigin,publicSource,receipt,publicSeriesCurrencies,sourceKeys]);
   const today=new Date().toISOString().slice(0,10);
   const maxCutoff=portfolioOrigin?.date && portfolioOrigin.date<today ? portfolioOrigin.date : today;
   const analysisDate=cutoff>maxCutoff ? maxCutoff : cutoff;
+  const blockedVintage=!!publicSource && !publicVintageEligible(publicSource,analysisDate);
   const selectedHistory=useMemo(()=>evidenceAtCutoff(rawHistory,analysisDate),[rawHistory,analysisDate]);
   const history=useMemo(()=>{
-    if (!portfolioOrigin || state.historyKind!=="local") return selectedHistory.eligible;
+    if (blockedVintage) return [];
+    if (!needsMatching || state.historyKind!=="local") return selectedHistory.eligible;
     if (!linksConfirmed) return [];
-    const matches=new Map(Array.from(links).filter(([,v])=>v && v!==nominalSelection));
+    const matches=new Map(Array.from(links).filter(([asset,v])=>v && v!==nominalSelection && (!publicSource || publicOptions.get(asset)?.has(v))));
     const mapped=matchingRows(selectedHistory.eligible,matches);
-    const cash="CASH."+portfolioOrigin.reporting_currency;
+    const cash="CASH."+positionCurrency;
     if (links.get(cash)!==nominalSelection) return mapped;
-    return addNominalCash(mapped,allIds.filter(id=>id!==cash),cash,portfolioOrigin.reporting_currency,true);
-  },[selectedHistory,portfolioOrigin,links,linksConfirmed,allIds,state.historyKind]);
+    return addNominalCash(mapped,allIds.filter(id=>id!==cash),cash,positionCurrency,true);
+  },[selectedHistory,needsMatching,publicSource,publicOptions,blockedVintage,positionCurrency,links,linksConfirmed,allIds,state.historyKind]);
   const reportingIssue = useMemo(() => {
     if (!state.committed) return null;
+    if (blockedVintage) return unavailable("INVALID_INPUT","Public data vintage is later than the analysis cutoff.",allIds,
+      {earliest_analysis_date:publicSource?.acquiredUtc.slice(0,10)},{source_issue:"VINTAGE_AFTER_CUTOFF"});
     const active = new Set(state.committed.holdings.filter(row => row.rawWeight > 0).map(row => row.assetId));
     const native=new Map<string,string>();
     for (const row of history) if (active.has(row.assetId) && !native.has(row.assetId)) {
@@ -224,7 +262,7 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
     if (!portfolioOrigin) return null;
     const mismatched = history.filter(row => active.has(row.assetId) && row.currency !== portfolioOrigin.reporting_currency);
     return mismatched.length ? unavailable("FX_UNAVAILABLE", "Historical valuations must be supplied in the chosen reporting currency.", mismatched.map(row => row.assetId)) : null;
-  }, [portfolioOrigin, state.committed, history]);
+  }, [portfolioOrigin, state.committed, history, blockedVintage, publicSource, allIds]);
   const analysis = useMemo(() => {
     if (!state.committed) return null;
     const result = analyzePortfolioForDisplay(state.committed.holdings, reportingIssue ? [] : history);
@@ -272,14 +310,14 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
     return [...series.values()].map(row => ({
       asset: row.assetId, currency: row.currency, return_basis: row.returnBasis, frequency: row.frequency ?? null,
       calendar: row.calendar ?? null, source: row.source, provenance: row.provenance,
-      covered:coverage.get(row.assetId), source_series:portfolioOrigin ? links.get(row.assetId) ?? null : row.assetId,
+      covered:coverage.get(row.assetId), source_series:needsMatching ? links.get(row.assetId) ?? null : row.assetId,
       reported_identity:receipt?.identities[links.get(row.assetId) ?? row.assetId] ?? null,
     }));
-  }, [history,portfolioOrigin,links,receipt]);
+  }, [history,needsMatching,links,receipt]);
   const context = useMemo(() => {
     const composition = n?.asset_ids.map((asset, i) => ({ asset, weight: n.normalized_weights[i] }));
     const portfolioNature = state.portfolioSource === "demo" || portfolioOrigin?.synthetic ? "SYNTHETIC" : portfolioOrigin ? "USER_LOCAL" : "WEIGHTS_ONLY";
-    const nature = synthetic ? "SYNTHETIC" : metadata.length ? "USER_LOCAL" : portfolioNature;
+    const nature = synthetic ? "SYNTHETIC" : publicSource ? "PUBLIC_PROVIDER" : metadata.length ? "USER_LOCAL" : portfolioNature;
     const shocks = n && state.scenario.applied ? scenarioValues(state.scenario, n.asset_ids) : null;
     const multipliers = n && state.scenario.applied ? scenarioMultipliers(state.scenario, n.asset_ids) : null;
     const appliedStress = n && shocks && multipliers ? {
@@ -287,9 +325,11 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
       volatility_multipliers: Object.fromEntries(n.asset_ids.map((id, i) => [id, multipliers[i]])),
       convergence: state.scenario.lambda,
     } : undefined;
-    const historyOrigin=state.historyKind==="demo" ? "SYNTHETIC_FIXTURE" : state.historyKind==="local" ? "USER_DECLARED_LOCAL_SERIES" : "NONE";
-    const seriesEvidence={source_kind:historyOrigin,local_import_utc:receipt?.importedUtc ?? null,
-      local_file_sha256:receipt?.sha256 ?? null,latest_available:selectedHistory.latestAvailable,excluded_after_cutoff:selectedHistory.excluded,
+    const historyOrigin=state.historyKind==="demo" ? "SYNTHETIC_FIXTURE" : publicSource ? "PUBLIC_PROVIDER" : state.historyKind==="local" ? "USER_DECLARED_LOCAL_SERIES" : "NONE";
+    const publicListings=publicSource ? [...new Set(metadata.map(row=>row.source_series).filter((id):id is string=>!!id && id!==nominalSelection))] : undefined;
+    const seriesEvidence={source_kind:historyOrigin,public_source:publicSource,public_listings:publicListings,
+      attribution:publicListings?.map(id=>({publisher:publicSource!.publisher,edition:publicSource!.edition,url:"https://etfiq.com/funds/"+id.toLowerCase()})),local_import_utc:receipt?.importedUtc ?? null,
+      local_file_sha256:receipt?.sha256 ?? null,source_inputs:receipt?.inputs ?? null,latest_available:selectedHistory.latestAvailable,excluded_after_cutoff:selectedHistory.excluded,
       confirmed_links:linksConfirmed ? Object.fromEntries(links) : null,series:metadata};
     const shared: Omit<ExportContext, "module"> = {
       analysisDate,historyOrigin,seriesEvidence,
@@ -301,10 +341,11 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
       estimation: evidence?.count ? { start: evidence.start, end: evidence.end, returns_used: evidence.count, annualization: 252,
         candidate_returns: evidence.candidateCount, excluded_returns: evidence.excludedCount, intervals: evidence.sample } : undefined,
       trajectory: evidence ? { start: evidence.pathStart, end: evidence.pathEnd, valuations: evidence.pathCount } : undefined,
-      limitations: [...(synthetic ? ["SYNTHETIC history; not market evidence."] : []),
+      limitations: [...(synthetic ? [publicSource?"SYNTHETIC_PORTFOLIO_WITH_PUBLIC_HISTORY":"SYNTHETIC history; not market evidence."] : []),
         ...(h?.status === "UNAVAILABLE" ? [h.reason_code] : h?.status === "OK" && h.covariance.status === "UNAVAILABLE" ? [h.covariance.reason_code] : []),
         ...(evidence?.lowSample ? ["LOW_SAMPLE"] : []),
         ...(portfolioOrigin?.limitations ?? []), ...(portfolioOrigin?.scope==="PARTIAL" ? ["PARTIAL_INCLUDED_CAPITAL_ONLY"] : []),
+        ...(blockedVintage?["PUBLIC_EDITION_AFTER_ANALYSIS_CUTOFF"]:[]),
         ...(historyOrigin==="USER_DECLARED_LOCAL_SERIES" ? ["LOCAL_SERIES_AND_IDENTITIES_USER_DECLARED","FILE_DIGEST_IS_NOT_SOURCE_AUTHENTICATION"] : [])],
     };
     const alternateWeights = experiment?.changed.status === "OK" ? experiment.changed.normalized_weights : null;
@@ -325,8 +366,8 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
           effective: replay.aligned_window, valuations: replay.observation_count } : undefined,
         limitations: replay?.status === "OK" ? [...shared.limitations as string[], ...replay.limitations as string[]] : shared.limitations },
     } satisfies Record<string, ExportContext>;
-  }, [n, state.portfolioSource, state.preview, state.scenario, metadata, synthetic, evidence, h, appliedExperiment, experiment, replay, reviewedOrigin, portfolioOrigin, analysisDate, state.historyKind, receipt, selectedHistory, linksConfirmed, links]);
-  const badge = synthetic ? <p className="rounded border border-brass/40 bg-[#fbf5e8] p-3 text-xs font-bold text-ink">{t.synthetic}</p> : null;
+  }, [n, state.portfolioSource, state.preview, state.scenario, metadata, synthetic, evidence, h, appliedExperiment, experiment, replay, reviewedOrigin, portfolioOrigin, analysisDate, state.historyKind, receipt, publicSource, blockedVintage, selectedHistory, linksConfirmed, links]);
+  const badge = synthetic ? <p className="rounded border border-brass/40 bg-[#fbf5e8] p-3 text-xs font-bold text-ink">{publicSource ? (locale==="es"?"Composición sintética · históricos de ETFIQ":"Synthetic holdings · ETFIQ history") : t.synthetic}</p> : null;
 
   function preview() {
     setReviewedOrigin(null);
@@ -358,7 +399,7 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
     setCutoff(reviewedOrigin?.date ?? new Date().toISOString().slice(0,10));
     const ids=state.preview.holdings.filter(row=>row.rawWeight>0).map(row=>row.assetId);
     const initial=automaticLinks(reviewedOrigin,ids,state.importedHistory?.rows??[],state.importedHistory?.receipt?.identities??{});
-    setLinks(initial); setLinksConfirmed(initial.size>0 && initial.size===ids.length);
+    setLinks(initial); setLinksConfirmed(!state.importedHistory?.receipt?.publicSource && initial.size>0 && initial.size===ids.length);
     setPerformance(reviewedOrigin ? reviewedPerformance : null);
     dispatch({ type: "commit" });
     jump(reviewedOrigin ? "history-import" : "first-insight");
@@ -397,6 +438,54 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
     setModule("first-insight");
     setVisited(new Set(["first-insight"]));
   }
+  async function loadPublicPack(loader:()=>Promise<HistoryDataset>) {
+    if (!state.committed || state.portfolioSource==="demo") return;
+    const request=invalidateRead();
+    dispatch({type:"import-start",request});
+    try {
+      const dataset=await loader();
+      if (request!==readToken.current) return;
+      if (!dataset.receipt?.publicSource || !dataset.rows.length) throw new Error("Missing provider provenance");
+      const initial=automaticLinks(portfolioOrigin,allIds,dataset.rows,dataset.receipt.identities);
+      const currencies=new Map(dataset.rows.map(row=>[row.assetId,row.currency]));
+      for (const [asset,series] of initial) {
+        const id=portfolioOrigin?.instruments?.find(i=>i.asset===asset)?.identity ?? positionIdentity(asset,portfolioOrigin?.identities??[]);
+        if (!publicListingMatch(asset,id,series,dataset.receipt.identities[series],currencies.get(series)??"")) initial.delete(asset);
+      }
+      setLinks(initial); setLinksConfirmed(false);
+      dispatch({type:"import-success",request,dataset});
+    } catch (error) {
+      if (request!==readToken.current) return;
+      dispatch({type:"cancel-import"});
+      throw error;
+    }
+  }
+  async function addSourceSeries(entry:SeriesEntry,input:File | string) {
+    if (publicSource) throw new SeriesInputError("evidence");
+    if (state.portfolioSource==="demo" || !allIds.includes(entry.asset) || !state.committed) throw new SeriesInputError("identity");
+    if (links.get(entry.asset) && links.get(entry.asset)!==entry.asset) throw new SeriesInputError("duplicate");
+    if (typeof input!=="string" && input.size>MAX_HISTORY_BYTES) throw new SeriesInputError("limit");
+    const request=invalidateRead();
+    dispatch({type:"import-start",request});
+    try {
+      const bytes=typeof input==="string" ? new TextEncoder().encode(input).buffer : await input.arrayBuffer();
+      if (request!==readToken.current) return false;
+      const identity=portfolioOrigin?.instruments?.find(i=>i.asset===entry.asset)?.identity ?? positionIdentity(entry.asset,portfolioOrigin?.identities ?? []);
+      const dataset=await collectLocalSeries(state.importedHistory,bytes,typeof input==="string"?"PASTED_UTF8":"FILE",entry,identity,new Date().toISOString(),
+        locale==="es"?"Series locales por instrumento":"Local series by instrument");
+      if (request!==readToken.current) return false;
+      const next=linksConfirmed ? new Map(links) : automaticLinks(portfolioOrigin,allIds,dataset.rows,dataset.receipt!.identities);
+      if ([...next].some(([asset,series])=>asset!==entry.asset && series===entry.asset)) throw new SeriesInputError("identity");
+      next.set(entry.asset,entry.asset);
+      setLinks(next);setLinksConfirmed(true);
+      dispatch({type:"import-success",request,dataset});
+      return true;
+    } catch (error) {
+      if (request!==readToken.current) return false;
+      dispatch({type:"cancel-import"});
+      throw error;
+    }
+  }
   async function upload(file?: File) {
     if (!file) return;
     const request = invalidateRead();
@@ -419,7 +508,7 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
       const initial=automaticLinks(portfolioOrigin,allIds,rows,identities);
       setLinks(initial); setLinksConfirmed(initial.size>0 && initial.size===allIds.length);
       dispatch({type:"import-success",request,dataset:{rows,kind:"local",name:file.name,
-        receipt:{identities,importedUtc:new Date().toISOString(),sha256}}});
+        receipt:{identities,importedUtc:new Date().toISOString(),sha256,inputs:[{sha256,bytes:bytes.byteLength,input:"FILE",importedUtc:new Date().toISOString(),assets:[...new Set(rows.map(r=>r.assetId))]}]}}});
     } catch (error) {
       if (request === readToken.current) dispatch({ type: "import-failure", request, issue: error instanceof HistoryImportError ? error.issue : { code: "read" } });
     } finally {
@@ -512,12 +601,23 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
           {selectedHistory.latestAvailable && <p>{locale==="es"?"Última observación del archivo":"Latest file observation"} · {selectedHistory.latestAvailable} · {locale==="es"?"Observaciones posteriores excluidas":"Later observations excluded"} · {selectedHistory.excluded}</p>}
         </div>
         {performance && portfolioOrigin && performance.end<=analysisDate && <AccountPerformance key={JSON.stringify([performance, portfolioOrigin])} evidence={performance} lineage={compactOrigin(portfolioOrigin)} origin={portfolioOrigin.origin} synthetic={!!portfolioOrigin.synthetic} locale={locale} />}
+        {state.portfolioSource!=="demo" && <PublicHistoryPack locale={locale} previousName={state.importedHistory?.name} onLoad={loadPublicPack}/>}
+        {publicSource && <p className="text-sm" data-pfl-public-vintage={blockedVintage?"blocked":"eligible"}>{blockedVintage ?
+          (locale==="es"?"El paquete se adquirió después del corte. Puedes inspeccionar su procedencia. Los cálculos históricos requieren un corte igual o posterior a la adquisición.":"The pack was acquired after the cutoff. Its provenance is available for inspection. Historical calculations require a cutoff on or after acquisition.") :
+          (locale==="es"?"Paquete público cargado. Confirma la cotización de cada posición.":"Public pack loaded. Confirm each holding’s listing.")} · {publicSource.acquiredUtc}</p>}
+        {publicSource && selectedHistory.latestAvailable && selectedHistory.latestAvailable<analysisDate &&
+          <p className="text-sm font-semibold" data-pfl-public-last>{locale==="es"?"Última valoración del paquete":"Last valuation in the pack"} · {selectedHistory.latestAvailable}
+            {" · "}{locale==="es"?"Fecha del análisis":"Analysis date"} · {analysisDate}</p>}
+        {publicSource && <p className="text-sm">{locale==="es"?"Para añadir archivos privados, limpia primero el paquete público.":"To add private files, clear the public pack first."}</p>}
+        {state.portfolioSource!=="demo" && !publicSource && <HistorySeriesImport key={seriesFormRevision} locale={locale}
+          holdings={allIds.map(asset=>({asset,identity:portfolioOrigin?.instruments?.find(i=>i.asset===asset)?.identity ?? positionIdentity(asset,portfolioOrigin?.identities ?? [])}))}
+          linked={loadedIds} supplied={sourceKeys} analysisDate={analysisDate} reportingCurrency={portfolioOrigin?.reporting_currency} onImport={addSourceSeries}/>}
         <label htmlFor="pfl-history" className="block text-sm font-semibold">{t.addHistory}</label><input className="block min-h-11 w-full min-w-0 text-sm file:mr-2 file:min-h-11 file:rounded file:border-0 file:bg-petrol file:px-3 file:text-white" id="pfl-history" type="file" accept=".csv,.json,text/csv,application/json" aria-describedby="pfl-history-help" onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ""; }} /><p id="pfl-history-help" className="text-sm leading-6 text-muted">
           {locale==="es" ? "Abre un paquete local PFL listo para usar o importa un CSV avanzado." : "Open a ready-to-use local PFL history pack or import an advanced CSV."} {t.historyHint}
         </p><p className="text-sm leading-6">{t.historyLimit}</p><p className="text-sm leading-6">{t.calendarHelp}</p><p className="text-sm leading-6">{t.inputLimits}</p><div role="status" className="text-sm leading-6">{state.loading ? t.loading : state.historyNotice ? t[state.historyNotice] : ""}</div>{state.loading && <button className={button} type="button" onClick={() => { invalidateRead(); dispatch({ type: "cancel-import" }); }}>{t.cancelImport}</button>}{state.importError && <div role="alert" className="rounded border border-red-300 p-3 text-sm text-red-800"><p>{t.importRejected}</p><p>{state.importError.row ? `${t.line} ${state.importError.row} · ` : ""}{state.importError.field ? `${state.importError.field} · ` : ""}{t.invalidCsv[state.importError.code]}</p></div>}
         {state.historyKind === "local" && state.importedHistory && <p className="text-sm">{t.imported}: {state.importedHistory.name}</p>}{state.portfolioSource === "demo" && state.importedHistory && state.historyNotice !== "storedPersonal" && <p className="text-sm">{t.storedPersonal}</p>}
-        {!!rawHistory.length && <div className={card + " space-y-2 text-sm"}><p>{t.activeSeries}: {loadedIds.filter((id) => activeIds.has(id)).join(" · ") || t.noMissing}</p><p>{t.missingSeries}: {missingIds.join(" · ") || t.noMissing}</p>{!!inactiveIds.length && <p>{t.inactiveSeries}: {inactiveIds.join(" · ")}</p>}<button className={button + " mt-2"} type="button" onClick={() => { invalidateRead(); dispatch({ type: "clear-history" }); }}>{t.clear}</button></div>}
-        {portfolioOrigin && state.historyKind==="local" && !!sourceKeys.length && <HistoryMapping assets={allIds} series={sourceKeys} identities={portfolioOrigin.identities} instruments={portfolioOrigin.instruments} seriesIdentities={receipt?.identities ?? {}} currency={portfolioOrigin.reporting_currency} locale={locale} links={links} confirmed={linksConfirmed} onChange={(asset,series)=>{setLinksConfirmed(false);setLinks(previous=>{const next=new Map(previous); if(series)next.set(asset,series);else next.delete(asset);return next;});}} onConfirm={()=>setLinksConfirmed(true)} />}
+        {!!rawHistory.length && <div className={card + " space-y-2 text-sm"}><p>{t.activeSeries}: {loadedIds.filter((id) => activeIds.has(id)).join(" · ") || t.noMissing}</p><p>{t.missingSeries}: {missingIds.join(" · ") || t.noMissing}</p>{!!inactiveIds.length && <p>{t.inactiveSeries}: {inactiveIds.join(" · ")}</p>}<button className={button + " mt-2"} type="button" onClick={() => { invalidateRead(); setSeriesFormRevision(revision=>revision+1); dispatch({ type: "clear-history" }); }}>{t.clear}</button></div>}
+        {needsMatching && state.historyKind==="local" && !!sourceKeys.length && <HistoryMapping assets={allIds} series={sourceKeys} publicOption={publicSource?(asset,series)=>!!publicOptions.get(asset)?.has(series):undefined} identities={portfolioOrigin?.identities ?? []} instruments={portfolioOrigin?.instruments} seriesIdentities={receipt?.identities ?? {}} currency={positionCurrency} locale={locale} links={links} confirmed={linksConfirmed} onChange={(asset,series)=>{setLinksConfirmed(false);setLinks(previous=>{const next=new Map(previous); if(series)next.set(asset,series);else next.delete(asset);return next;});}} onConfirm={()=>setLinksConfirmed(true)} />}
         <SourceReceipt key={intakeRevision} locale={locale} analysisDate={analysisDate} identities={portfolioOrigin?.identities} />
         {historyFailure && <Limitation reason={historyFailure} t={t} supplied={!!history.length} />}
         <Evidence ids={n.asset_ids} history={history} qualified={!!covariance} synthetic={synthetic} sample={evidence?.sample ?? []} locale={locale} f={f} />

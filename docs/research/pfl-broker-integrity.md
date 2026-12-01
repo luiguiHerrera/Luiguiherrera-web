@@ -28,7 +28,25 @@ El total reconstruido suma posiciones, efectivo por moneda, otras partidas decla
 
 La diferencia es NAV declarado menos patrimonio reconstruido. La diferencia relativa divide esa cantidad por el valor absoluto del NAV. Un NAV nulo impide calcular la diferencia relativa. Un NAV ausente recibe un estado específico. Se contrastan moneda base y corte de valoración antes de comparar importes.
 
-La tolerancia suma media unidad del último decimal de cada término monetario y del NAV, limitada a media unidad monetaria menor por término. Las incertidumbres en moneda extranjera se traducen con el FX declarado. Se añade un margen binario de cuatro épsilon de máquina por la magnitud de comparación. Si ese margen por sí solo excede una unidad monetaria menor, la precisión disponible es insuficiente. Una diferencia del 1 % no recibe una dispensa automática. La tolerancia estima el posible redondeo de importes impresos, sin estimar un error de cambio ni una posición ausente.
+La comprobación decimal compara los márgenes de los términos que pertenecen a cada control y del importe declarado. Cada margen se acota por la unidad menor de la divisa y la precisión del campo. Se convierte al cambio documentado. La verificación de representabilidad se aplica por separado. [Política monetaria, ejemplos y reproducción](pfl-monetary-precision-20261201.md).
+
+## Conciliación por clase del bróker
+
+En el commit auditado `ff0debce14b70ddac0e4482b93bb2ba02e5ee55f`, el extracto sintético con Stock 900, ETF 100 y Cash 100 producía `RECONCILED` y `completeEligible=true` frente a 1.000 de posiciones etiquetadas Stocks y 100 de efectivo. El lector conservaba los valores numéricos de los subtotales bursátiles y sustituía sus etiquetas por `positions`. La suma de los controles era 1.000 en ambos lados. Ahora la evidencia de Stock muestra −100, la de ETF +100 y el NAV una diferencia de cero. La composición completa queda bloqueada. El signo se calcula como importe declarado menos reconstruido.
+
+Cada control conserva sección, fila, etiqueta original, moneda, importe textual, ámbito y filas de detalle utilizadas. Los resultados distinguen el contraste monetario del NAV (`navStatus`), los controles de clases (`classStatus`) y el estado de la composición (`status`). Un total coincidente con detalle insuficiente conserva el resultado numérico y requiere revisión. La exportación específica mantiene una fila por control, incluidas las repeticiones. La evidencia de conciliación también acompaña a la confirmación parcial.
+
+| Evidencia en el extracto | Tratamiento |
+|---|---|
+| `Stock` en NAV y `Stocks` en posiciones | Se comprueban las posiciones que el proveedor registra bajo esa clase. Un ETF identificado por el propio bróker como `Stocks` permanece en ella. El ticker carece de autoridad para reclasificarlo. |
+| Subtotales `Stock` y `ETF` independientes | Cada uno se contrasta con su propio detalle con signo, convertido a la moneda de informe. El margen monetario procede exclusivamente de los términos de esa clase. |
+| Columnas explícitas de cierre largo y corto | Cada lado se compara por separado con los saldos de ese signo. Un neto coincidente puede ocultar un crédito y una obligación. Una columna vacía queda pendiente. |
+| `Stocks and ETFs` con hijos explícitos | Se comprueban el agregado y cada hijo de forma independiente. El agregado por sí solo deja pendiente el desglose. Las etiquetas genéricas como `Equities` con hijos de alcance incierto quedan ambiguas. |
+| Subtotal de Open Positions | Un código de moneda delimita el detalle en esa moneda. Un subtotal sin ámbito de divisa se contrasta en moneda base utilizando los cambios del corte. Un subtotal por símbolo tiene alcance limitado. |
+| Control repetido | Una copia exacta de cabecera y contenido en el mismo ámbito referencia la primera fila. Las repeticiones con etiquetas, estructura o valores contradictorios requieren revisión. Los controles de otras secciones conservan su propio contraste. |
+| Clase desconocida, cambio ausente o detalle insuficiente | La fila conserva el saldo declarado y el motivo. La ausencia de una comparación aparece con valores indefinidos. El NAV total por sí solo deja pendiente una conciliación completa. |
+
+IBKR documenta el NAV por clase en moneda base y explica la agrupación de posiciones por clase, moneda y símbolo. El adaptador solo interpreta los campos y ámbitos que reconoce en el archivo. [NAV de Activity Statements](https://www.ibkrguides.com/reportingreference/reportguide/netassetvalue_default.htm) · [Open Positions](https://www.ibkrguides.com/reportingreference/reportguide/openpositions_default.htm)
 
 ## Semántica del proveedor
 

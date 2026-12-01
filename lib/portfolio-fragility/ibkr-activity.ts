@@ -6,7 +6,9 @@ import {
   type PositionInput,
 } from './ledger.ts';
 import {
+  brokerClass,
   createAudit,
+  type BrokerClassControl,
   unresolved,
   type AuditReason,
   type AuditRow,
@@ -24,6 +26,23 @@ import {
   mapFinancialRow,
   recordFx,
 } from './intake.ts';
+
+import { add, compareDecimals, multiply, positive, readDecimal, zero } from './ledger-money.ts';
+
+// A redundant economic record requires correspondence to its components. A
+// close independent mark is not proof that the same movement was counted twice.
+function duplicatedSum(targetText: string, parts: readonly string[], requireSameSign = false) {
+  const target = readDecimal(targetText);
+  if (!target || !parts.length) return false;
+  let total = zero;
+  for (const text of parts) {
+    const part = readDecimal(text);
+    if (!part || (requireSameSign && compareDecimals(part, zero) !== compareDecimals(target, zero)))
+      return false;
+    total = add(total, part);
+  }
+  return compareDecimals(target, total) === 0;
+}
 
 const num = (s: string) => readAmount(importedNumber(s, 'dot', true));
 type RecordRow = { line: number; section: string; header: string[]; cells: string[]; type: string };
@@ -125,26 +144,6 @@ function groupBy<T>(items: readonly T[], key: (item: T) => string) {
   return groups;
 }
 const tradeKey = (o: OperationInput) => [o.asset, o.currency, o.kind, o.date].join('|');
-function verifiedPositionTotal(r: RecordRow, positions: readonly PositionInput[], base: string) {
-  const expected = num(field(r, 'Value', 'Market Value', 'Position Value'));
-  const ccy = field(r, 'Currency'),
-    symbol = field(r, 'Symbol'),
-    category = field(r, 'Asset Category', 'Asset Class');
-  const peers = positions.filter(
-    (p) =>
-      (!ccy || p.currency === ccy) &&
-      (!symbol || p.asset === symbol) &&
-      (!category || p.identity?.assetClass === category),
-  );
-  if (!peers.length || expected === null || (!ccy && peers.some((p) => p.currency !== base))) return false;
-  const values = peers.map((p) => readAmount(p.marketValue));
-  if (values.some((v) => v === null)) return false;
-  const total = values.reduce<number>((s, n) => s + (n ?? 0), 0);
-  return (
-    Number.isFinite(total) &&
-    Math.abs(expected - total) <= 4 * Number.EPSILON * Math.max(Math.abs(expected), Math.abs(total))
-  );
-}
 function sameEconomics(order: OperationInput, trades: OperationInput[]) {
   // Compare amounts and fees as well as signed side/asset. Matching quantity alone is insufficient.
   if (
@@ -159,16 +158,12 @@ function sameEconomics(order: OperationInput, trades: OperationInput[]) {
     )
   )
     return false;
-  return (['quantity', 'amount', 'fee'] as const).every((k) => {
-    const v = readAmount(order[k]),
-      parts = trades.map((t) => readAmount(t[k]));
-    if (v === null || parts.some((x) => x === null)) return false;
-    const sum = parts.reduce<number>((s, n) => s + (n ?? 0), 0);
-    return (
-      Number.isFinite(sum) &&
-      Math.abs(sum - v) <= 4 * Number.EPSILON * Math.max(Math.abs(v), Math.abs(sum), Number.MIN_VALUE)
-    );
-  });
+  return (['quantity', 'amount', 'fee'] as const).every((k) =>
+    duplicatedSum(
+      order[k],
+      trades.map((t) => t[k]),
+    ),
+  );
 }
 
 export function interpretActivity(data: string[][]) {
@@ -218,6 +213,7 @@ export function interpretActivity(data: string[][]) {
     };
     if (p) {
       row.asset = p.asset;
+      row.providerClass = p.identity?.assetClass;
       row.currency = p.currency;
       row.original = { date: p.date, quantity: p.quantity, price: p.price, marketValue: p.marketValue };
     }
@@ -249,20 +245,128 @@ export function interpretActivity(data: string[][]) {
   const seenUnidentifiedTrades = new Set<string>();
   const seenExec = new Map<string, string>(),
     seenCash = new Set<string>(),
-    seenAdjustments = new Set<string>(),
-    seenNavClasses = new Set<string>();
+    seenAdjustments = new Set<string>();
   const identityIssues = new Set<number>(),
     balanceRows: RecordRow[] = [],
     settledRows: RecordRow[] = [];
   const navRows: RecordRow[] = [],
     lotRows: { r: RecordRow; p: PositionInput }[] = [],
     baseCash: RecordRow[] = [];
+  const firstControls = new Map<string, { control: BrokerClassControl; signature: string; row: AuditRow }>();
+  const controlRegister = new Map<number, AuditRow>();
+  function markControl(r: RecordRow, scope: AuditScope, status: AuditStatus, reason: AuditReason) {
+    const existing = controlRegister.get(r.line);
+    if (existing) {
+      if (scope === 'snapshot') Object.assign(existing, { scope, status, reason });
+      return existing;
+    }
+    const row = mark(r, scope, status, reason);
+    controlRegister.set(r.line, row);
+    return row;
+  }
+  function recordControl(
+    r: RecordRow,
+    label: string,
+    raw: string,
+    currency: string,
+    native = false,
+    symbol = '',
+    side: BrokerClassControl['side'] = 'net',
+    sourceField = '',
+  ) {
+    const scope =
+      r.section.toLowerCase() === 'cash report'
+        ? 'cash'
+        : r.section.toLowerCase() === 'open positions' && !label
+          ? 'positions'
+          : r.section.toLowerCase() === 'net asset value' && label.toLowerCase() === 'total' ? 'net_assets' : brokerClass(label);
+    const conid = field(r, 'Conid', 'Con ID').trim(),
+      isin = field(r, 'ISIN').trim().toUpperCase(),
+      exchange = field(r, 'Listing Exch', 'Listing Exchange', 'Exchange').trim().toUpperCase();
+    const control: BrokerClassControl = {
+      line: r.line,
+      section: r.section,
+      label,
+      scope, side, field: sourceField || r.header.find(h => ['value','market value','position value','total'].includes(h.toLowerCase())) || '',
+      conid,
+      isin,
+      exchange,
+      currency,
+      native,
+      symbol,
+      raw,
+      value: num(raw),
+      kind:
+        scope === 'unknown'
+          ? 'unclassified'
+          : symbol || conid || isin || exchange
+            ? 'restricted'
+            : ['positions', 'stocks_etfs','net_assets'].includes(scope)
+              ? 'aggregate'
+              : 'independent',
+    };
+    audit.controls.push(control);
+    // Equal amounts alone cannot identify a duplicate. Compare the full header and
+    // original record; different spellings or scopes require independent resolution.
+    const key = JSON.stringify([
+      r.section,
+      scope === 'unknown' ? label : scope,
+      currency,
+      native, side,
+      symbol,
+      conid,
+      isin,
+      exchange,
+    ]);
+    const signature = JSON.stringify([r.type, r.header, r.cells]);
+    const first = firstControls.get(key);
+    if (first && first.control.line !== r.line && first.control.raw === raw && first.signature === signature && !first.control.conflict) {
+      control.duplicateOf = first.control.line;
+      markControl(r, 'context', 'DUPLICATE', 'repeated');
+      return;
+    }
+    if (first) {
+      first.control.conflict = control.conflict = true;
+      Object.assign(first.row, { scope: 'snapshot', status: 'PENDING', reason: 'ambiguous' });
+      markControl(r, 'snapshot', 'PENDING', 'ambiguous');
+      return;
+    }
+    const unsupported = scope === 'unknown' || (!native && currency !== audit.baseCurrency);
+    const pending = unsupported || control.value === null;
+    const row = markControl(
+      r,
+      pending ? 'snapshot' : 'context',
+      pending ? 'PENDING' : 'AGGREGATE',
+      unsupported ? 'unknown' : control.value === null ? 'invalid' : 'classTotal',
+    );
+    firstControls.set(key, { control, signature, row });
+  }
+  function positionSubtotal(r: RecordRow) {
+    const cc = field(r, 'Currency').trim().toUpperCase();
+    const native = !!cc && cc !== 'BASE CURRENCY SUMMARY' && cc !== 'BASE CURRENCY';
+    recordControl(
+      r,
+      field(r, 'Asset Category', 'Asset Class'),
+      field(r, 'Value', 'Market Value', 'Position Value'),
+      native ? cc : audit.baseCurrency,
+      native,
+      field(r, 'Symbol').trim().toUpperCase(),
+    );
+  }
   function enrich(p: PositionInput | OperationInput) {
     if (!p.identity) return;
     const ident = p.identity;
     const named = bySymbol.get(ident.ticker) ?? [];
     const comparable = ['currency', 'exchange', 'conid', 'isin', 'multiplier', 'providerId'] as const;
-    const candidates = named.filter((i) => comparable.every((k) => !i[k] || !ident[k] || i[k] === ident[k]));
+    const candidates = named.filter(
+      (i) =>
+        comparable.every((k) => !i[k] || !ident[k] || i[k] === ident[k]) &&
+        (!i.assetClass ||
+          !ident.assetClass ||
+          i.assetClass === ident.assetClass ||
+          (brokerClass(i.assetClass) !== 'unknown' &&
+            brokerClass(i.assetClass) === brokerClass(ident.assetClass))),
+    );
     if (named.length && !candidates.length && p.sourceLine) identityIssues.add(p.sourceLine);
     const unique = [...new Map(candidates.map((i) => [JSON.stringify(i), i])).values()];
     if (unique.length > 1 && p.sourceLine) identityIssues.add(p.sourceLine);
@@ -295,12 +399,8 @@ export function interpretActivity(data: string[][]) {
       continue;
     }
     if (r.type !== 'Data') {
-      if (
-        ['total', 'subtotal'].includes(r.type.toLowerCase()) &&
-        sec === 'open positions' &&
-        verifiedPositionTotal(r, sums, audit.baseCurrency)
-      )
-        mark(r, 'context', 'AGGREGATE', 'summary');
+      if (['total', 'subtotal'].includes(r.type.toLowerCase()) && sec === 'open positions')
+        positionSubtotal(r);
       else mark(r, scope, 'PENDING', 'unknown');
       continue;
     }
@@ -321,13 +421,7 @@ export function interpretActivity(data: string[][]) {
         continue;
       }
       if (['total', 'subtotal'].includes(m)) {
-        const verified = verifiedPositionTotal(r, sums, audit.baseCurrency);
-        mark(
-          r,
-          verified ? 'context' : 'snapshot',
-          verified ? 'AGGREGATE' : 'PENDING',
-          verified ? 'summary' : 'aggregateOnly',
-        );
+        positionSubtotal(r);
         continue;
       }
       if (m && m !== 'summary') {
@@ -335,8 +429,9 @@ export function interpretActivity(data: string[][]) {
         continue;
       }
       const status = inspectPosition(p);
-      mark(r, 'snapshot', status.status, status.reason, p, status.repairable);
+      const entry = mark(r, 'snapshot', status.status, status.reason, p, status.repairable);
       enrich(p);
+      entry.providerClass = p.identity?.assetClass;
       positions.push(p);
       if (p.raw?.fx && p.date === audit.asOf && p.currency !== audit.baseCurrency)
         recordFx(audit, p.currency, importedNumber(p.raw.fx, 'dot', true), r.line);
@@ -403,34 +498,46 @@ export function interpretActivity(data: string[][]) {
       );
       const raw = r.cells[index] ?? '',
         v = num(raw);
-      if (index < 0 || v === null) {
+      const classLabel = field(r, 'Asset Class');
+      const navLabel = classLabel.toLowerCase();
+      const dateColumn = r.header.findIndex((h) =>
+        ['date', 'report date', 'reportdate', 'as of date'].includes(h.toLowerCase()),
+      );
+      if (dateColumn >= 0 && recordedDate(r.cells[dateColumn] ?? '') !== audit.asOf) {
+        mark(r, 'snapshot', 'PENDING', 'account');
+        continue;
+      }
+      const denomination = field(r, 'Currency', 'Currency Code').trim().toUpperCase() || audit.baseCurrency;
+      const adjustment = /^(?:(?:interest|dividend) accruals?|accrued (?:interest|dividends?)|(?:other )?(?:assets?|liabilit(?:y|ies)|receivables?|payables?))$/.test(navLabel);
+      const sides = r.header.flatMap((heading, i) => {
+        const side = /^(?:current |ending )?(long|short)$/.exec(heading.toLowerCase())?.[1];
+        return side === 'long' || side === 'short' ? [{ side, heading, raw:r.cells[i] ?? '' } as const] : [];
+      });
+      if (index >= 0 && classLabel && navLabel !== 'total' && !adjustment) {
+        recordControl(r, classLabel, raw, denomination, false, '', 'net', r.header[index]);
+        for (const f of sides) recordControl(r, classLabel, f.raw, denomination, false, '', f.side, f.heading);
+        continue;
+      }
+      if (index < 0 || v === null || denomination !== audit.baseCurrency || !classLabel) {
         mark(r, 'snapshot', 'ERROR', 'invalid');
         continue;
       }
-      if (label === 'total') {
+      if (navLabel === 'total') {
         navRows.push(r);
         audit.navRaw = raw;
         audit.nav = v;
-        mark(r, 'context', 'INTERPRETED', 'net');
-        continue;
-      }
-      if (['stock', 'stocks', 'equities', 'etf', 'cash'].includes(label)) {
-        if (seenNavClasses.has(label)) mark(r, 'snapshot', 'ERROR', 'ambiguous');
-        else {
-          seenNavClasses.add(label);
-          audit.controls.push({ line: r.line, kind: label === 'cash' ? 'cash' : 'positions', value: v, raw });
-          mark(r, 'context', 'AGGREGATE', 'classTotal');
-        }
+        markControl(r, 'context', 'INTERPRETED', 'net');
+        for (const f of sides) recordControl(r, classLabel, f.raw, denomination, false, '', f.side, f.heading);
         continue;
       }
       // These totals are reported NAV components. They remain explicitly outside investable weights.
-      if (/accru|interest|dividend|other assets?|receivable|liabilit|payable/.test(label)) {
-        if (seenAdjustments.has(label)) {
+      if (adjustment) {
+        if (seenAdjustments.has(navLabel)) {
           mark(r, 'snapshot', 'ERROR', 'ambiguous');
           continue;
         }
-        seenAdjustments.add(label);
-        if (/liabilit|payable/.test(label) && v > 0) {
+        seenAdjustments.add(navLabel);
+        if (/liabilit|payable/.test(navLabel) && v > 0) {
           mark(r, 'snapshot', 'PENDING', 'unknown');
           continue;
         }
@@ -439,9 +546,10 @@ export function interpretActivity(data: string[][]) {
           category: v < 0 ? 'liability' : 'other',
           value: v,
           raw,
-          label: r.cells[0],
+          label: classLabel,
         });
-        mark(r, 'context', 'INTERPRETED', 'accrual');
+        if (v === 0 && sides.some(f => num(f.raw) !== 0)) mark(r, 'snapshot', 'PENDING', 'ambiguous');
+        else mark(r, 'context', 'INTERPRETED', 'accrual');
         continue;
       }
       mark(
@@ -533,15 +641,9 @@ export function interpretActivity(data: string[][]) {
             recordedDate(other.cells[suggestMapping(other.header).date ?? -1] ?? ''),
         );
         const amounts = candidate.map((other) =>
-          num(other.cells[suggestMapping(other.header).amount ?? -1] ?? ''),
+          importedNumber(other.cells[suggestMapping(other.header).amount ?? -1] ?? '', 'dot', true),
         );
-        const total = amounts.reduce<number>((s, n) => s + (n ?? 0), 0);
-        const covered =
-          v !== null &&
-          amounts.length > 0 &&
-          amounts.every((x) => x !== null) &&
-          Number.isFinite(total) &&
-          Math.abs(v - total) <= 4 * Number.EPSILON * Math.max(Math.abs(v), Math.abs(total));
+        const covered = duplicatedSum(importedNumber(raw, 'dot', true), amounts);
         mark(
           r,
           covered ? 'context' : 'ledger',
@@ -580,7 +682,7 @@ export function interpretActivity(data: string[][]) {
         date,
         currency: cc,
         kind,
-        amount: String(Math.abs(v)),
+        amount: importedNumber(raw, 'dot', true).replace(/^[+-]/, ''),
         fee: '0',
         raw: {
           section: r.section,
@@ -624,20 +726,22 @@ export function interpretActivity(data: string[][]) {
     const end =
       field(r, 'Ending Accrual Balance', 'Ending Dividend Accruals in Base Currency') ||
       (/ending.*accru/i.test(label) ? field(r, 'Amount', 'Total', 'Field Value') : '');
-    const amount = num(end),
-      cc = field(r, 'Currency').toUpperCase();
-    const rate =
+    const amount = readDecimal(importedNumber(end, 'dot', true));
+    const cc = field(r, 'Currency').toUpperCase();
+    const rate = readDecimal(
       cc === audit.baseCurrency || cc === 'BASE CURRENCY SUMMARY' || /in base currency/i.test(label)
-        ? 1
-        : readAmount(audit.fx[cc] ?? '');
+        ? '1'
+        : (audit.fx[cc] ?? ''),
+    );
     const components = audit.adjustments.filter((x) => x.label.toLowerCase().includes(term));
-    const supported =
-      components.length === 1 &&
-      amount !== null &&
-      rate !== null &&
-      Number.isFinite(amount * rate) &&
-      Math.abs(amount * rate - components[0].value) <=
-        4 * Number.EPSILON * Math.max(Math.abs(amount * rate), Math.abs(components[0].value));
+    const target =
+      components.length === 1 ? readDecimal(importedNumber(components[0].raw, 'dot', true)) : null;
+    const supported = !!(
+      amount &&
+      positive(rate) &&
+      target &&
+      compareDecimals(multiply(amount, rate), target) === 0
+    );
     mark(
       r,
       supported ? 'context' : 'snapshot',
@@ -654,39 +758,27 @@ export function interpretActivity(data: string[][]) {
   }
   for (const [key, lots] of lotsByContract) {
     const summary = byPosition.get(key) ?? [];
-    const total = summary.length === 1 ? readAmount(summary[0].quantity) : null;
-    const qs = lots.map((x) => readAmount(x.p.quantity));
-    const qSum = qs.reduce<number>((s, q) => s + (q ?? 0), 0);
-    const inputValues = lots.map((x) => x.p.marketValue);
-    const lotValues = inputValues.map(readAmount);
-    const targetValue = summary.length === 1 ? readAmount(summary[0].marketValue) : null;
-    const sumValue = lotValues.reduce<number>((s, x) => s + (x ?? 0), 0);
-    const valuesMatch =
-      !inputValues.some(Boolean) ||
-      (targetValue !== null &&
-        lotValues.every((x) => x !== null) &&
-        Number.isFinite(sumValue) &&
-        Math.abs(sumValue - targetValue) <=
-          4 * Number.EPSILON * Math.max(Math.abs(targetValue), Math.abs(sumValue)));
+    const target = summary.length === 1 ? summary[0] : null;
+    const lotValues = lots.map((x) => x.p.marketValue);
     const covered =
-      valuesMatch &&
-      total !== null &&
-      Number.isFinite(qSum) &&
-      qs.every((q) => q !== null && Math.sign(q) === Math.sign(total)) &&
-      Math.abs(qSum - total) <= 4 * Number.EPSILON * Math.abs(total);
+      target &&
+      duplicatedSum(
+        target.quantity,
+        lots.map((x) => x.p.quantity),
+        true,
+      ) &&
+      (!lotValues.some(Boolean) || duplicatedSum(target.marketValue, lotValues));
     for (const { r, p } of lots)
       mark(r, 'snapshot', covered ? 'AGGREGATE' : 'PENDING', covered ? 'detail' : 'aggregateOnly', p);
   }
   for (const r of baseCash) {
-    const raw = field(r, 'Total'),
-      v = num(raw);
-    if (v === null || !seenCash.size) {
+    const raw = field(r, 'Total');
+    if (!seenCash.size) {
       mark(r, 'snapshot', 'PENDING', 'aggregateOnly');
       continue;
     }
     // NAV often includes a cash control too. Each independent aggregate is compared separately.
-    audit.controls.push({ line: r.line, kind: 'cash', raw, value: v });
-    mark(r, 'context', 'AGGREGATE', 'classTotal');
+    recordControl(r, field(r, 'Currency Summary') || 'Ending Cash', raw, audit.baseCurrency);
   }
   if (navRows.length > 1) {
     audit.nav = null;

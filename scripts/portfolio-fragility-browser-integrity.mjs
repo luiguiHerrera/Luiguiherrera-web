@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 
 export const privateAccount = "ACCOUNT_PRIVATE_PFL_772938";
 export const privateStatement = "statement-private-ccd82319";
+export const privateSourceReference = "SRC-PRIVATE-PFL-052902";
+export const privateIndexValue = "917243.6327";
 const accountTable = '[data-pfl-table="pfl-account-performance"]';
 const review = '[data-pfl-review]';
 
@@ -77,8 +79,37 @@ export async function observePrivacy(page, tokens, origin) {
     monitor(globalThis.Storage?.prototype,"setItem");
     monitor(globalThis.IDBObjectStore?.prototype,"put");
     monitor(globalThis.IDBObjectStore?.prototype,"add");
+    monitor(globalThis.IDBFactory?.prototype,"open");
+    monitor(globalThis.CacheStorage?.prototype,"open");
     monitor(globalThis.Cache?.prototype,"add");
     monitor(globalThis.Cache?.prototype,"put");
+    // A project holding can leak even when a temporary cookie or an origin-private
+    // file is removed before the final storage snapshot. The application has no
+    // legitimate file writes here (CSV downloads use a user-initiated blob URL).
+    const cookie = Object.getOwnPropertyDescriptor(Document.prototype,"cookie");
+    if (cookie?.set && cookie.configurable) {
+      Object.defineProperty(Document.prototype,"cookie",{...cookie,set(value){
+        observe("cookie",[value]);
+        cookie.set.call(this,value);
+      }});
+    }
+    const directory = globalThis.FileSystemDirectoryHandle?.prototype;
+    for (const name of ["getFileHandle","getDirectoryHandle"]) {
+      const original=directory?.[name];
+      if (typeof original !== "function") continue;
+      directory[name]=function(entry, options) {
+        if (options?.create) void window.reportPflPrivateWrite("persistent filesystem creation");
+        return Reflect.apply(original,this,arguments);
+      };
+    }
+    const writable=globalThis.FileSystemFileHandle?.prototype;
+    const create=writable?.createWritable;
+    if (typeof create === "function") {
+      writable.createWritable=function(...args) {
+        void window.reportPflPrivateWrite("persistent filesystem write");
+        return Reflect.apply(create,this,args);
+      };
+    }
     monitor(globalThis.History?.prototype,"pushState");
     monitor(globalThis.History?.prototype,"replaceState");
   },needles);
@@ -112,7 +143,7 @@ export async function fillFields(row, values) {
   }
 }
 
-export function statement(marker, extra = [], nav = "250") {
+export function statement(marker, extra = [], nav = "250", stock = "200") {
   return [
     "Statement,Header,Field Name,Field Value",
     'Statement,Data,Period,"November 1, 2026 - November 27, 2026"',
@@ -120,6 +151,8 @@ export function statement(marker, extra = [], nav = "250") {
     "Account Information,Data,Account," + privateAccount,
     "Account Information,Data,Base Currency,USD",
     "Net Asset Value,Header,Asset Class,Prior Total,Current Total",
+    "Net Asset Value,Data,Cash,50,50",
+    "Net Asset Value,Data,Stock,150," + stock,
     "Net Asset Value,Data,Total,200," + nav,
     "Net Asset Value,Header,Time Weighted Rate of Return",
     "Net Asset Value,Data,-1.25%",
@@ -217,7 +250,7 @@ export async function brokerGates(page, marker) {
   await scope.locator("[data-pfl-intake-cancel]").click();
   assert.equal(await scope.getByText("nav-difference.csv", {exact:false}).count(),0);
   assert.equal(await scope.locator("[data-pfl-reconciliation]").count(),0,"cancel retained old financial evidence");
-  const sameSymbol=statement(marker,["Open Positions,Data,Summary,Stocks,USD,"+marker+",3,1,25,30,90,565656,ARCA"],"340");
+  const sameSymbol=statement(marker,["Open Positions,Data,Summary,Stocks,USD,"+marker+",3,1,25,30,90,565656,ARCA"],"340","290");
   await brokerFile(scope,sameSymbol,"dual-listing.csv");
   assert.equal(await nav.getAttribute("data-status"),"RECONCILED");
   await scope.locator(review).click();
@@ -382,4 +415,296 @@ export async function exerciseOpening(page,marker,exportCsv) {
   assert.ok(Math.abs(Number(Object.values(twr)[1])-5)<1e-10);
   assert.ok(data.every(row=>row.pfl_limitations.includes("DOCUMENTED_OPENING")));
   return auditPanel(page,"documented-opening");
+}
+
+// Keep a literal statement under test: the browser's parser, class matching,
+// valuation gates, and CSV export must all see the same provider rows.
+export function splitStatement() {
+  return statement('SYNTHETICDEMO')
+    .replace(',Stock,150,200', ',Stock,900,900\r\nNet Asset Value,Data,ETF,100,100')
+    .replace(',Cash,50,50', ',Cash,100,100')
+    .replace(',Total,200,250', ',Total,1100,1100')
+    .replace(',2,1,10,100,200,', ',10,1,80,100,1000,')
+    .replace('Ending Cash,USD,50', 'Ending Cash,USD,100')
+    .replace(privateAccount, 'SYNTHETIC-EXAMPLE');
+}
+
+export async function classReconciliation(page, capturePrefix) {
+  const scope = page.locator('[data-pfl-intake="broker"]');
+  const nav = scope.locator('[data-pfl-reconciliation]');
+  const input = splitStatement();
+  const evidence = scope.locator('[data-pfl-class-controls]');
+  await brokerFile(scope, input, 'class-offset-SYNTHETIC.csv');
+  assert.equal(await nav.getAttribute('data-status'), 'DIFFERENCE');
+  assert.equal(await valueAt(nav, 'reconstructed'), 1100);
+  assert.equal(await valueAt(nav, 'difference'), 0);
+  await verifyNoPreview(scope, page);
+  const expected = [
+    ['Stock', 900, 1000, -100], ['ETF', 100, 0, 100], ['Cash', 100, 100, 0],
+  ];
+  for (const [label, declared, reconstructed, difference] of expected) {
+    const line = input.split(/\r?\n/).findIndex(text => text.startsWith(`Net Asset Value,Data,${label},`)) + 1;
+    const row = evidence.locator(`[data-line="${line}"][data-status]`);
+    assert.equal(await row.count(), 1, `Missing ${label} NAV control from source row ${line}`);
+    assert.match(await row.textContent(), new RegExp(label, 'i'));
+    for (const [field, value] of Object.entries({declared, reconstructed, difference})) {
+      const raw = await row.locator(`[data-pfl-class-field="${field}"]`).getAttribute('data-value');
+      assert.notEqual(raw, null);
+      assert.notEqual(raw, '');
+      assert.equal(Number(raw), value, `${label} ${field}`);
+    }
+  }
+  const toggle = evidence.locator(':scope > summary');
+  if (await toggle.count() && !await evidence.evaluate(node => node.open)) await toggle.press('Enter');
+  const saved = page.waitForEvent('download');
+  await scope.locator('[data-pfl-class-export]').press('Enter');
+  const download = await saved;
+  assert.match(download.suggestedFilename(), /SYNTHETIC\.csv$/);
+  const csv = await readFile(await download.path(), 'utf8');
+  const exported = records(csv);
+  for (const [label, declared, reconstructed, difference] of expected) {
+    const row = exported.find(record => record.provider_label === label);
+    assert.ok(row, `CSV omitted ${label}`);
+    assert.equal(row.source_section, 'Net Asset Value');
+    assert.equal(row.unit, 'USD');
+    assert.equal(Number(row.declared), declared);
+    assert.equal(Number(row.reconstructed), reconstructed);
+    assert.equal(Number(row.difference), difference);
+    assert.equal(Number(row.source_row), input.split(/\r?\n/).findIndex(text => text.startsWith(`Net Asset Value,Data,${label},`)) + 1);
+  }
+  if (capturePrefix) {
+    await writeFile(capturePrefix + '-class-offset-SYNTHETIC.csv', csv);
+    await nav.screenshot({path: capturePrefix + '-class-offset.png'});
+  }
+  const audit = await auditPanel(page, 'nav-class-offset');
+  await scope.locator('[data-pfl-partial-analysis]').check();
+  await scope.locator(review).click();
+  await page.locator('#pfl-preview').waitFor();
+  const partialCapital = page.locator('[data-pfl-partial-scope]');
+  await page.locator('[data-pfl-locale]').getByRole('button',{name: /Analyze shown weights|Analizar.*pesos/i}).click();
+  assert.match(await partialCapital.innerText(), /1[.,\s]?100[.,]00 USD/);
+  await scope.locator('[data-pfl-intake-cancel]').click();
+  // Repair a missing economic value locally, retaining evidence of the original
+  // field. A difference between two complete class subtotals is never auto-repaired.
+  const broken = statement('SYNTHETICDEMO').replace('Ending Cash,USD,50', 'Ending Cash,USD,unreadable');
+  await brokerFile(scope, broken, 'repair-SYNTHETIC.csv');
+  assert.notEqual(await nav.getAttribute('data-status'), 'RECONCILED');
+  await verifyNoPreview(scope, page);
+  const cash = scope.locator('[data-pfl-mark-row]').filter({hasText: 'CASH.USD'});
+  await cash.locator('[data-field="quantity"]').fill('50');
+  assert.equal(await nav.getAttribute('data-status'), 'RECONCILED');
+  const register = scope.locator('[data-pfl-row-register]');
+  await register.locator(':scope > summary').press('Enter');
+  const repaired = await exportedRecordSet(page, register.locator('[data-pfl-register-export]'), 'pfl-row-register-SYNTHETIC.csv');
+  assert.ok(repaired.some(record => record.original_fields.includes('unreadable') && record.repaired === 'YES' && record.pending_snapshot === 'NO'));
+  await scope.locator('[data-pfl-intake-cancel]').click();
+  return audit;
+}
+
+export async function yenValuations(page, capturePrefix) {
+  const scope = page.locator('[data-pfl-intake="broker"]');
+  const nav = scope.locator('[data-pfl-reconciliation]');
+  function yen(price, value) {
+    return statement('SYNTHETICJPY', [], String(50 + value), String(value)).replaceAll('USD','JPY')
+      .replace(',2,1,10,100,200,', `,3,1,80,${price},${value},`);
+  }
+  for (const [price, value, valid] of [['100.20',301,true], ['100.50',302,true], ['100.4999999999999999',302,false]]) {
+    await brokerFile(scope, yen(price, value), `yen-${price}-SYNTHETIC.csv`);
+    if (valid) {
+      assert.equal(await nav.getAttribute('data-status'), 'RECONCILED');
+      assert.equal(await valueAt(nav, 'positions'), value);
+      await scope.locator(review).click();
+      await page.locator('#pfl-preview').waitFor();
+      assert.match(await page.locator('#pfl-preview').innerText(), new RegExp(String(value + 50)));
+      if (capturePrefix && price === '100.20') await scope.screenshot({path:capturePrefix + '-yen-valuation.png'});
+    } else {
+      assert.notEqual(await nav.getAttribute('data-status'), 'RECONCILED');
+      await verifyNoPreview(scope, page);
+    }
+    await scope.locator('[data-pfl-intake-cancel]').click();
+  }
+}
+
+export async function guidedSource(page, {marker, locale, capturePrefix, exportCsv}) {
+  const panel = page.locator('[data-pfl-guided-history]');
+  await panel.locator(':scope > summary').press('Enter');
+  assert.equal(await panel.locator('#pfl-series-position').inputValue(), marker);
+  assert.equal(await panel.locator('#pfl-series-currency').inputValue(), 'USD');
+  await panel.locator('#pfl-series-source').fill('PFL test reference');
+  await panel.locator('#pfl-series-reference').fill(privateSourceReference);
+  await panel.locator('#pfl-series-provider-id').fill('PFL-TEST-INDEX');
+  await panel.locator('#pfl-series-calendar').selectOption('WEEKDAYS');
+  await panel.locator('#pfl-series-confirm').check();
+  await panel.locator('#pfl-series-synthetic').check();
+  const apply = panel.locator('#pfl-series-apply');
+  const file = panel.locator('#pfl-series-file');
+  const paste = panel.locator('#pfl-series-paste');
+  await paste.fill('Date,Adj Close\n2024-01-02,100\n2024-01-03,101');
+  await apply.press('Enter');
+  await panel.locator('[data-pfl-guided-status="basis"]').waitFor();
+  assert.equal(await page.locator('[data-pfl-history-identities]').count(), 0);
+  const sample = ['Date\tTotal Return Index'];
+  for (let days = 0; sample.length <= 91; days++) {
+    const date = new Date(Date.UTC(2024, 0, 2 + days));
+    if ([0, 6].includes(date.getUTCDay())) continue;
+    const level = sample.length === 1 ? privateIndexValue : String(917245 + days + (days % 2 ? 11 : -11));
+    sample.push(date.toISOString().slice(0, 10) + '\t' + level);
+  }
+  sample.push('2026-11-30\t9999999'); // strictly beyond the signed valuation cut
+  const text = sample.join('\r\n');
+  const sha256 = createHash('sha256').update(text).digest('hex');
+  await paste.fill('');
+  await file.setInputFiles({name:'index-SYNTHETIC.tsv',mimeType:'text/tab-separated-values',buffer:Buffer.from(text)});
+  const id = panel.locator('#pfl-series-conid');
+  await id.locator('xpath=ancestor::details[1]/summary').press('Enter');
+  await id.fill('999911');
+  await apply.press('Enter');
+  await panel.locator('[data-pfl-guided-status="identity"]').waitFor();
+  await id.fill('19283746');
+  // Exercise an actual file and the two-column spreadsheet path across the matrix.
+  if (locale === 'en') {
+    await file.setInputFiles([]);
+    // The browser's textarea normalises line endings when accepting pasted text.
+    await paste.fill(text.replaceAll('\r\n','\n'));
+  }
+  await apply.press('Enter');
+  await panel.locator('[data-pfl-guided-status="saved"]').waitFor();
+  const bands = page.locator('[data-pfl-guided-coverage]');
+  assert.match(await bands.locator('li').filter({hasText:marker}).innerText(),/matched at cutoff|vinculada al corte/i);
+  assert.match(await bands.locator('li').filter({hasText:'CASH.USD'}).innerText(),/cash assumption|hipótesis de efectivo/i);
+  const audit = await auditPanel(page, 'guided-local-history');
+  if (capturePrefix) await panel.screenshot({path:capturePrefix + '-guided-local-history.png'});
+  await panel.locator(':scope > summary').press('Enter');
+  const cash = page.locator('[data-pfl-history-map="CASH.USD"]');
+  assert.equal(await cash.inputValue(),'');
+  await cash.selectOption('__NOMINAL__');
+  await page.locator('#pfl-accept-history-mapping').press('Enter');
+  await page.locator('[data-pfl-module="risk"]').press('Enter');
+  const risk = page.locator('[data-pfl-table="pfl-risk-contributions"]');
+  await risk.waitFor();
+  const rows = records(await exportCsv(page, risk, 'pfl-risk-contributions', true));
+  const assets = rows.filter(row => [marker, 'CASH.USD'].includes(Object.values(row)[0]));
+  assert.ok(assets.every(row => row['PCR (%)'] !== ''), 'risk share unavailable');
+  const riskShares = assets.map(row => Number(row['PCR (%)'])).sort((a,b)=>a-b);
+  assert.equal(riskShares.length, 2);
+  assert.equal(riskShares[0], 0);
+  assert.ok(Math.abs(riskShares[1]-100) < 1e-8, 'admitted series and nominal cash failed risk attribution');
+  const evidence = JSON.parse(rows[0].pfl_series_evidence);
+  assert.equal(evidence.source_inputs.length, 1);
+  const input = evidence.source_inputs[0];
+  assert.equal(input.input, locale === 'en' ? 'PASTED_UTF8' : 'FILE');
+  assert.equal(input.sha256, locale === 'en' ? createHash('sha256').update(text.replaceAll('\r\n','\n')).digest('hex') : sha256);
+  assert.equal(input.document, privateSourceReference);
+  assert.equal(input.levelField, 'Total Return Index');
+  assert.equal(rows[0].pfl_analysis_date, '2026-11-27');
+  assert.equal(evidence.excluded_after_cutoff, 1);
+  await page.locator('[data-pfl-module="history-import"]').press('Enter');
+  return audit;
+}
+
+// Prove the privacy probes actually fire. The isolated browser context receives
+// a synthetic document and synthetic HTTP replies through routes intercepted by
+// Playwright. No probe data reaches the application, its server or a provider.
+export async function verifyPrivacyProbes(browser, origin) {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  const canary = 'PFL_PROBE_ONLY_74385';
+  try {
+    const detected = await observePrivacy(page, [canary], origin);
+    await context.route('**/*', route => route.fulfill({status:200, contentType:'text/html', body:'<!doctype html><title>PFL test probe</title>'}));
+    await page.goto(origin + '/test-only-privacy-probe');
+    await page.evaluate(async marker => {
+      localStorage.setItem('test-only-storage', marker);
+      localStorage.removeItem('test-only-storage');
+      document.cookie = 'test-only-cookie=' + marker + '; Path=/';
+      document.cookie = 'test-only-cookie=; Max-Age=0; Path=/';
+      history.replaceState(null, '', '?known-test-probe=' + marker);
+      history.replaceState(null, '', location.pathname);
+      await fetch(location.pathname, {method:'POST', body:marker});
+    }, canary);
+    for (const surface of ['setItem', 'cookie', 'replaceState', 'HTTP body', 'HTTP POST']) {
+      assert.ok(detected.includes(surface), 'privacy sentinel failed to detect a deliberate write on ' + surface);
+    }
+    return [...new Set(detected)].sort();
+  } finally {
+    await context.close();
+  }
+}
+
+export async function publicHistory(page, {origin, capturePrefix, exportCsv}) {
+  const path = '/pfl/etfiq-tri-2026-11-30.json';
+  const url = new URL(path, origin).href;
+  const load = page.locator('[data-pfl-public-history-load]');
+  const section = page.locator('#history-import');
+  await page.locator('[data-pfl-module="history-import"]').press('Enter');
+  const cutoff = page.locator('#pfl-analysis-date');
+  await cutoff.fill('2026-12-01');
+  const response = page.waitForResponse(item => new URL(item.url()).pathname === path);
+  await load.press('Enter');
+  const archive = await response;
+  assert.equal(archive.status(), 200);
+  assert.equal(archive.url(), url, 'dataset URL must not depend on holdings, weights, dates or account');
+  assert.equal(archive.request().method(), 'GET');
+  assert.equal(archive.request().postData(), null);
+  const headers = await archive.request().allHeaders();
+  assert.equal(headers.cookie, undefined);
+  assert.equal(headers.authorization, undefined);
+  const bytes = await archive.body();
+  const sha256 = createHash('sha256').update(bytes).digest('hex');
+  const repositoryCopy = await readFile(new URL('../public' + path, import.meta.url));
+  assert.equal(sha256, createHash('sha256').update(repositoryCopy).digest('hex'), 'deployed bytes differ from the audited pack');
+  await section.locator('[data-pfl-public-vintage="eligible"]').waitFor();
+  const confirm = page.locator('#pfl-accept-history-mapping');
+  assert.equal(await confirm.isEnabled(), false, 'unconfirmed tickers were bound automatically');
+  for (const ticker of ['GLD','TLT']) {
+    const select = page.locator(`[data-pfl-history-map="${ticker}"]`);
+    assert.equal(await select.inputValue(), '');
+    await select.selectOption(ticker);
+  }
+  await confirm.press('Enter');
+  await page.locator('[data-pfl-module="risk"]').press('Enter');
+  const risk = page.locator('[data-pfl-table="pfl-risk-contributions"]');
+  const rows = records(await exportCsv(page, risk, 'pfl-risk-contributions'));
+  const riskRows = rows.filter(r => ['GLD','TLT'].includes(Object.values(r)[0]));
+  assert.equal(riskRows.length, 2);
+  assert.ok(riskRows.every(r => Number(Object.values(r)[2]) > 0 && r.pfl_history_origin === 'PUBLIC_PROVIDER'));
+  // Recompute annualized sample volatility directly from the actual delivered
+  // native levels. This check is independent of the site's analytic engine.
+  const snapshot = JSON.parse(bytes.toString('utf8'));
+  for (const row of riskRows) {
+    const [ticker, , volatilityPct] = Object.values(row);
+    const levels = snapshot.series.find(asset => asset.ticker === ticker).tri.slice(-253);
+    const returns = levels.slice(1).map((value, i) => value / levels[i] - 1);
+    assert.equal(returns.length, 252);
+    const mean = returns.reduce((a, b) => a + b, 0) / returns.length;
+    const sampleVariance = returns.reduce((a, b) => a + (b - mean) ** 2, 0) / (returns.length - 1);
+    assert.ok(Math.abs(Number(volatilityPct) - 100 * Math.sqrt(252 * sampleVariance)) < 1e-8, ticker + ' public volatility');
+  }
+  const evidence = JSON.parse(riskRows[0].pfl_series_evidence);
+  assert.equal(evidence.local_file_sha256, sha256);
+  assert.equal(evidence.source_kind, 'PUBLIC_PROVIDER');
+  assert.deepEqual([...evidence.public_listings].sort(), ['GLD','TLT']);
+  assert.ok(evidence.attribution.every(a => a.publisher && a.edition && /^https:\/\/etfiq\.com\/funds\//.test(a.url)));
+  await page.locator('[data-pfl-module="history-import"]').press('Enter');
+  const audit = await auditPanel(page, 'public-market-history');
+  if (capturePrefix) await page.locator('#history-import').screenshot({path:capturePrefix + '-public-history.png'});
+  await cutoff.fill('2026-11-30');
+  await section.locator('[data-pfl-public-vintage="blocked"]').waitFor();
+  await page.locator('[data-pfl-module="risk"]').press('Enter');
+  assert.equal(await risk.count(), 0, 'later source edition supplied historical risk before its acquisition date');
+  await page.locator('[data-pfl-module="history-import"]').press('Enter');
+  await cutoff.fill('2026-12-01');
+  await section.getByRole('button', {name:/Clear history|Limpiar histórico/i}).click();
+  assert.equal(await section.locator('[data-pfl-public-vintage]').count(), 0);
+  // Even well-formed JSON with a one-byte whitespace change fails the pinned digest.
+  const alter = route => route.fulfill({status:200, contentType:'application/json',body:Buffer.concat([bytes,Buffer.from(' ')])});
+  await page.route(url, alter);
+  try {
+    await load.press('Enter');
+    await section.locator('[data-pfl-public-error]').waitFor();
+    assert.equal(await section.locator('[data-pfl-public-vintage]').count(), 0);
+    await page.locator('[data-pfl-module="risk"]').press('Enter');
+    assert.equal(await risk.count(), 0, 'tampered snapshot activated market risk');
+  } finally { await page.unroute(url, alter); }
+  return {audit, receipt:{sha256, bytes:bytes.length, path, instruments:['GLD','TLT'], cutoff:'2026-12-01'}};
 }

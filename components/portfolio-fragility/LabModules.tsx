@@ -3,7 +3,7 @@ import { neumaierSum, type HistoryObservation } from "@/lib/portfolio-fragility/
 import { coverageForSeries, type CoverageSpan } from "@/lib/portfolio-fragility/coverage";
 import type { createFormatters, Locale } from "@/lib/portfolio-fragility/format";
 import type { PortfolioPreview } from "@/lib/portfolio-fragility/holdings-input";
-import { Bars, CapitalStrip, CapitalWaterfall, CoverageTimeline, CapitalPie, DataTable, Panel, TimeSeries, visualText, type Cell, type PathMarkers } from "./LabVisuals";
+import { Bars, CapitalStrip, CapitalWaterfall, CoverageTimeline, CapitalPie, DataTable, Panel, TimeSeries, useHistoryNature, visualText, type Cell, type PathMarkers } from "./LabVisuals";
 import styles from "./LabVisuals.module.css";
 
 type Format = ReturnType<typeof createFormatters>;
@@ -155,6 +155,7 @@ export function PairedWeights({ ids, before, after, title, metric, locale, f, co
 export function Evidence({ locale, f, ids, history, qualified, synthetic, sample }: Presentation & {
   ids: string[]; history: readonly HistoryObservation[]; qualified: boolean; sample: readonly CoverageSpan[];
 }) {
+  const nature=useHistoryNature(locale,!!synthetic);
   const tx = visualText[locale];
   const rows = useMemo(() => {
     const grouped = new Map<string, HistoryObservation[]>();
@@ -177,7 +178,7 @@ export function Evidence({ locale, f, ids, history, qualified, synthetic, sample
     rule: "Coverage uses each asset's first to last valuation. Expected sessions are weekdays excluding declared closures. More than seven days between observations with expected sessions forms an uncovered period. The calendar is the one declared in the data.",
   };
   return <Panel id="evidence" title={tx.coverage}>
-    <p className="text-sm text-muted">{tx.latest} · {synthetic ? tx.synthetic : tx.historical}</p>
+    <p className="text-sm text-muted">{tx.latest} · {nature}</p>
     {!history.length && <p className="mt-2 text-sm">{tx.historyPending}</p>}
     <CoverageTimeline locale={locale} series={rows} sample={sample} />
     <DataTable title={tx.coverage} columns={[labels.asset,tx.from,tx.to,tx.valuations,tx.expected,tx.absent,tx.coverageShare,tx.intervals,tx.longestGap,tx.reporting,tx.frequency,tx.calendar,tx.basis,tx.status]}
@@ -207,6 +208,7 @@ type DrawdownInspection = PathMarkers & {
 export function ObservedPath({ dates, wealth, drawdown, locale, f, synthetic, replay }: Presentation & {
   dates: string[]; wealth: number[]; drawdown?: DrawdownInspection; replay?: { episode: string; requested: string; effective: string; total: number };
 }) {
+  const nature=useHistoryNature(locale,!!synthetic);
   const tx = visualText[locale];
   const states: Record<string, string> = {
     NO_DRAWDOWN: tx.noObserved,
@@ -218,7 +220,7 @@ export function ObservedPath({ dates, wealth, drawdown, locale, f, synthetic, re
       synthetic={!!synthetic} format={f} locale={locale} />
     {replay && <DataTable title={tx.replay} columns={[tx.episode,tx.requested,tx.dates,tx.valuations,tx.return,tx.drawdown,tx.worstRecovery,tx.dataNature]} locale={locale}
       rows={[[replay.episode,replay.requested,replay.effective,dates.length,percentage(replay.total),percentage(drawdown?.maximum_drawdown),
-        drawdown ? states[drawdown.recovery_status] : null,synthetic ? tx.synthetic : tx.historical]]}
+        drawdown ? states[drawdown.recovery_status] : null,nature]]}
       formats={[undefined,undefined,undefined,f.number,f.visible,f.visible]} filename="pfl-episode" />}
     {drawdown && <div className="mt-4">
       <p className="text-sm font-semibold">{tx.worstRecovery} · {states[drawdown.recovery_status]}</p>

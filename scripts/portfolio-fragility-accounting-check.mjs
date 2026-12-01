@@ -122,7 +122,13 @@ function checkBroker(item, report) {
     assert.equal(result.status,'DIFFERENCE');
     assert.equal(result.completeEligible,false);
     count(report.rejectionReasons,scenario);
-  } else assert.equal(result.status,'RECONCILED');
+  } else {
+    // These frozen statements contain a total NAV and no independent class controls.
+    assert.equal(result.navStatus,'RECONCILED');
+    assert.equal(result.classStatus,'INSUFFICIENT');
+    assert.equal(result.status,'INSUFFICIENT');
+    assert.equal(result.completeEligible,false);
+  }
 }
 
 function checkEdge(id, report) {

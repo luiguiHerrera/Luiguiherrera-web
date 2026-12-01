@@ -12,6 +12,9 @@ import {
   positive,
   representable,
   exactQuotient,
+  assessedMark,
+  moneyRepresentable,
+  moneyTerm,
   type Decimal,
 } from './ledger-money.ts';
 
@@ -197,14 +200,7 @@ function trade(row: OperationInput) {
   const quantity = units ?? (price && gross ? exactQuotient(gross, price) : null);
   const paid = gross ?? (price && quantity ? multiply(price, quantity) : null);
   if (!positive(quantity) || !positive(paid) || !representable(paid)) return null;
-  if (price && units && gross) {
-    const product = multiply(price, units);
-    if (!representable(product)) return null;
-    const diff = Math.abs(asNumber(add(gross, negate(product))));
-    // Permit only rounding at input precision, capped at half a cent and 1 bp for very small trades.
-    const cap = Math.min(0.005, asNumber(gross) * 0.0001);
-    if (diff > Math.max(cap, Number.EPSILON * asNumber(gross) * 4)) return null;
-  }
+  if (price && units && gross && !assessedMark(units, row.price, row.amount, symbol(row.currency))) return null;
   const unitPrice = price ?? readDecimal(String(asNumber(paid) / asNumber(quantity)));
   if (!positive(unitPrice)) return null;
   return { quantity, gross: paid, price: unitPrice };
@@ -444,20 +440,11 @@ function positionMark(row: PositionInput) {
     (row.marketValue.trim() && (!value || value.coefficient < zero.coefficient))
   )
     return null;
-  const derived = q && price ? multiply(q, price) : null,
-    marketValue = value ?? derived;
-  if (
-    !marketValue ||
-    !representable(marketValue) ||
-    (derived && !representable(derived)) ||
-    (q && positive(q) !== positive(marketValue))
-  )
-    return null;
-  if (value && derived) {
-    const diff = Math.abs(asNumber(add(value, negate(derived))));
-    if (diff > Math.max(Math.min(0.005, asNumber(value) * 0.0001), Number.EPSILON * asNumber(value) * 4))
-      return null;
-  }
+  const term = symbol(row.asset).startsWith('CASH.')
+    ? moneyTerm(row.marketValue || row.quantity, symbol(row.currency))
+    : assessedMark(q, row.price, row.marketValue, symbol(row.currency));
+  const marketValue = term?.amount;
+  if (!marketValue || (q && positive(q) !== positive(marketValue))) return null;
   return { q, price, marketValue };
 }
 export function valueCurrentPositions(
@@ -522,7 +509,7 @@ export function valueCurrentPositions(
       continue;
     }
     const converted = multiply(mark.marketValue, rate);
-    if (!representable(converted)) {
+    if (!moneyRepresentable(converted, reporting)) {
       errors.push({ row: line, code: 'precision' });
       continue;
     }
@@ -533,7 +520,7 @@ export function valueCurrentPositions(
     normalized = normalizeWeights(weights);
   if (
     normalized.status !== 'OK' ||
-    !representable(sum) ||
+    !moneyRepresentable(sum, reporting) ||
     weights.length !== positions.length ||
     weights.some((row) => !(row.rawWeight / total > 0)) ||
     normalized.normalized_weights.some((w) => !Number.isFinite(w) || w <= 0)

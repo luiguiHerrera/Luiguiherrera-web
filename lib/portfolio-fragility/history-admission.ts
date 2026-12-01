@@ -5,7 +5,32 @@ import type { InstrumentIdentity } from "./broker-types.ts";
 
 type HistoryIdentity = { isin?: string; conid?: string; exchange?: string; provider_id?: string; acquired_at?: string };
 export type SeriesIdentities = Record<string, HistoryIdentity>;
-export type LocalReceipt = { importedUtc: string; sha256: string; identities: SeriesIdentities };
+export type HistoryInputEvidence = {
+  sha256: string; bytes: number; input: "FILE" | "PASTED_UTF8"; importedUtc: string;
+  assets: string[]; source?: string; document?: string; providerId?: string; levelField?: string;
+  dateField?: string; declaredAcquisitionDate?: string; synthetic?: boolean; scope?: "USER_CONFIRMED_INSTRUMENT";
+};
+export type PublicSeriesSource = { edition: string; publisher: string; license: string; profile: string; acquiredUtc: string };
+export type LocalReceipt = { importedUtc: string; sha256: string | null; identities: SeriesIdentities; inputs?: HistoryInputEvidence[]; publicSource?:PublicSeriesSource };
+
+export function publicVintageEligible(source:PublicSeriesSource, analysisDate:string) {
+  const availableSince=source.acquiredUtc.slice(0,10);
+  return isIsoDate(availableSince) && isIsoDate(source.edition) && isIsoDate(analysisDate) && availableSince<=analysisDate && source.edition<=analysisDate;
+}
+
+export function publicListingMatch(asset:string, position:InstrumentIdentity | undefined, series:string, listed:HistoryIdentity | undefined, currency:string) {
+  if (!listed?.isin || !listed.exchange || !currency) return false;
+  const venue=(s:string)=>({ARCA:"ARCX","NYSE ARCA":"ARCX",NASDAQ:"XNAS"}[s.toUpperCase()] ?? s.toUpperCase());
+  if (!position) return asset===series || asset===listed.isin;
+  if (position.currency && position.currency.toUpperCase()!==currency) return false;
+  if (position.multiplier && Number(position.multiplier)!==1) return false;
+  if (position.assetClass && !/^(?:stock|stocks|stk|equity|equities|fund|etf|etfs)$/i.test(position.assetClass)) return false;
+  if (position.exchange && venue(position.exchange)!==venue(listed.exchange)) return false;
+  if (position.isin && position.isin!==listed.isin) return false;
+  if (position.ticker && position.ticker!==series) return false;
+  if (position.conid && listed.conid && position.conid!==listed.conid) return false;
+  return !!((position.conid && position.conid===listed.conid) || (position.isin && position.isin===listed.isin) || position.ticker===series);
+}
 
 const identityHeaders = ["isin", "conid", "exchange", "provider_id", "acquired_at"] as const;
 function bad(field: string, row?: number): never {

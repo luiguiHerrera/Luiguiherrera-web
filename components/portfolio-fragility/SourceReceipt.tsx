@@ -8,7 +8,7 @@ import { DataTable, ExportScope } from './LabVisuals';
 
 const copy = {
   es: {
-    matched:'Cotización identificada en el extracto',unmatched:'Sin correspondencia acreditada en este catálogo',catalog:'Disponibilidad de históricos por instrumento', title:'Inspeccionar un archivo local del colector PFL',
+    matched:'Cotización identificada en el extracto',unmatched:'Sin correspondencia acreditada en este catálogo',catalog:'Otros perfiles revisados · Yahoo, Coinbase y efectivo', title:'Inspeccionar un archivo local del colector PFL',
     privacy:'Este catálogo es el mismo para todas las carteras. La página no consulta símbolos a proveedores.',
     etf:'Los seis ETF tienen una revisión local de niveles ajustados hasta el 30 de enero de 2026. Yahoo restringe su redistribución. El laboratorio requiere niveles de retorno total.',
     crypto:'BTC y ETH tienen un contrato independiente para contado en USD y cierres diarios UTC. El calendario de siete días y la licencia de Coinbase impiden incorporarlos a este laboratorio.',
@@ -28,7 +28,7 @@ const copy = {
     clear:'Quitar el archivo', termsYahoo:'Condiciones de Yahoo Finance', termsCrypto:'Condiciones de Coinbase',revision:'Revisión del catálogo',
   },
   en: {
-    matched:'Statement listing identified',unmatched:'No documented listing match in this catalog',catalog:'History availability by instrument',title:'Inspect a local PFL collector file',
+    matched:'Statement listing identified',unmatched:'No documented listing match in this catalog',catalog:'Other reviewed profiles · Yahoo, Coinbase and cash',title:'Inspect a local PFL collector file',
     privacy:'Every portfolio uses the same catalog. This page sends no instrument queries to providers.',
     etf:'The six ETFs have a local adjusted-level review through January 30, 2026. Yahoo restricts redistribution. The lab requires total-return levels.',
     crypto:'BTC and ETH have a separate contract for USD spot and daily UTC closes. The seven-day calendar and Coinbase license prevent admission to this lab.',

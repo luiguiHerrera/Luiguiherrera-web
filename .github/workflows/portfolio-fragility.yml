@@ -39,6 +39,12 @@ jobs:
           node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test lib/portfolio-fragility/*.test.ts | tee "$RUNNER_TEMP/pfl-quantitative/typescript-tests.tap"
           PYTHONPATH=audit-python/src python -B -m unittest discover -s audit-python/tests -v 2>&1 | tee "$RUNNER_TEMP/pfl-quantitative/python-tests.txt"
           PYTHONPATH=audit-python/src python -B -m portfolio_fragility.conformance audit-python/fixtures/contracts/pfl-conformance-fixture-contract-v0.1.json > "$RUNNER_TEMP/pfl-quantitative/python-conformance.json"
+      - name: Exercise public-source admission with offline provider failures
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -B scripts/portfolio-fragility-etfiq-pack-test.py 2>&1 | tee "$RUNNER_TEMP/pfl-quantitative/etfiq-source-tests.txt"
+          sha256sum public/pfl/etfiq-tri-2026-11-30.json > "$RUNNER_TEMP/pfl-quantitative/public-pack.sha256"
       - name: Run the NumPy oracle, pinned Python, TypeScript and the prior web engine
         run: |
           set -euo pipefail
@@ -58,6 +64,32 @@ jobs:
           python -B scripts/portfolio-fragility-accounting-oracle.py "$RUNNER_TEMP/pfl-accounting.jsonl"
           node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/portfolio-fragility-accounting-check.mjs \
             "$RUNNER_TEMP/pfl-accounting.jsonl" | tee "$RUNNER_TEMP/pfl-quantitative/accounting.json"
+      - name: Reproduce both financial incidents and verify 20,000 independent Decimal scenarios
+        run: |
+          set -euo pipefail
+          base=ff0debce14b70ddac0e4482b93bb2ba02e5ee55f
+          fixtures="$RUNNER_TEMP/pfl-closure"
+          baseline_tree="$RUNNER_TEMP/pfl-closure-audited-web"
+          reports="$RUNNER_TEMP/pfl-quantitative"
+          mkdir -p "$fixtures" "$baseline_tree"
+          git fetch --depth=1 origin "$base"
+          test "$(git rev-parse FETCH_HEAD)" = "$base"
+          git archive "$base" lib/portfolio-fragility | tar -x -C "$baseline_tree"
+          python -B scripts/pfl-closure-oracle.py "$fixtures"
+          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/pfl-closure-observe.mjs "$baseline_tree" "$fixtures" before
+          python -B scripts/pfl-closure-verify.py "$fixtures" before "$base" --baseline > "$reports/closure-before.json"
+          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/pfl-closure-observe.mjs "$GITHUB_WORKSPACE" "$fixtures" after
+          python -B scripts/pfl-closure-verify.py "$fixtures" after "$GITHUB_SHA" > "$reports/closure-after.json"
+      - name: Archive the class, currency and mutation evidence
+        if: ${{ always() }}
+        run: |
+          set -euo pipefail
+          for name in class class-v1 money paired before-class before-money before-paired after-class after-money after-paired; do
+            file="$RUNNER_TEMP/pfl-closure/$name.jsonl"
+            if [ -f "$file" ]; then
+              gzip -n -c "$file" > "$RUNNER_TEMP/pfl-quantitative/closure-$name-SYNTHETIC.jsonl.gz"
+            fi
+          done
       - name: Archive the exact synthetic accounting corpus
         if: ${{ always() }}
         run: |
@@ -96,6 +128,14 @@ jobs:
           "$PFL_TOOLS/node_modules/.bin/playwright" install --with-deps "$PFL_BROWSER"
       - name: Build the audited source
         run: npm run build
+      - name: Record TypeScript and dependency audit for the release
+        if: ${{ matrix.browser == 'chromium' }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$PFL_REPORT_DIR"
+          node_modules/.bin/tsc --noEmit --incremental false
+          npm audit --audit-level=high --json > "$PFL_REPORT_DIR/npm-audit.json"
+          npm audit --omit=dev --audit-level=high --json > "$PFL_REPORT_DIR/npm-audit-production.json"
       - name: Run Playwright and axe-core
         run: |
           mkdir -p "$PFL_REPORT_DIR"
@@ -120,6 +160,24 @@ jobs:
                 --output-path="$PFL_REPORT_DIR/$label-$device.json" --quiet
             done
           done
+      - name: Reproduce both financial defects in the pinned prior website (Chromium)
+        if: ${{ !cancelled() && matrix.browser == 'chromium' }}
+        env:
+          PFL_BEFORE_SHA: ff0debce14b70ddac0e4482b93bb2ba02e5ee55f
+        run: |
+          set -euo pipefail
+          baseline_path="$RUNNER_TEMP/pfl-prior-website"
+          git fetch --depth=1 origin "$PFL_BEFORE_SHA"
+          git worktree add --detach "$baseline_path" "$PFL_BEFORE_SHA"
+          test "$(git -C "$baseline_path" rev-parse HEAD)" = "$PFL_BEFORE_SHA"
+          npm --prefix "$baseline_path" ci
+          npm --prefix "$baseline_path" run build
+          npm --prefix "$baseline_path" run start -- --hostname 127.0.0.1 --port 3172 > "$RUNNER_TEMP/pfl-prior-server.log" 2>&1 &
+          for i in {1..60}; do
+            if curl --silent --fail http://127.0.0.1:3172/fragilidad-de-portafolio -o /dev/null; then break; fi
+            sleep 1
+          done
+          node scripts/portfolio-fragility-browser-baseline.mjs
       - uses: actions/upload-artifact@v4
         if: ${{ always() }}
         with:

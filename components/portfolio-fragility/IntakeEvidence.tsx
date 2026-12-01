@@ -100,6 +100,60 @@ const evidenceCopy = {
     empty: 'Unidentified',
   },
 } as const;
+const classCopy = {
+  es: {
+    title: 'Conciliación por clase del bróker',
+    declared: 'Declarado',
+    actual: 'Reconstruido',
+    difference: 'Diferencia',
+    treatment: 'Alcance',
+    lines: 'Filas de detalle',
+    tolerance: 'Tolerancia',
+    MATCH: 'Coincide',
+    DIFFERENCE: 'Diferencia',
+    DUPLICATE: 'Duplicado',
+    AMBIGUOUS: 'Clasificación ambigua',
+    INSUFFICIENT: 'Datos insuficientes',
+    UNSUPPORTED: 'Clase sin correspondencia',
+    independent: 'Subtotal',
+    restricted: 'Subtotal delimitado',
+    aggregate: 'Agregado',
+    unclassified: 'Sin clasificar',
+    source: 'Fila del subtotal',
+    export: 'Descargar conciliación por clase CSV',
+    missing: 'Filas sin contraste independiente de clase',
+    unavailable: 'El extracto carece de subtotales de clase interpretables.',
+    nav: 'Contraste del NAV',
+    reference: 'Referencia',
+    amount: 'Importe',
+  },
+  en: {
+    title: 'Reconciliation by broker class',
+    declared: 'Declared',
+    actual: 'Reconstructed',
+    difference: 'Difference',
+    treatment: 'Scope',
+    lines: 'Detail rows',
+    tolerance: 'Tolerance',
+    MATCH: 'Match',
+    DIFFERENCE: 'Difference',
+    DUPLICATE: 'Duplicate',
+    AMBIGUOUS: 'Ambiguous classification',
+    INSUFFICIENT: 'Insufficient data',
+    UNSUPPORTED: 'Unmapped class',
+    independent: 'Subtotal',
+    restricted: 'Restricted subtotal',
+    aggregate: 'Aggregate',
+    unclassified: 'Unclassified',
+    source: 'Subtotal row',
+    export: 'Download class reconciliation CSV',
+    missing: 'Rows without an independent class check',
+    unavailable: 'The statement contains no interpretable class subtotals.',
+    nav: 'NAV comparison',
+    reference: 'Reference',
+    amount: 'Amount',
+  },
+} as const;
 const formats = {
   IBKR_ACTIVITY: 'IBKR Activity Statement',
   IBKR_FLEX_POSITIONS: 'IBKR Flex · positions',
@@ -132,6 +186,7 @@ export function IntakeEvidence({
   operations: OperationInput[];
   edits: IntakeEdit[];
 }) {
+  const ct = classCopy[locale];
   const t = evidenceCopy[locale],
     format = createFormatters(locale);
   const [offset, setOffset] = useState(0);
@@ -182,6 +237,12 @@ export function IntakeEvidence({
     const interpreted = new Map<number, PositionInput | OperationInput>();
     for (const row of [...positions, ...operations]) if (row.sourceLine) interpreted.set(row.sourceLine, row);
     const adjustments = new Map(audit.adjustments.map((item) => [item.line, item]));
+    const controls = new Map<number, typeof nav.classControls>();
+    for (const control of nav.classControls) {
+      const group = controls.get(control.line) ?? [];
+      group.push(control);
+      controls.set(control.line, group);
+    }
     const repaired = new Set(nav.repairedLines),
       blocked = new Set(nav.blockingRows);
     const byLine = new Map<number, IntakeEdit[]>();
@@ -208,7 +269,7 @@ export function IntakeEvidence({
       ],
       audit.rows.map((row) => {
         const parsed = interpreted.get(row.line);
-        let values: object | null = adjustments.get(row.line) ?? null;
+        let values: object | null = controls.get(row.line) ?? adjustments.get(row.line) ?? null;
         if (parsed) {
           const { raw, identity, sourceLine, ...fields } = parsed;
           void raw;
@@ -274,6 +335,146 @@ export function IntakeEvidence({
           {t.tolerance} · {nav.tolerance == null ? '—' : format.precise(nav.tolerance)} {currency}.{' '}
           {t.threshold}
         </p>
+        {(nav.classControls.length > 0 || audit.nav !== null) && (
+          <details
+            className="min-w-0"
+            open={nav.classStatus === 'DIFFERENCE' || nav.classStatus === 'INSUFFICIENT'}
+            data-pfl-class-controls=""
+            data-status={nav.classStatus}
+          >
+            <summary className="min-h-11 cursor-pointer py-2 font-semibold">{ct.title}</summary>
+            <p className="text-sm">
+              {ct.nav} · {t[nav.navStatus]}
+            </p>
+            {!nav.classControls.length && <p className="text-sm">{ct.unavailable}</p>}
+            {nav.classControls.length > 0 && (
+              <>
+                <div role="region" aria-label={ct.title} tabIndex={0} className="max-w-full overflow-x-auto">
+                  <table className="my-2 w-full text-sm">
+                    <caption className="sr-only">{ct.title}</caption>
+                    <thead>
+                      <tr>
+                        {[t.assetClass, ct.source, ct.declared, ct.actual, ct.difference, t.status].map(
+                          (h) => (
+                            <th key={h} className="px-2 text-left" scope="col">
+                              {h}
+                            </th>
+                          ),
+                        )}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {nav.classControls.map((c) => (
+                        <tr key={`${c.line}-${c.field}-${c.side}`} data-line={c.line} data-side={c.side} data-status={c.status}>
+                          <th scope="row" className="px-2 text-left font-normal">
+                            {c.label || t.empty} · {c.currency}
+                            <small className="block">
+                              {ct[c.kind]}
+                              {c.symbol && ` · ${c.symbol}`}
+                            </small>
+                          </th>
+                          <td className="px-2">
+                            {c.section} · {c.line} · {c.field}
+                            {c.detailLines.length > 0 && (
+                              <small className="block">
+                                {ct.lines} · {c.detailLines.join(', ')}
+                              </small>
+                            )}
+                          </td>
+                          {(
+                            [
+                              ['declared', c.declared],
+                              ['reconstructed', c.actual],
+                              ['difference', c.difference],
+                            ] as const
+                          ).map(([field, value]) => (
+                            <td
+                              key={field}
+                              className="px-2 text-right tabular-nums"
+                              data-pfl-class-field={field}
+                              data-value={value ?? ''}
+                              title={value === null ? undefined : String(value)}
+                            >
+                              {money(value)}
+                            </td>
+                          ))}
+                          <td className="px-2">
+                            {ct[c.status]}
+                            {c.duplicateOf && ` · ${ct.reference} ${c.duplicateOf}`}
+                            {c.tolerance !== null && (
+                              <small className="block">
+                                {ct.tolerance} · {format.precise(c.tolerance)} {c.currency}
+                              </small>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <button
+                  type="button"
+                  className={button}
+                  data-pfl-class-export=""
+                  onClick={() =>
+                    saveTable(
+                      'pfl-class-reconciliation',
+                      [
+                        'source_row',
+                        'source_section',
+                        'provider_label',
+                        'scope',
+                        'control_kind',
+                        'unit',
+                        'declared_raw',
+                        'declared',
+                        'reconstructed',
+                        'difference',
+                        'tolerance',
+                        'status',
+                        'detail_rows',
+                        'duplicate_of',
+                        'currency_scope',
+                        'side', 'source_field', 'provider_symbol',
+                        'conid',
+                        'isin',
+                        'exchange',
+                      ],
+                      nav.classControls.map((c) => [
+                        c.line,
+                        c.section,
+                        c.label,
+                        c.scope,
+                        c.kind,
+                        c.currency,
+                        c.raw,
+                        c.declared,
+                        c.actual,
+                        c.difference,
+                        c.tolerance,
+                        c.status,
+                        c.detailLines.join('|'),
+                        c.duplicateOf ?? null,
+                        c.native ? 'NATIVE_CURRENCY' : 'BASE_CURRENCY',
+                        c.side, c.field, c.symbol,
+                        c.conid,
+                        c.isin,
+                        c.exchange,
+                      ]),
+                    )
+                  }
+                >
+                  {ct.export}
+                </button>
+              </>
+            )}
+            {nav.uncoveredClassLines.length > 0 && (
+              <p className="text-sm">
+                {ct.missing} · {nav.uncoveredClassLines.map((l) => l || '—').join(', ')}
+              </p>
+            )}
+          </details>
+        )}
         {edits.length > 0 && (
           <details data-pfl-user-amendments="">
             <summary className="min-h-11 cursor-pointer py-2 font-semibold">

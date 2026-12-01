@@ -1,4 +1,5 @@
 import { isIsoDate } from './engine.ts';
+import { sameDecimalText } from './ledger-money.ts';
 
 import {
   validCashPosition,
@@ -503,7 +504,7 @@ export function recordFx(audit: BrokerAudit, currency: string, raw: string, line
     rate <= 0 ||
     !audit.asOf ||
     !audit.baseCurrency ||
-    (Object.hasOwn(audit.fx, currency) && audit.fx[currency] !== String(rate))
+    (Object.hasOwn(audit.fx, currency) && !sameDecimalText(audit.fx[currency], raw))
   ) {
     const row = audit.rows.find((r) => r.line === line);
     if (row)
@@ -511,7 +512,9 @@ export function recordFx(audit: BrokerAudit, currency: string, raw: string, line
     audit.fx[currency] = '';
     return;
   }
-  audit.fx[currency] = String(rate);
+  // Compact ordinary printed rates while preserving digits beyond binary64.
+  // The original cell (including trailing zeroes) remains in the audit record.
+  audit.fx[currency] = sameDecimalText(raw, String(rate)) ? String(rate) : raw.trim();
 }
 export function interpretBrokerCsv(rows: string[][]) {
   const sections = new Set([

@@ -81,6 +81,7 @@ export type AuditRow = {
   raw: string[];
   asset?: string;
   currency?: string;
+  providerClass?: string;
   repairable?: boolean;
   original?: { date: string; quantity: string; price: string; marketValue: string };
 };
@@ -91,6 +92,52 @@ export type BrokerFormat =
   | 'GENERIC_POSITIONS'
   | 'GENERIC_OPERATIONS'
   | 'GENERIC_CSV';
+// Activity NAV and cash summary amounts use the reporting currency. An open-position
+// subtotal can instead describe one currency and/or one symbol within a provider class.
+export type BrokerClassScope = 'stock' | 'etf' | 'cash' | 'equity' | 'stocks_etfs' | 'positions' | 'net_assets' | 'unknown';
+export type BrokerClassControl = {
+  line: number;
+  section: string;
+  label: string;
+  scope: BrokerClassScope;
+  kind: 'independent' | 'aggregate' | 'restricted' | 'unclassified';
+  raw: string;
+  value: number | null;
+  currency: string;
+  native: boolean;
+  symbol: string;
+  conid: string;
+  isin: string;
+  exchange: string;
+  side: 'net' | 'long' | 'short';
+  field: string;
+  duplicateOf?: number;
+  conflict?: boolean;
+};
+export function brokerClass(label: string): BrokerClassScope {
+  switch (label.trim().toLowerCase()) {
+    case 'stock':
+    case 'stocks':
+    case 'stk':
+      return 'stock';
+    case 'etf':
+    case 'etfs':
+      return 'etf';
+    case 'equity':
+    case 'equities':
+      return 'equity';
+    case 'cash':
+      return 'cash';
+    case 'stocks and etfs':
+    case 'stocks & etfs':
+      return 'stocks_etfs';
+    case 'positions':
+    case 'total positions':
+      return 'positions';
+    default:
+      return 'unknown';
+  }
+}
 export type BrokerAudit = {
   format: BrokerFormat;
   rows: AuditRow[];
@@ -103,7 +150,7 @@ export type BrokerAudit = {
   unsupportedAccount: boolean;
   ledgerIncomplete: boolean;
   adjustments: { line: number; category: 'other' | 'liability'; value: number; raw: string; label: string }[];
-  controls: { line: number; kind: 'positions' | 'cash'; value: number; raw: string }[];
+  controls: BrokerClassControl[];
 };
 export function createAudit(format: BrokerFormat): BrokerAudit {
   return {

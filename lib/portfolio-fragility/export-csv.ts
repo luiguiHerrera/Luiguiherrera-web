@@ -8,7 +8,7 @@ export type Cell = string | number | null;
 export type ExportValue = Cell | boolean | object;
 export type ExportContext = {
   module: string;
-  nature: "SYNTHETIC" | "USER_LOCAL" | "WEIGHTS_ONLY";
+  nature: "SYNTHETIC" | "USER_LOCAL" | "WEIGHTS_ONLY" | "PUBLIC_PROVIDER";
   portfolioNature?: "SYNTHETIC" | "WEIGHTS_ONLY" | "USER_LOCAL";
   hypothetical?: boolean;
   analysisDate?: string | null;

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {
-  auditPanel, brokerGates, exerciseGeneric, exerciseSimple, exerciseInterrupted, exerciseCatalog, exerciseOpening,
-  fillFields, manualLayout, observePrivacy, persistence, privateAccount, privateStatement, records, statement,
+  auditPanel, brokerGates, classReconciliation, yenValuations, guidedSource, publicHistory, exerciseGeneric, exerciseSimple, exerciseInterrupted, exerciseCatalog, exerciseOpening,
+  fillFields, manualLayout, observePrivacy, persistence, verifyPrivacyProbes, privateAccount, privateStatement, privateSourceReference, privateIndexValue, records, statement,
 } from "./portfolio-fragility-browser-integrity.mjs";
 import { syntheticSourceReceipt } from "../lib/portfolio-fragility/fixtures/synthetic-source-receipt.ts";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -84,6 +84,8 @@ async function testIntake(page, locale, width, captures, outputPrefix) {
   await page.locator('[data-pfl-entry-mode="broker"]').click();
   const scope = page.locator('[data-pfl-intake="broker"]');
   reports.push(await brokerGates(page, marker));
+  reports.push(await classReconciliation(page, captures ? outputPrefix : null));
+  await yenValuations(page, captures ? outputPrefix : null);
   reports.push(await exerciseGeneric(page, marker));
   const file = statement(marker);
   const synthetic = locale === "es";
@@ -106,6 +108,7 @@ async function testIntake(page, locale, width, captures, outputPrefix) {
   assert.ok(Object.values(accountExport[0]).includes("-1.25"));
   assert.equal(accountExport[0].pfl_currency,"USD");
   reports.push(await exerciseCatalog(page));
+  reports.push(await guidedSource(page,{marker,locale,capturePrefix:captures ? outputPrefix : null,exportCsv}));
   const source = page.locator('[data-pfl-source-receipt]');
   await source.locator('summary').click();
   const fixture = syntheticSourceReceipt();
@@ -208,7 +211,7 @@ async function testIntake(page, locale, width, captures, outputPrefix) {
 async function run(page, engine, width, locale) {
   const captures = engine === "chromium" && [1440, 768, 390].includes(width);
   const runtime = [];
-  const privacy = await observePrivacy(page,[marker,privateAccount,privateStatement],origin);
+  const privacy = await observePrivacy(page,[marker,privateAccount,privateStatement,privateSourceReference,privateIndexValue],origin);
   page.on("pageerror", (error) => runtime.push(error.message));
   page.on("console", (message) => {
     if (message.type() === "error" && !message.text().startsWith("Failed to load resource:")) runtime.push(message.text());
@@ -448,17 +451,25 @@ async function run(page, engine, width, locale) {
   assert.equal(await page.locator("#pfl-portfolio").inputValue(), "");
   await page.locator("#first-insight").waitFor({ state: "detached" });
   reports.push(...await testIntake(page,locale,width,captures,`${output}/${locale}-${width}`));
+  await confirmPortfolio(page, locale, 'GLD 57\nTLT 43');
+  const published = await publicHistory(page, {origin, capturePrefix:captures ? `${output}/${locale}-${width}` : null, exportCsv});
+  reports.push(published.audit);
+  page.once('dialog', dialog => dialog.accept());
+  await click(page, /End session and erase data|Finalizar sesión y borrar datos/i);
+  assert.equal(await page.locator('[data-pfl-public-vintage]').count(), 0);
   assert.deepEqual(await persistence(page.context(),page),baselineStorage, "portfolio state persisted during financial input");
   assert.deepEqual(privacy, []);
   assert.deepEqual(runtime, []);
   assert.deepEqual(reports.flatMap(report => report.violations.map(violation => ({...violation, module: report.id}))), []);
-  return { engine, width, locale, axe: reports, consoleErrors: runtime.length, privacyRequests: privacy.length };
+  return { engine, width, locale, publicPack:published.receipt, axe: reports, consoleErrors: runtime.length, privacyRequests: privacy.length };
 }
 
 const engines = process.env.PFL_BROWSER ? [process.env.PFL_BROWSER] : ["chromium", "firefox", "webkit"];
 for (const engine of engines) {
   const browser = await playwright[engine].launch();
   try {
+    const canaries = await verifyPrivacyProbes(browser, origin);
+    await writeFile(`${output}/privacy-probes-${engine}.json`, JSON.stringify({engine, detectedDeliberateWrites:canaries}, null, 2));
     for (const width of widths) for (const locale of Object.keys(paths)) {
       const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: "reduce" });
       page.setDefaultTimeout(12_000);

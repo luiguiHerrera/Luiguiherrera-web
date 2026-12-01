@@ -47,3 +47,24 @@ test("future closure declarations stay in the original file and cannot alter the
   assert.deepEqual(result.eligible[0].closedDates,["2026-01-01"]);
   assert.deepEqual(closedDates,["2026-01-01","2026-12-25"]);
 });
+
+test("fixed provider listings require compatible identity, currency, venue and instrument class",async()=>{
+  const {publicListingMatch}=await import("./history-admission.ts");
+  const listed={isin:id.isin,exchange:"ARCX"};
+  assert.equal(publicListingMatch("SPY",undefined,"SPY",listed,"USD"),true);
+  assert.equal(publicListingMatch("BTC",undefined,"SPY",listed,"USD"),false);
+  assert.equal(publicListingMatch("SPY",id,"SPY",listed,"USD"),true);
+  assert.equal(publicListingMatch("SPY",{...id,exchange:"NYSE Arca"},"SPY",listed,"USD"),true);
+  for(const other of [{assetClass:"OPT"},{assetClass:"CRYPTO"},{exchange:"LSE"},{isin:"US4642874329"},{currency:"EUR"},{ticker:"QQQ"},{multiplier:"100"}]){
+    assert.equal(publicListingMatch("SPY",{...id,...other},"SPY",listed,"USD"),false);
+  }
+  assert.equal(publicListingMatch("SPY",id,"SPY",{},"USD"),false);
+});
+test("public end-of-day analysis starts once the dated edition was actually acquired",async()=>{
+  const {publicVintageEligible}=await import("./history-admission.ts");
+  const source={publisher:"provider",license:"terms",edition:"2026-11-30",profile:"example",acquiredUtc:"2026-12-01T10:00:00Z"};
+  assert.equal(publicVintageEligible(source,"2026-11-30"),false);
+  assert.equal(publicVintageEligible(source,"2026-12-01"),true);
+  assert.equal(publicVintageEligible({...source,edition:"2026-12-05"},"2026-12-01"),false);
+  assert.equal(publicVintageEligible({...source,acquiredUtc:"unknown"},"2026-12-01"),false);
+});

@@ -51,6 +51,10 @@ export type IntakeSource = {
   reconciliation?: Pick<
     Reconciliation,
     | 'status'
+    | 'navStatus'
+    | 'classStatus'
+    | 'classControls'
+    | 'uncoveredClassLines'
     | 'positions'
     | 'cash'
     | 'other'
@@ -517,6 +521,7 @@ export function PortfolioIntake({
     if (nav) {
       const {
         status,
+        navStatus, classStatus, classControls, uncoveredClassLines,
         positions,
         cash,
         other,
@@ -533,6 +538,7 @@ export function PortfolioIntake({
       } = nav;
       source.reconciliation = {
         status,
+        navStatus, classStatus, classControls, uncoveredClassLines,
         positions,
         cash,
         other,
@@ -667,6 +673,24 @@ export function PortfolioIntake({
             }}
           />
           <p className="text-sm">{t.local}</p>
+          <details className="text-sm">
+            <summary className="min-h-11 cursor-pointer py-2 font-semibold">
+              {locale === 'es' ? 'Cómo obtener y comprobar el CSV de IBKR' : 'How to obtain and check your IBKR CSV'}
+            </summary>
+            <ol className="ms-5 list-decimal space-y-2 pb-2">
+              {(locale === 'es'
+                ? [
+                    'En el Portal del Cliente, abre Rendimiento e informes → Extractos. Elige Actividad, una cuenta, el periodo, inglés y formato CSV.',
+                    'Para una consulta Flex, elige CSV con cabeceras. Exporta las posiciones abiertas y las ejecuciones en archivos separados. Para comprobar el patrimonio usa el extracto de actividad que incluye NAV y efectivo.',
+                    'Abre aquí tu copia local. Compara los totales y las clases con el extracto, revisa las filas pendientes y comprueba la moneda y la fecha antes de aceptar los pesos.',
+                  ]
+                : [
+                    'In Client Portal, open Performance & Reports → Statements. Choose Activity, one account, the period, English and CSV.',
+                    'For a Flex Query, choose CSV with column headers. Export open positions and executions in separate files. Use the activity statement with NAV and cash to check account equity.',
+                    'Open your local copy here. Compare totals and asset classes with the statement, review pending rows and check currency and date before accepting weights.',
+                  ]).map((step) => <li key={step}>{step}</li>)}
+            </ol>
+          </details>
           <a
             className="inline-flex min-h-11 items-center text-sm font-semibold text-petrol underline"
             href="/pfl/IBKR-SYNTHETIC.csv"

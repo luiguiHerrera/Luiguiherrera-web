@@ -73,6 +73,12 @@ export const visualText = {
   },
 } as const;
 
+export function useHistoryNature(locale:Locale,synthetic:boolean) {
+  const scope=useContext(ExportScope);
+  if (scope?.historyOrigin==="PUBLIC_PROVIDER") return locale==="es"?"Índices públicos de ETFIQ":"ETFIQ public indices";
+  return synthetic?visualText[locale].synthetic:visualText[locale].historical;
+}
+
 export function DataTable({ title, columns, rows, locale, formats = [], total, filename, note, heat = false, weightsOnly = false }: {
   title: string; columns: string[]; rows: Cell[][]; locale: Locale;
   formats?: (((value: number, row: readonly Cell[]) => string) | undefined)[]; total?: Cell[]; filename?: string; note?: string; heat?: boolean; weightsOnly?: boolean;
@@ -237,6 +243,7 @@ export type PathMarkers = { peak_date: string | null; trough_date: string | null
 export function TimeSeries({ dates, series, markers, locale, format, synthetic, name }: {
   dates: string[]; series: number[]; markers?: PathMarkers; locale: Locale; format: { visible: Axis; visiblePct: Axis }; synthetic: boolean; name: string;
 }) {
+  const nature=useHistoryNature(locale,synthetic);
   const tx = visualText[locale];
   const [inspect, setInspect] = useState(dates.length - 1);
   const [showRows, setShowRows] = useState(false);
@@ -285,7 +292,7 @@ export function TimeSeries({ dates, series, markers, locale, format, synthetic, 
   }
   if (!dates.length || dates.length !== series.length) return null;
   return <div data-pfl-series={name}>
-    <p className="text-xs text-muted">{synthetic ? tx.synthetic : tx.historical}</p>
+    <p className="text-xs text-muted">{nature}</p>
     {line(wealth, wealthLabel, format.visible, false)}{drawdown && line(drawdown, tx.drawdown, format.visiblePct, true)}
     <label className="block text-sm">{tx.dateControl}<input aria-valuetext={dates[selected]} type="range" className={styles.timeControl} min={0} max={dates.length - 1} step={1} value={selected} onChange={event => setInspect(Number(event.target.value))} /></label>
     <output className={styles.timeReadout} data-pfl-date={dates[selected]} title={String(wealth[selected])} data-pfl-wealth={wealth[selected]} data-pfl-drawdown={drawdown?.[selected] ?? undefined}>{dates[selected]} · {format.visible(wealth[selected])}{drawdown && " · " + format.visiblePct(drawdown[selected])}</output>
