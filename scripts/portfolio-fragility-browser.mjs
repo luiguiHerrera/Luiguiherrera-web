@@ -145,6 +145,8 @@ async function testIntake(page, locale, width, captures, outputPrefix) {
     [marker, "CASH.USD"].map(asset => ["2026-11-30",asset,"999999","USD","TOTAL_RETURN","DAILY","WEEKDAYS",marker].join(",")).join("\n");
   await page.locator("#pfl-history").setInputFiles({name:"local-audit.json",mimeType:"application/json",
     buffer: Buffer.from(JSON.stringify({format:"pfl-web-history-bundle/0.1",csv:compatible}))});
+  // The guided series remains visible while the replacement file is read and hashed.
+  await page.locator('#history-import').getByText(/^(Loaded file|Archivo cargado): local-audit\.json$/).waitFor();
   const assetLink=page.locator(`[data-pfl-history-map="${marker}"]`);
   const cashLink=page.locator('[data-pfl-history-map="CASH.USD"]');
   const applyLinks=page.locator("#pfl-accept-history-mapping");
@@ -156,7 +158,6 @@ async function testIntake(page, locale, width, captures, outputPrefix) {
   assert.equal(await applyLinks.isEnabled(),false,"one historical series ambiguously matched two assets");
   await cashLink.selectOption("CASH.USD");
   await applyLinks.click();
-  await page.getByText(/local-audit\.json/).first().waitFor();
   const cutoff = page.locator("#pfl-analysis-date");
   assert.equal(await cutoff.inputValue(),"2026-11-27");
   assert.equal(await cutoff.getAttribute("max"),"2026-11-27");
