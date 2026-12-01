@@ -6,6 +6,8 @@ import { assignGenericCsv, emptyOperation, emptyPosition, interpretBrokerCsv, re
 import type { PortfolioPreview } from "@/lib/portfolio-fragility/holdings-input";
 import type { Locale } from "@/lib/portfolio-fragility/format";
 
+import { brokerPerformance, ledgerPerformance, type AccountEvidence } from "@/lib/portfolio-fragility/account-performance";
+
 export type IntakeSource = { origin: "IBKR" | "GENERIC_CSV" | "MANUAL_LEDGER"; date: string; reporting_currency: string; fx: Record<string,string>; synthetic?: boolean };
 const labels = {
   es: {
@@ -19,12 +21,12 @@ const labels = {
     asset: "Activo", date: "Fecha", kind: "Operación", quantity: "Cantidad", tradePrice: "Precio unitario", amount: "Monto bruto",
     currency: "Moneda", fee: "Comisiones", valuation: "Precio de mercado", value: "Valor de mercado",
     buy: "Compra", sell: "Venta", deposit: "Aportación", withdraw: "Retirada", empty: "Seleccionar",
-    initial: "El registro comienza con posiciones y efectivo en cero. Incluye todos los movimientos desde entonces.",
+    initial: "El registro comienza con posiciones y efectivo en cero. Incluye todos los movimientos desde entonces. La cuenta solo tuvo las operaciones registradas y sus comisiones.",
     cashConfirmed: "Las filas incluyen todo el efectivo o confirmo que el saldo es cero.",
     fromPositions: "Usar posiciones del extracto", fromOps: "Reconstruir desde operaciones",
     review: "Revisar composición calculada", quotes: "Valoraciones al cierre indicado",
     quotesHelp: "Indica el precio actual o el valor de mercado. El precio de compra se conserva en las operaciones.",
-    unavailable: "El rendimiento real requiere un registro completo, valoraciones y flujos fechados. La trayectoria del laboratorio mantiene cantidades constantes.",
+    unavailable: "Un registro completo desde cero permite calcular el resultado de la cuenta. Las aportaciones y retiradas posteriores necesitan su valoración para calcular la rentabilidad ponderada por tiempo (TWR).",
     fx: "Tipo de cambio a la fecha de valoración", feeCurrency: "Moneda de comisión", category: "Clase de activo", multiplier: "Multiplicador",
     errors: {
       position: "Revisa el identificador, duplicados y la conciliación de la posición. El modo inicial admite acciones, ETF y efectivo sin posiciones cortas ni multiplicadores.",
@@ -50,12 +52,12 @@ const labels = {
     asset: "Asset", date: "Date", kind: "Type", quantity: "Quantity", tradePrice: "Unit price", amount: "Gross amount",
     currency: "Currency", fee: "Fees", valuation: "Market price", value: "Market value",
     buy: "Buy", sell: "Sell", deposit: "Contribution", withdraw: "Withdrawal", empty: "Select",
-    initial: "Starting holdings and cash were zero. This ledger includes every transaction since then.",
+    initial: "Starting holdings and cash were zero. This ledger includes every transaction since then. The account had only the recorded transactions and their fees.",
     cashConfirmed: "The rows include all cash or I confirm the cash balance is zero.",
     fromPositions: "Use statement positions", fromOps: "Rebuild from transactions",
     review: "Review calculated composition", quotes: "Valuations at the selected close",
     quotesHelp: "Enter the current price or market value. Purchase prices remain in the transaction ledger.",
-    unavailable: "Actual performance requires a complete ledger, dated valuations and external flows. The laboratory path holds quantities constant.",
+    unavailable: "A complete ledger from inception supports account gain or loss. Later contributions and withdrawals need a valuation to calculate time-weighted return (TWR).",
     fx: "FX rate on the valuation date", feeCurrency: "Fee currency", category: "Asset class", multiplier: "Multiplier",
     errors: {
       position: "Check the identifier, duplicates and position reconciliation. The initial mode supports equities, ETFs and cash without shorts or multipliers.",
@@ -82,7 +84,7 @@ type Generic = Extract<ReturnType<typeof interpretBrokerCsv>, {kind:"generic"}>;
 
 export function PortfolioIntake({ locale, mode, onReview, onDirty, onEdit }: {
   locale: Locale; mode: Exclude<EntryMode, "weights">;
-  onReview: (value: PortfolioPreview, source: IntakeSource) => void;
+  onReview: (value: PortfolioPreview, source: IntakeSource, performance: AccountEvidence | null) => void;
   onDirty: () => void;
   onEdit: () => void;
 }) {
@@ -98,6 +100,8 @@ export function PortfolioIntake({ locale, mode, onReview, onDirty, onEdit }: {
   const [decimal, setDecimal] = useState<"dot" | "comma">("dot");
   const [file, setFile] = useState("");
   const [synthetic, setSynthetic] = useState(false);
+  const [ledgerIncomplete,setLedgerIncomplete] = useState(false);
+  const [reported, setReported] = useState<AccountEvidence | null>(null);
   const [readError, setReadError] = useState(false);
   const [asOf, setAsOf] = useState("");
   const [report, setReport] = useState("");
@@ -110,7 +114,7 @@ export function PortfolioIntake({ locale, mode, onReview, onDirty, onEdit }: {
   const token = useRef(0);
   const ledger = mode === "manual" ? manual : trades;
   const useLedger = mode === "manual" || basis === "operations";
-  const ledgerResult = useMemo(() => useLedger ? reconstructLedger(ledger, complete, asOf) : null, [ledger, complete, asOf, useLedger]);
+  const ledgerResult = useMemo(() => useLedger ? reconstructLedger(ledger, complete && !ledgerIncomplete, asOf) : null, [ledger, complete, ledgerIncomplete, asOf, useLedger]);
   const statedMarks = useMemo(() => new Map(mode === "broker"
     ? positions.filter(row => !row.unsupported && row.date === asOf && row.price).map(row => [row.asset + ":" + row.currency, row.price])
     : []), [positions, asOf, mode]);
@@ -127,6 +131,7 @@ export function PortfolioIntake({ locale, mode, onReview, onDirty, onEdit }: {
   const current = valueCurrentPositions(valuedRows,asOf,report,fx,useLedger ? !!ledgerResult && !ledgerResult.errors.length : cashConfirmed);
   const errors = [...(ledgerResult?.errors ?? []), ...current.errors];
   function edit() { onDirty(); onEdit(); }
+  function editPositions() { edit(); setReported(null); }
   function adopt(nextPositions: PositionInput[], nextTrades: OperationInput[], snapshotDate = "", cash = false) {
     setPositions(nextPositions);setTrades(nextTrades);setBasis(nextPositions.length ? "positions" : "operations");
     const dates = [...new Set(nextPositions.filter(row => row.date).map(row => recordedDate(row.date)))];
@@ -137,14 +142,16 @@ export function PortfolioIntake({ locale, mode, onReview, onDirty, onEdit }: {
   async function load(next?: File) {
     if (!next) return;
     const request = ++token.current;
-    edit();setReadError(false);
+    edit();setReadError(false);setReported(null);setLedgerIncomplete(false);setFile("");setGeneric(null);adopt([],[]);
     try {
       if (next.size > 4 * 1024 * 1024) throw new Error("size");
-      const result = interpretBrokerCsv(readBrokerCsv(await next.text()));
+      const contents = readBrokerCsv(await next.text());
+      const result = interpretBrokerCsv(contents);
       if (request !== token.current) return;
       setFile(next.name);
-      setSynthetic(/(?:^|[-_.\s])(?:synthetic|sint[eé]tico)(?:[-_.\s]|$)/i.test(next.name));
-      if (result.kind === "ibkr") { setGeneric(null);setImported("IBKR");adopt(result.positions,result.operations,result.asOf,result.cashDeclared); }
+      const declaredTitle=contents.find(r=>r[0]==="Statement" && r[1]==="Data" && r[2]==="Title")?.[3] ?? "";
+      setSynthetic(/(?:^|[-_.\s])(?:synthetic|sint[eé]tico)(?:[-_.\s]|$)/i.test(next.name + " " + declaredTitle));
+      if (result.kind === "ibkr") { setGeneric(null);setImported("IBKR");adopt(result.positions,result.operations,result.asOf,result.cashDeclared);setReport(result.baseCurrency);setLedgerIncomplete(result.ledgerIncomplete);setReported(brokerPerformance(contents)); }
       else { setGeneric(result);setImported(result.broker ? "IBKR" : "GENERIC_CSV");setMapping(result.map);setMappingMode(result.suggested);adopt([],[]); }
     } catch {
       if (request === token.current) setReadError(true);
@@ -155,7 +162,7 @@ export function PortfolioIntake({ locale, mode, onReview, onDirty, onEdit }: {
     (mode === "manual" ? setManual : setTrades)(rows => rows.map((row,i) => i === index ? {...row,...patch} : row));
   }
   function changePos(index: number, patch: Partial<PositionInput>) {
-    edit();
+    editPositions();
     setPositions(rows => rows.map((row,i) => i === index ? {...row,...patch} : row));
   }
   function review() {
@@ -169,7 +176,8 @@ export function PortfolioIntake({ locale, mode, onReview, onDirty, onEdit }: {
     })),enteredTotal:current.total,engineNormalization:current.normalized.normalization_applied,
     rescaled:current.normalized.normalization_applied,normalizedTotal:1}, {
       origin:mode === "manual" ? "MANUAL_LEDGER" : imported,date:asOf,reporting_currency:current.reporting,fx,synthetic:mode === "broker" && synthetic,
-    });
+    }, useLedger && complete ? ledgerPerformance(ledger,current.reporting,asOf,current.total)
+      : reported?.end === asOf && reported.currency === current.reporting ? reported : null);
   }
   const rows = useLedger ? ledger : trades;
   const mappingFields = mappingMode === "positions" ? ["asset","quantity","valuation","value","currency","date","category","multiplier"] as const
@@ -179,6 +187,7 @@ export function PortfolioIntake({ locale, mode, onReview, onDirty, onEdit }: {
       <label className="block font-semibold" htmlFor="pfl-broker-file">{t.file}</label>
       <input id="pfl-broker-file" type="file" accept=".csv,text/csv" className={field} onChange={event => { void load(event.target.files?.[0]); event.target.value=""; }} />
       <p className="text-sm">{t.local}</p>
+      <a href="/pfl/IBKR-SYNTHETIC.csv" download className="inline-flex min-h-11 items-center text-sm font-semibold text-petrol underline">{locale === "es" ? "Descargar extracto de ejemplo (sintético)" : "Download sample statement (synthetic)"}</a>
       {readError && <p role="alert" className="text-sm text-red-800">{t.readError}</p>}
       {file && <>
         <p role="status" className="break-words text-sm">{file} · {t.imported} {positions.length} / {trades.length}</p>
@@ -202,9 +211,10 @@ export function PortfolioIntake({ locale, mode, onReview, onDirty, onEdit }: {
           adopt(result.positions,result.operations);
         }}>{t.assign}</button>
       </details>}
+      {ledgerIncomplete && <p className="text-sm">{locale === "es" ? "El extracto incluye movimientos adicionales. Utiliza sus posiciones valoradas para la composición." : "This statement contains additional movements. Use its marked positions for the composition."}</p>}
       {positions.length > 0 && trades.length > 0 && <div className="flex flex-wrap gap-2">
         <button type="button" aria-pressed={basis==="positions"} className={button} onClick={() => {edit();setBasis("positions");}}>{t.fromPositions}</button>
-        <button type="button" aria-pressed={basis==="operations"} className={button} onClick={() => {edit();setBasis("operations");}}>{t.fromOps}</button>
+        <button type="button" aria-pressed={basis==="operations"} disabled={ledgerIncomplete} className={button} onClick={() => {edit();setBasis("operations");}}>{t.fromOps}</button>
       </div>}
     </div>}
     {(mode === "manual" || rows.length > 0) && <details open className={overview}>
@@ -239,13 +249,13 @@ export function PortfolioIntake({ locale, mode, onReview, onDirty, onEdit }: {
     {(mode === "manual" || positions.length > 0 || trades.length > 0) && <>
       <div className="grid gap-3 sm:grid-cols-2">
         <label>{t.asOf}<input type="date" className={field} value={asOf} onChange={event => {
-          edit();setAsOf(event.target.value);setFx({});setQuotes({});
+          editPositions();setAsOf(event.target.value);setFx({});setQuotes({});
           if (asOf) setPositions(rows=>rows.map(row=>row.date ? row : {...row,date:asOf}));
         }} /></label>
         <label>{t.report}<input className={field} value={report || (current.currencies.length === 1 ? current.currencies[0] : "")} maxLength={3}
-          onChange={event => {edit();setReport(event.target.value.toUpperCase());setFx({});}} /></label>
+          onChange={event => {editPositions();setReport(event.target.value.toUpperCase());setFx({});}} /></label>
         {current.currencies.filter(currency => currency !== current.reporting).map(currency => <label key={currency}>{t.fx} · {currency} → {current.reporting || "—"}
-          <input className={field} inputMode="decimal" value={fx[currency] ?? ""} onChange={event => {edit();setFx(current => ({...current,[currency]:event.target.value}));}} />
+          <input className={field} inputMode="decimal" value={fx[currency] ?? ""} onChange={event => {editPositions();setFx(current => ({...current,[currency]:event.target.value}));}} />
         </label>)}
       </div>
       {useLedger && <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={complete} onChange={event => {edit();setComplete(event.target.checked);}} />{t.initial}</label>}
@@ -268,7 +278,7 @@ export function PortfolioIntake({ locale, mode, onReview, onDirty, onEdit }: {
       {!useLedger && <div className="flex flex-wrap items-center gap-3">
         <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={cashConfirmed} onChange={event => {edit();setCashConfirmed(event.target.checked);}} />{t.cashConfirmed}</label>
         <button type="button" className={button} onClick={() => {
-          edit();setCashConfirmed(false);setPositions(currentRows=>[...currentRows,{...emptyPosition,asset:current.reporting ? "CASH."+current.reporting : "CASH.",currency:current.reporting,price:"1"}]);
+          editPositions();setCashConfirmed(false);setPositions(currentRows=>[...currentRows,{...emptyPosition,asset:current.reporting ? "CASH."+current.reporting : "CASH.",currency:current.reporting,price:"1"}]);
         }}>{t.addCash}</button>
       </div>}
       <button type="button" className={button} onClick={review}>{t.review}</button>

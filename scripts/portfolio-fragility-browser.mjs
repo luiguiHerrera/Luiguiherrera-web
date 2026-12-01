@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { syntheticSourceReceipt } from "../lib/portfolio-fragility/fixtures/synthetic-source-receipt.ts";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
@@ -26,6 +27,7 @@ async function module(page, id, keyboard = false) {
   assert.equal(await page.evaluate(() => document.activeElement.id), `${id}-title`);
 }
 async function confirmPortfolio(page, locale, text, mode = "percentages") {
+  await page.locator('[data-pfl-entry-mode="weights"]').click();
   await page.locator("#pfl-weight-unit").selectOption(mode);
   await page.locator("#pfl-portfolio").fill(text);
   const preview = page.locator("[data-pfl-locale]").getByRole("button", { name: /Preview portfolio|Vista previa|Previsualizar|Revisar.*cartera|Revisar pesos/i });
@@ -79,6 +81,12 @@ async function testIntake(page, locale, captures, outputPrefix) {
   const file = [
     "Statement,Header,Field Name,Field Value",
     'Statement,Data,Period,"November 1, 2026 - November 27, 2026"',
+    "Account Information,Header,Field Name,Field Value",
+    "Account Information,Data,Base Currency,USD",
+    "Net Asset Value,Header,Asset Class,Prior Total,Current Total",
+    "Net Asset Value,Data,Total,200,250",
+    "Net Asset Value,Header,Time Weighted Rate of Return",
+    "Net Asset Value,Data,-1.25%",
     "Open Positions,Header,DataDiscriminator,Asset Category,Currency,Symbol,Quantity,Mult,Cost Price,Close Price,Value",
     `Open Positions,Data,Summary,Stocks,USD,${marker},2,1,10,100,200`,
     "Cash Report,Header,Currency Summary,Currency,Total",
@@ -94,6 +102,23 @@ async function testIntake(page, locale, captures, outputPrefix) {
   if (captures) await page.locator('[data-pfl-intake="broker"]').screenshot({path:`${outputPrefix}-broker-intake.png`});
   await click(page, /Analyze shown weights|Analizar.*pesos/i);
   await page.locator("#history-import").waitFor();
+  const account = page.locator('[data-pfl-table="pfl-account-performance"]');
+  assert.match(await account.innerText(), /-1[.,]25/);
+  assert.match(await exportCsv(page,account,"pfl-account-performance",synthetic), /IBKR_TWR/);
+  const source = page.locator('[data-pfl-source-receipt]');
+  await source.locator('summary').click();
+  const fixture = syntheticSourceReceipt();
+  const sourceFile = data=>({name:'SYNTHETIC-source.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))});
+  await source.locator('input').setInputFiles(sourceFile(fixture));
+  const sourceTable = source.locator('[data-pfl-table="pfl-local-source"]');
+  await sourceTable.waitFor();
+  assert.match(await sourceTable.innerText(),/SPY/);
+  assert.match(await exportCsv(page,sourceTable,"pfl-local-source",true), /YAHOO_ADJUSTED_RETURN_LEVEL/);
+  fixture.assets[0].levels[0].value += 1;
+  await source.locator('input').setInputFiles(sourceFile(fixture));
+  await source.getByRole('alert').waitFor();
+  assert.equal(await sourceTable.count(),0);
+  await source.locator('summary').click();
   await module(page, "first-insight");
   const table = page.locator('[data-pfl-table="pfl-composition"]');
   assert.equal(await table.locator("tbody tr").first().locator("td").first().getAttribute("data-pfl-raw"), "80");
@@ -126,6 +151,12 @@ async function testIntake(page, locale, captures, outputPrefix) {
   await click(page,/Review calculated composition|Revisar composición calculada/i,'[data-pfl-intake="manual"]');
   await page.locator("#pfl-preview").waitFor();
   assert.match(await page.locator("#pfl-preview").innerText(), /1098/);
+  await click(page, /Analyze shown weights|Analizar.*pesos/i);
+  await page.locator("#history-import").waitFor();
+  const computed = page.locator('[data-pfl-table="pfl-account-performance"]');
+  assert.match(await computed.innerText(),/9[.,]80/);
+  assert.match(await exportCsv(page,computed,"pfl-account-performance"), /COMPLETE_LEDGER/);
+  if (captures) await computed.screenshot({path:`${outputPrefix}-account-performance.png`});
   if (captures) await manual.screenshot({path:`${outputPrefix}-manual-intake.png`});
   const findings = await page.evaluate(async () => {
     const audit = await window.axe.run("[data-pfl-locale]", {runOnly:["wcag2a","wcag2aa","wcag21a","wcag21aa"]});
@@ -153,6 +184,9 @@ async function run(page, engine, width, locale) {
   const root = page.locator("[data-pfl-locale]");
   await root.waitFor();
   assert.equal(await page.locator("html").getAttribute("lang"), locale);
+  assert.equal(await page.locator("#pfl-portfolio").count(),0);
+  assert.equal(await page.locator('[data-pfl-entry-mode][aria-pressed="true"]').count(),0);
+  if (width <= 640 && engine === "chromium") assert.match(await root.locator('header img').evaluate(img=>img.currentSrc),/lab-hero-mobile\.avif$/);
   const metadata = await page.title();
   const baselineStorage = await page.evaluate(() => [localStorage.length, sessionStorage.length]);
   const decimal = locale === "es" ? "," : ".";
@@ -380,6 +414,8 @@ async function run(page, engine, width, locale) {
   assert.match(await page.locator("#pfl-portfolio").inputValue(), new RegExp(marker));
   page.once("dialog", (dialog) => dialog.accept());
   await click(page, /End session and erase data|Finalizar sesión y borrar datos/i);
+  assert.equal(await page.locator("#pfl-portfolio").count(),0);
+  await page.locator('[data-pfl-entry-mode="weights"]').click();
   assert.equal(await page.locator("#pfl-portfolio").inputValue(), "");
   await page.locator("#first-insight").waitFor({ state: "detached" });
   if ([1440,390].includes(width)) reports.push(await testIntake(page,locale,captures,`${output}/${locale}-${width}`));

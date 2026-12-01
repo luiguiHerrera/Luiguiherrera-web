@@ -18,6 +18,9 @@ import { Behaviour, Comparisons, Composition, DirectStressVisual, Evidence, Matr
 import type { EntryMode } from "@/lib/portfolio-fragility/intake";
 import { parseLocalHistoryBundle } from "@/lib/portfolio-fragility/history-bundle";
 import { entryLabels, PortfolioIntake, type IntakeSource } from "./PortfolioIntake";
+import { SourceReceipt } from "./SourceReceipt";
+import { AccountPerformance } from "./AccountPerformance";
+import type { AccountEvidence } from "@/lib/portfolio-fragility/account-performance";
 import styles from "./LabVisuals.module.css";
 
 const modules = [
@@ -94,11 +97,12 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
   const [module, setModule] = useState<Module>("first-insight");
   const [visited, setVisited] = useState<ReadonlySet<Module>>(() => new Set(["first-insight"]));
   const [notes, setNotes] = useState(["", "", "", ""]);
-  const [entryMode, setEntryMode] = useState<EntryMode>("weights");
-  const [intakeMode, setIntakeMode] = useState<"broker" | "manual">("broker");
-  const [intakeVisited, setIntakeVisited] = useState(false);
+  const [entryMode, setEntryMode] = useState<EntryMode | null>(null);
+  const [intakeVisited, setIntakeVisited] = useState<ReadonlySet<"broker" | "manual">>(() => new Set());
   const [intakeRevision, setIntakeRevision] = useState(0);
   const [intakeDirty, setIntakeDirty] = useState(false);
+  const [reviewedPerformance, setReviewedPerformance] = useState<AccountEvidence | null>(null);
+  const [performance, setPerformance] = useState<AccountEvidence | null>(null);
   const [reviewedOrigin, setReviewedOrigin] = useState<IntakeSource | null>(null);
   const [portfolioOrigin, setPortfolioOrigin] = useState<IntakeSource | null>(null);
   const weightsDraft = useRef<PortfolioDraft>(state.draft);
@@ -275,6 +279,7 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
     if (!state.preview) return;
     invalidateRead();
     setPortfolioOrigin(reviewedOrigin);
+    setPerformance(reviewedOrigin ? reviewedPerformance : null);
     dispatch({ type: "commit" });
     jump(reviewedOrigin ? "history-import" : "first-insight");
   }
@@ -284,9 +289,10 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
     setEntryMode(next);
     setReviewedOrigin(null);
     if (next === "weights") dispatch({type:"draft",draft:weightsDraft.current});
-    else { setIntakeMode(next);setIntakeVisited(true);dispatch({type:"clear-preview"}); }
+    else { setIntakeVisited(seen => new Set([...seen,next]));dispatch({type:"clear-preview"}); }
   }
-  function reviewSnapshot(preview: PortfolioPreview, source: IntakeSource) {
+  function reviewSnapshot(preview: PortfolioPreview, source: IntakeSource, evidence: AccountEvidence | null) {
+    setReviewedPerformance(evidence);
     setReviewedOrigin(source);
     nextFocus.current = "pfl-preview-title";
     dispatch({type:"preview-snapshot",preview});
@@ -303,8 +309,9 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
     setIntakeDirty(false);
     setReviewedOrigin(null);
     setPortfolioOrigin(null);
-    setEntryMode("weights");
-    setIntakeVisited(false);
+    setEntryMode(null);
+    setPerformance(null);setReviewedPerformance(null);
+    setIntakeVisited(new Set());
     weightsDraft.current = initialSession(locale,true).draft;
     setModule("first-insight");
     setVisited(new Set(["first-insight"]));
@@ -336,7 +343,9 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
   return <div className={styles.shell + " mx-auto min-w-0 max-w-[86rem] break-words px-4 py-8 text-ink md:px-6"} data-pfl-locale={locale}>
     <header className={styles.hero}>
       <div className={styles.heroBackdrop} aria-hidden="true">
-        <Image src="/images/pfl/lab-hero.webp" alt="" fill unoptimized loading="eager" fetchPriority="high" />
+        <picture><source media="(max-width: 640px)" type="image/avif" srcSet="/images/pfl/lab-hero-mobile.avif" />
+          <Image src="/images/pfl/lab-hero.webp" alt="" fill unoptimized loading="eager" fetchPriority="high" />
+        </picture>
       </div>
       <p className="text-xs font-semibold tracking-wide text-brass">{t.eyebrow}</p><h1 className="mt-3">{t.title}</h1><p className="mt-4 max-w-3xl leading-7 text-muted">{t.subtitle}</p>
     </header>
@@ -348,8 +357,8 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
           {entryLabels[locale][mode]}
         </button>)}
       </div>
-      {intakeVisited && <div hidden={entryMode==="weights"}><PortfolioIntake key={intakeRevision} mode={intakeMode} locale={locale} onReview={reviewSnapshot}
-        onDirty={() => setIntakeDirty(true)} onEdit={() => {setReviewedOrigin(null);dispatch({type:"clear-preview"});}} /></div>}
+      {Array.from(intakeVisited, mode => <div key={mode + intakeRevision} hidden={entryMode!==mode}><PortfolioIntake mode={mode} locale={locale} onReview={reviewSnapshot}
+        onDirty={() => setIntakeDirty(true)} onEdit={() => {setReviewedOrigin(null);dispatch({type:"clear-preview"});}} /></div>)}
       {entryMode==="weights" && <div className="space-y-4"><h3 className="text-lg font-semibold">{t.inputTitle}</h3><div className="grid gap-4 sm:grid-cols-2">
         <label className="text-sm font-semibold">{t.format}<select id="pfl-number-format" aria-label={t.format} className={field + " mt-2"} value={state.draft.numberFormat} onChange={(e) => dispatch({ type: "draft", draft: { ...state.draft, numberFormat: e.target.value as "dot" | "comma" } })}><option value="dot">{t.dot}</option><option value="comma">{t.comma}</option></select></label>
         <label className="text-sm font-semibold">{t.unit}<select id="pfl-weight-unit" aria-label={t.unit} className={field + " mt-2"} value={state.draft.unit} onChange={(e) => dispatch({ type: "draft", draft: { ...state.draft, unit: e.target.value as "percentages" | "fractions" | "relative" } })}>{(["percentages", "fractions", "relative"] as const).map((unit) => <option value={unit} key={unit}>{t[unit]}</option>)}</select></label>
@@ -359,7 +368,7 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
       </div>}
       <div className="mt-3 flex flex-wrap gap-3">
         <button className={button + " bg-white !text-petrol"} type="button" onClick={() => {
-          invalidateRead();setReviewedOrigin(null);setPortfolioOrigin(null);dispatch({ type: "demo", history: buildDemoHistory() });jump("first-insight");
+          invalidateRead();setReviewedOrigin(null);setPortfolioOrigin(null);setPerformance(null);setReviewedPerformance(null);dispatch({ type: "demo", history: buildDemoHistory() });jump("first-insight");
         }}>{t.demo}</button>
         <button className="min-h-11 px-2 text-sm text-muted underline" type="button" onClick={endSession}>{t.endSession}</button>
       </div>
@@ -398,13 +407,15 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
         <div className="space-y-1 text-sm">
           <p>{locale==="es" ? "Riesgo · composición confirmada, estimada con históricos compatibles." : "Risk · confirmed holdings, estimated from eligible historical data."}</p>
           <p>{locale==="es" ? "Trayectoria histórica · simulación con cantidades constantes." : "Historical path · hypothetical simulation with fixed quantities."}</p>
-          <p>{locale==="es" ? "Rendimiento real · requiere una serie de valoraciones y flujos del portafolio." : "Actual performance · requires portfolio valuations and cash-flow records."}</p>
+          <p hidden={!!performance}>{locale==="es" ? "Rendimiento real · requiere una serie de valoraciones y flujos del portafolio." : "Actual performance · requires portfolio valuations and cash-flow records."}</p>
         </div>
+        {performance && portfolioOrigin && <AccountPerformance key={JSON.stringify([performance, portfolioOrigin])} evidence={performance} origin={portfolioOrigin.origin} synthetic={!!portfolioOrigin.synthetic} locale={locale} />}
         <label htmlFor="pfl-history" className="block text-sm font-semibold">{t.addHistory}</label><input className="block min-h-11 w-full min-w-0 text-sm file:mr-2 file:min-h-11 file:rounded file:border-0 file:bg-petrol file:px-3 file:text-white" id="pfl-history" type="file" accept=".csv,.json,text/csv,application/json" aria-describedby="pfl-history-help" onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ""; }} /><p id="pfl-history-help" className="text-sm leading-6 text-muted">
           {locale==="es" ? "Abre un paquete local PFL listo para usar o importa un CSV avanzado." : "Open a ready-to-use local PFL history pack or import an advanced CSV."} {t.historyHint}
         </p><p className="text-sm leading-6">{t.historyLimit}</p><p className="text-sm leading-6">{t.calendarHelp}</p><p className="text-sm leading-6">{t.inputLimits}</p><div role="status" className="text-sm leading-6">{state.loading ? t.loading : state.historyNotice ? t[state.historyNotice] : ""}</div>{state.loading && <button className={button} type="button" onClick={() => { invalidateRead(); dispatch({ type: "cancel-import" }); }}>{t.cancelImport}</button>}{state.importError && <div role="alert" className="rounded border border-red-300 p-3 text-sm text-red-800"><p>{t.importRejected}</p><p>{state.importError.row ? `${t.line} ${state.importError.row} · ` : ""}{state.importError.field ? `${state.importError.field} · ` : ""}{t.invalidCsv[state.importError.code]}</p></div>}
         {state.historyKind === "local" && state.importedHistory && <p className="text-sm">{t.imported}: {state.importedHistory.name}</p>}{state.portfolioSource === "demo" && state.importedHistory && state.historyNotice !== "storedPersonal" && <p className="text-sm">{t.storedPersonal}</p>}
         {!!history.length && <div className={card + " space-y-2 text-sm"}><p>{t.activeSeries}: {loadedIds.filter((id) => activeIds.has(id)).join(" · ") || t.noMissing}</p><p>{t.missingSeries}: {missingIds.join(" · ") || t.noMissing}</p>{!!inactiveIds.length && <p>{t.inactiveSeries}: {inactiveIds.join(" · ")}</p>}<button className={button + " mt-2"} type="button" onClick={() => { invalidateRead(); dispatch({ type: "clear-history" }); }}>{t.clear}</button></div>}
+        <SourceReceipt key={intakeRevision} locale={locale} />
         {historyFailure && <Limitation reason={historyFailure} t={t} supplied={!!history.length} />}
         <Evidence ids={n.asset_ids} history={history} qualified={!!covariance} synthetic={synthetic} sample={evidence?.sample ?? []} locale={locale} f={f} />
         <Behaviour ids={n.asset_ids} weights={n.normalized_weights} sigma={covariance?.volatility_annual} count={covariance?.observation_count} clusters={group?.clusters} locale={locale} f={f} />

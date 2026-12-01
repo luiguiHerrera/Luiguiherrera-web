@@ -140,7 +140,9 @@ export function assignGenericCsv(rows: readonly string[][], mapping: Mapping, mo
 
 export function interpretBrokerCsv(rows: string[][]) {
   const sections = new Map<string,{header:string[];rows:string[][]}>();
+  const known = new Set(["Statement","Account Information","Open Positions","Trades","Deposits & Withdrawals","Cash Report"]);
   for (const [section,type,...columns] of rows) {
+    if (!known.has(section)) continue;
     if (type === "Header") {
       if (sections.has(section)) throw new Error("broker-sections");
       sections.set(section,{header:columns,rows:[]});
@@ -152,6 +154,12 @@ export function interpretBrokerCsv(rows: string[][]) {
     return {kind:"generic" as const,headers:rows[0],records:rows.slice(1),map,broker,
       suggested:map.value === undefined && (map.kind !== undefined || map.tradePrice !== undefined) ? "operations" as const : "positions" as const};
   }
+  const unsupportedEvents = new Set(["Dividends","Payment In Lieu Of Dividends","Withholding Tax","Interest","Broker Interest Paid and Received","Corporate Actions","Transfers","Incoming/Outgoing Trade Transfers","Other Fees","Other Income","Forex Balances","Transaction Fees","Cash Transactions","Deposits/Withdrawals of Securities","Grant Activity"]);
+  const ledgerIncomplete = rows.some(([section,type]) => type === "Data" && unsupportedEvents.has(section));
+  const info = sections.get("Account Information")?.rows ?? [];
+  if (info.filter(row => row[0] === "Account").length > 1) throw new Error("multiple-accounts");
+  const baseRows = info.filter(row => row[0] === "Base Currency");
+  const baseCurrency = baseRows.length === 1 && validCurrency(baseRows[0][1] ?? "") ? baseRows[0][1] : "";
   const period = sections.get("Statement")?.rows.find(row => row[0] === "Period")?.[1] ?? "";
   const asOf = recordedDate(period.split(" - ").at(-1) ?? "");
   const positions: PositionInput[] = [], operations: OperationInput[] = [];
@@ -188,7 +196,7 @@ export function interpretBrokerCsv(rows: string[][]) {
     }
   }
   if (!positions.length && !operations.length) throw new Error("broker-sections");
-  return {kind:"ibkr" as const,positions:positions.map(row => row.date ? row : {...row,date:asOf}),operations,asOf,cashDeclared};
+  return {kind:"ibkr" as const,positions:positions.map(row => row.date ? row : {...row,date:asOf}),operations,asOf,cashDeclared,baseCurrency,ledgerIncomplete};
 }
 
 export function reconstructLedger(rows: readonly OperationInput[], completeFromZero: boolean, asOf: string) {
