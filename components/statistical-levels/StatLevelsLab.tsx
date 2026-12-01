@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { loadStatisticalLevelsRuntimeAsset, selectionFromRuntimeUrl, type RuntimeSnapshot, type LoadedRuntimeAsset } from '@/lib/statistical-levels/runtime-snapshot';
+import type { PublishedOperationalEvidence } from '@/lib/statistical-levels/published-data';
 import { AdvancedSeasonalityPanel } from './AdvancedSeasonalityPanel';
 import { AssetSelector } from './AssetSelector';
 import { AssetStatCard } from './AssetStatCard';
@@ -36,10 +37,11 @@ type Props = {
   asset: AssetStatRecord; locale?: 'es' | 'en'; manifest: StatisticalLevelsManifest;
   seasonality: DailySeasonalityData;
   selection: { asset: string; frequency: StatisticalFrequency; window: StatisticalWindow };
-  stale: boolean;
 };
 
-export function StatLevelsLab({ initial, snapshot, locale = 'es', stale }: {initial:Omit<Props,'locale'|'stale'>;snapshot:RuntimeSnapshot;locale?:'es'|'en';stale:boolean}) {
+type OperationalProps = { publication: PublishedOperationalEvidence; evaluatedAt: string };
+
+export function StatLevelsLab({ initial, snapshot, locale = 'es', publication, evaluatedAt }: {initial:Omit<Props,'locale'>;snapshot:RuntimeSnapshot;locale?:'es'|'en'} & OperationalProps) {
   const [current,setCurrent]=useState(initial);
   const currentRef=useRef(current);
   const intent=useRef(0);
@@ -91,10 +93,10 @@ export function StatLevelsLab({ initial, snapshot, locale = 'es', stale }: {init
     window.addEventListener('popstate',pop);
     return()=>{alive.current=false;window.removeEventListener('popstate',pop);};
   },[initial.manifest]);
-  return <StatLevelsView {...current} locale={locale} stale={stale} navigate={navigate} loadState={loadState} runtimeCommit={runtimeCommit} />;
+  return <StatLevelsView {...current} locale={locale} publication={publication} evaluatedAt={evaluatedAt} navigate={navigate} loadState={loadState} runtimeCommit={runtimeCommit} />;
 }
 
-function StatLevelsView({ asset, locale = 'es', manifest, seasonality, selection, stale, navigate, loadState, runtimeCommit }: Props & {navigate:(next:Partial<Props['selection']>)=>void;loadState:'ready'|'loading'|'error';runtimeCommit:LoadedRuntimeAsset|null}) {
+function StatLevelsView({ asset, locale = 'es', manifest, seasonality, selection, publication, evaluatedAt, navigate, loadState, runtimeCommit }: Props & OperationalProps & {navigate:(next:Partial<Props['selection']>)=>void;loadState:'ready'|'loading'|'error';runtimeCommit:LoadedRuntimeAsset|null}) {
   void runtimeCommit; // The committed data owner retains the exact consumed payload object.
   const [query, setQuery] = useState('');
   const { frequency, window } = selection;
@@ -132,13 +134,12 @@ function StatLevelsView({ asset, locale = 'es', manifest, seasonality, selection
     </div>
     <div className="sl-data-area" data-loading={loadState === 'loading'} aria-busy={loadState === 'loading'}>
     <div className="sl-data-content" aria-hidden={loadState === 'loading' || undefined} inert={loadState === 'loading' || undefined}>
-    <StatisticalOverview asset={asset} frequency={frequency} window={window} manifest={manifest} locale={locale} />
+    <StatisticalOverview asset={asset} frequency={frequency} window={window} manifest={manifest} locale={locale} publication={publication} evaluatedAt={evaluatedAt} />
     <section id="sl-interpretation" className="sl-interpretation" aria-live="polite">
       <div className="sl-context"><span>{ticker} · {displayStatName(asset.ticker, asset.name)}</span><span>{frequencyName(frequency, locale)} · {windowName(window, locale)} · {en ? 'Completed history through' : 'Historial completado hasta'} {data.lastDate ?? 'n/d'}</span></div>
       <h2>{historicalInterpretation(ticker, metric, frequency, locale)}</h2>
       <p>{en ? `Extension measures the distance between the price and ${longMa}, its long moving average. Compare that distance with its own historical observations.` : `La extensión mide la distancia entre el precio y ${longMa}, su media móvil larga. Compara esa distancia con sus propias observaciones históricas.`}</p>
       <p className="sl-sample">{en ? 'Sample' : 'Muestra'}: <strong>{sample} {en ? 'extension observations' : 'observaciones de extensión'}</strong> · {metric.sessions} {en ? 'price periods available' : 'periodos de precio disponibles'}{!metric.available || sample < 2 ? <span className="sl-limited">{en ? 'Limited sample · interpretation unavailable' : 'Muestra limitada · interpretación no disponible'}</span> : null}</p>
-      {stale ? <p className="sl-notice">{en ? 'Data pending automated refresh. This is a historical snapshot.' : 'Datos pendientes de actualización automática. Esta lectura corresponde a un snapshot histórico.'}</p> : null}
       {asset.status !== 'ok' ? <p className="sl-notice">{en ? 'Limited or unavailable asset history.' : 'Historial del activo limitado o no disponible.'}</p> : null}
     </section>
     <HistoricalRange asset={asset} frequency={frequency} locale={locale} />

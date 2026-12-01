@@ -126,9 +126,9 @@ test('seasonality retains all frequency/cycle/window/metric filters, weekly win 
   assert.match(s,/sampleSize < 5/);
   const primary=read('components/statistical-levels/CurrentMonthSeasonality.tsx');assert.match(primary,/cell\?\.winRate != null/);assert.match(primary,/n \? percent/);
 });
-test('routes preserve SEO and full methodology and carry server-resolved freshness',()=>{
+test('both routes preserve SEO and methodology and seed the per-asset clock and publication evidence on the server',()=>{
   for(const [route,locale] of [['app/(es)/analisiscuantitativo/page.tsx','es'],['app/en/quantitative-analysis/page.tsx','en']]) {
-    const page=read(route);assert.match(page,/getRouteMetadata/);assert.match(page,/loadPublishedPage/);assert.ok(page.includes(`locale="${locale}"`));assert.match(page,/stale=\{stale\}/);
+    const page=read(route);assert.match(page,/getRouteMetadata/);assert.match(page,/loadPublishedPage/);assert.ok(page.includes(`locale="${locale}"`));assert.match(page,/evaluatedAt=\{new Date\(\)\.toISOString\(\)\}/);assert.match(page,/publication=\{publication\}/);assert.doesNotMatch(page,/manifest\.generatedAt|86400000/);
   }
   assert.match(source,/\/en\/methodology/);assert.match(source,/\/metodologia/);assert.doesNotMatch(source,/new Date\(/);
 });

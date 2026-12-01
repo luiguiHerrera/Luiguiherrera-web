@@ -123,6 +123,12 @@
 .sl-data-dates time { font-variant-numeric: tabular-nums; color: var(--sl-ink); }
 .sl-data-dates p > span:not(.sl-help) { padding-left: 9px; border-left: 1px solid var(--sl-line); }
 
+.sl-date-evidence summary { cursor: pointer; color: var(--sl-ink); }
+.sl-date-evidence[open] { flex-basis: 100%; }
+.sl-date-evidence dl { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr); gap: 5px 16px; margin: 8px 0; }
+.sl-date-evidence dd { margin: 0; }
+.sl-data-dates .sl-freshness-note { flex-basis: 100%; display: block; }
+
 .sl-help { position: relative; display: inline-flex; align-items: center; vertical-align: middle; }
 .sl-page .sl-help button { display: inline-flex; justify-content: center; align-items: center; width: 28px; height: 28px; min-height: 28px; margin: -4px; color: #967b45; border-radius: 50%; cursor: help; }
 .sl-help button > span { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; border: 1px solid currentColor; border-radius: 50%; font: 500 11px/1 Georgia, serif; }

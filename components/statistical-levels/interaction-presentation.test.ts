@@ -21,6 +21,7 @@ function component(file: string): Record<string, unknown> {
   const load = (name: string): unknown => {
     if (!name.startsWith('.') && !name.startsWith('@/')) return require(name);
     const base = name.startsWith('@/') ? path.resolve(name.slice(2)) : path.resolve(path.dirname(absolute), name);
+    if (name.endsWith('.ts')) return component(base);
     for (const suffix of ['.ts', '.tsx']) {
       try { return component(base + suffix); } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
     }
@@ -374,4 +375,35 @@ test('movement table keeps every source statistic aligned when minimum moves bef
     assert.ok(html.includes('href="#sl-periods-disclosure"'));
   }
   assert.equal(JSON.stringify(asset), before);
+});
+
+
+test('bilingual freshness uses the selected completed daily close independently of mark, generated time and statistical frequency', () => {
+  const Overview = component('components/statistical-levels/StatisticalOverview.tsx').StatisticalOverview as ComponentType<Record<string, unknown>>;
+  const now = '2026-12-01T20:45:00.000Z'; // Monday's release window has ended; Tuesday's US market is still open.
+  const publication = {publishedAt: '2026-12-01T19:11:00.000Z', producerCompletedAt: '2026-12-01T19:13:00.000Z', readFailure: null, producerFailureAt: null};
+  for (const locale of ['es', 'en']) {
+    const render = (ticker: string, lastDaily: string | null, frequency = 'weekly', evidence = publication) => {
+      const asset = JSON.parse(readFileSync(`lib/statistical-levels/generated/assets/${ticker}.json`, 'utf8'));
+      asset.dataAuthority.lastCompletedObservation.daily = asset.frequencies.daily.lastDate = lastDaily;
+      asset.currentMark.date = '2026-12-01';
+      return renderToStaticMarkup(createElement(Overview, {asset, frequency, window: '5Y', manifest, locale, publication: evidence, evaluatedAt: now}));
+    };
+    const actual = render('SPY', '2026-11-30');
+    assert.match(actual, /data-sl-ticker="SPY" data-sl-freshness="current"/);
+    assert.doesNotMatch(actual, /data-sl-operational-notice/);
+    assert.match(actual, /data-sl-expected-session="" dateTime="2026-11-30"/i);
+    assert.match(actual, /dateTime="2026-12-01T19:11:00.000Z"/i);
+    const delayed = render('BTCUSD', '2026-11-27', 'monthly');
+    assert.match(delayed, /data-sl-ticker="BTCUSD" data-sl-freshness="delayed"/);
+    assert.match(delayed, /data-sl-observed-session="" dateTime="2026-11-27"/i);
+    assert.match(delayed, /data-sl-statistical-close="" dateTime="2026-10-31"/i);
+    assert.ok(delayed.includes(locale === 'es' ? 'Cierre diario esperado' : 'Expected daily close'));
+    assert.match(delayed, /data-sl-operational-notice/);
+    assert.match(render('BTCUSD', null), /data-sl-freshness="unavailable"/);
+    const retained = {...publication, producerFailureAt: '2026-12-01T19:51:00.000Z'};
+    const failed = renderToStaticMarkup(createElement(Overview, {asset: JSON.parse(readFileSync('lib/statistical-levels/generated/assets/ETHUSD.json','utf8')), frequency: 'weekly', window: '5Y', manifest, locale, publication: retained, evaluatedAt: now}));
+    assert.match(failed, /data-sl-freshness="retained"/);
+    assert.ok(failed.includes(locale === 'es' ? 'Falló una ejecución posterior' : 'A subsequent producer run failed'));
+  }
 });
