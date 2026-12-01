@@ -1,0 +1,735 @@
+{
+  "schema": "pfl-etfiq-window-survey/1",
+  "reviewDate": "2026-12-01",
+  "edition": "2026-11-30",
+  "referenceCalendar": "exchange_calendars 4.11.3 XNYS; comparison only",
+  "referenceSha256": "08585992adc76878484f4f8e5d64d91053e4939ff7ade8653f7ac0e2bfb6787f",
+  "windows": {
+    "5Y": [
+      "2021-11-30",
+      "2026-11-30"
+    ],
+    "10Y": [
+      "2016-11-30",
+      "2026-11-30"
+    ],
+    "20Y": [
+      "2006-11-30",
+      "2026-11-30"
+    ],
+    "GFC": [
+      "2007-10-09",
+      "2009-03-09"
+    ],
+    "COVID": [
+      "2020-02-19",
+      "2020-03-23"
+    ],
+    "2022": [
+      "2022-01-03",
+      "2022-12-30"
+    ],
+    "2024+": [
+      "2024-01-02",
+      "2026-11-30"
+    ]
+  },
+  "sources": [
+    {
+      "ticker": "SPY",
+      "etfiqUrl": "https://etfiq.com/funds/spy",
+      "first": "1993-01-29",
+      "last": "2026-11-30",
+      "observations": 8517,
+      "originalSha256": "6f552c38263643a74a503e8c819e981c5a67c63136010874dab9896daf39d577",
+      "sourceChecks": {
+        "issuerCloses": {
+          "compared": 32,
+          "agree": 32
+        },
+        "vendorAdjusted": {
+          "dividends": 136,
+          "missing": 0,
+          "differs": 2
+        }
+      },
+      "windows": {
+        "5Y": {
+          "startedByWindow": true,
+          "observed": 1255,
+          "expectedSinceFirstObservation": 1255,
+          "missing": [],
+          "unexpected": []
+        },
+        "10Y": {
+          "startedByWindow": true,
+          "observed": 2513,
+          "expectedSinceFirstObservation": 2513,
+          "missing": [],
+          "unexpected": []
+        },
+        "20Y": {
+          "startedByWindow": true,
+          "observed": 5030,
+          "expectedSinceFirstObservation": 5030,
+          "missing": [],
+          "unexpected": []
+        },
+        "GFC": {
+          "startedByWindow": true,
+          "observed": 356,
+          "expectedSinceFirstObservation": 356,
+          "missing": [],
+          "unexpected": []
+        },
+        "COVID": {
+          "startedByWindow": true,
+          "observed": 24,
+          "expectedSinceFirstObservation": 24,
+          "missing": [],
+          "unexpected": []
+        },
+        "2022": {
+          "startedByWindow": true,
+          "observed": 251,
+          "expectedSinceFirstObservation": 251,
+          "missing": [],
+          "unexpected": []
+        },
+        "2024+": {
+          "startedByWindow": true,
+          "observed": 731,
+          "expectedSinceFirstObservation": 731,
+          "missing": [],
+          "unexpected": []
+        }
+      }
+    },
+    {
+      "ticker": "QQQ",
+      "etfiqUrl": "https://etfiq.com/funds/qqq",
+      "first": "1999-03-10",
+      "last": "2026-11-30",
+      "observations": 6975,
+      "originalSha256": "a10340a6f6a00fa1c2792f9caa8fc6ff281f3d4107987ca32c26bb7d6ecd6939",
+      "sourceChecks": {
+        "issuerCloses": {
+          "compared": 28,
+          "agree": 27
+        },
+        "vendorAdjusted": {
+          "dividends": 89,
+          "missing": 0,
+          "differs": 0
+        }
+      },
+      "windows": {
+        "5Y": {
+          "startedByWindow": true,
+          "observed": 1255,
+          "expectedSinceFirstObservation": 1255,
+          "missing": [],
+          "unexpected": []
+        },
+        "10Y": {
+          "startedByWindow": true,
+          "observed": 2513,
+          "expectedSinceFirstObservation": 2513,
+          "missing": [],
+          "unexpected": []
+        },
+        "20Y": {
+          "startedByWindow": true,
+          "observed": 5030,
+          "expectedSinceFirstObservation": 5030,
+          "missing": [],
+          "unexpected": []
+        },
+        "GFC": {
+          "startedByWindow": true,
+          "observed": 356,
+          "expectedSinceFirstObservation": 356,
+          "missing": [],
+          "unexpected": []
+        },
+        "COVID": {
+          "startedByWindow": true,
+          "observed": 24,
+          "expectedSinceFirstObservation": 24,
+          "missing": [],
+          "unexpected": []
+        },
+        "2022": {
+          "startedByWindow": true,
+          "observed": 251,
+          "expectedSinceFirstObservation": 251,
+          "missing": [],
+          "unexpected": []
+        },
+        "2024+": {
+          "startedByWindow": true,
+          "observed": 731,
+          "expectedSinceFirstObservation": 731,
+          "missing": [],
+          "unexpected": []
+        }
+      }
+    },
+    {
+      "ticker": "TLT",
+      "etfiqUrl": "https://etfiq.com/funds/tlt",
+      "first": "2002-07-26",
+      "last": "2026-11-30",
+      "observations": 6126,
+      "originalSha256": "b20553fccbf79e0df6c220579062ea90f23828fe6dcc4a219f6b1c0d2782feaf",
+      "sourceChecks": {
+        "issuerCloses": null,
+        "vendorAdjusted": {
+          "dividends": 291,
+          "missing": 0,
+          "differs": 0
+        }
+      },
+      "windows": {
+        "5Y": {
+          "startedByWindow": true,
+          "observed": 1255,
+          "expectedSinceFirstObservation": 1255,
+          "missing": [],
+          "unexpected": []
+        },
+        "10Y": {
+          "startedByWindow": true,
+          "observed": 2513,
+          "expectedSinceFirstObservation": 2513,
+          "missing": [],
+          "unexpected": []
+        },
+        "20Y": {
+          "startedByWindow": true,
+          "observed": 5030,
+          "expectedSinceFirstObservation": 5030,
+          "missing": [],
+          "unexpected": []
+        },
+        "GFC": {
+          "startedByWindow": true,
+          "observed": 356,
+          "expectedSinceFirstObservation": 356,
+          "missing": [],
+          "unexpected": []
+        },
+        "COVID": {
+          "startedByWindow": true,
+          "observed": 24,
+          "expectedSinceFirstObservation": 24,
+          "missing": [],
+          "unexpected": []
+        },
+        "2022": {
+          "startedByWindow": true,
+          "observed": 251,
+          "expectedSinceFirstObservation": 251,
+          "missing": [],
+          "unexpected": []
+        },
+        "2024+": {
+          "startedByWindow": true,
+          "observed": 731,
+          "expectedSinceFirstObservation": 731,
+          "missing": [],
+          "unexpected": []
+        }
+      }
+    },
+    {
+      "ticker": "GLD",
+      "etfiqUrl": "https://etfiq.com/funds/gld",
+      "first": "2004-11-18",
+      "last": "2026-11-30",
+      "observations": 5542,
+      "originalSha256": "ed779d17236fa8ba444171731344f9071e95d6e045623231297f6ee24fbc3690",
+      "sourceChecks": {
+        "issuerCloses": {
+          "compared": 31,
+          "agree": 31
+        },
+        "vendorAdjusted": {
+          "dividends": 0,
+          "missing": 0,
+          "differs": 0
+        }
+      },
+      "windows": {
+        "5Y": {
+          "startedByWindow": true,
+          "observed": 1255,
+          "expectedSinceFirstObservation": 1255,
+          "missing": [],
+          "unexpected": []
+        },
+        "10Y": {
+          "startedByWindow": true,
+          "observed": 2513,
+          "expectedSinceFirstObservation": 2513,
+          "missing": [],
+          "unexpected": []
+        },
+        "20Y": {
+          "startedByWindow": true,
+          "observed": 5030,
+          "expectedSinceFirstObservation": 5030,
+          "missing": [],
+          "unexpected": []
+        },
+        "GFC": {
+          "startedByWindow": true,
+          "observed": 356,
+          "expectedSinceFirstObservation": 356,
+          "missing": [],
+          "unexpected": []
+        },
+        "COVID": {
+          "startedByWindow": true,
+          "observed": 24,
+          "expectedSinceFirstObservation": 24,
+          "missing": [],
+          "unexpected": []
+        },
+        "2022": {
+          "startedByWindow": true,
+          "observed": 251,
+          "expectedSinceFirstObservation": 251,
+          "missing": [],
+          "unexpected": []
+        },
+        "2024+": {
+          "startedByWindow": true,
+          "observed": 731,
+          "expectedSinceFirstObservation": 731,
+          "missing": [],
+          "unexpected": []
+        }
+      }
+    },
+    {
+      "ticker": "EWJ",
+      "etfiqUrl": "https://etfiq.com/funds/ewj",
+      "first": "1996-04-01",
+      "last": "2026-11-30",
+      "observations": 7716,
+      "originalSha256": "d807080c0304b26d579783ec43c8a468e9bf49860343433ca47701533858f849",
+      "sourceChecks": {
+        "issuerCloses": null,
+        "vendorAdjusted": {
+          "dividends": 48,
+          "missing": 0,
+          "differs": 0
+        }
+      },
+      "windows": {
+        "5Y": {
+          "startedByWindow": true,
+          "observed": 1255,
+          "expectedSinceFirstObservation": 1255,
+          "missing": [],
+          "unexpected": []
+        },
+        "10Y": {
+          "startedByWindow": true,
+          "observed": 2513,
+          "expectedSinceFirstObservation": 2513,
+          "missing": [],
+          "unexpected": []
+        },
+        "20Y": {
+          "startedByWindow": true,
+          "observed": 5030,
+          "expectedSinceFirstObservation": 5030,
+          "missing": [],
+          "unexpected": []
+        },
+        "GFC": {
+          "startedByWindow": true,
+          "observed": 356,
+          "expectedSinceFirstObservation": 356,
+          "missing": [],
+          "unexpected": []
+        },
+        "COVID": {
+          "startedByWindow": true,
+          "observed": 24,
+          "expectedSinceFirstObservation": 24,
+          "missing": [],
+          "unexpected": []
+        },
+        "2022": {
+          "startedByWindow": true,
+          "observed": 251,
+          "expectedSinceFirstObservation": 251,
+          "missing": [],
+          "unexpected": []
+        },
+        "2024+": {
+          "startedByWindow": true,
+          "observed": 731,
+          "expectedSinceFirstObservation": 731,
+          "missing": [],
+          "unexpected": []
+        }
+      }
+    },
+    {
+      "ticker": "FXI",
+      "etfiqUrl": "https://etfiq.com/funds/fxi",
+      "first": "2004-10-08",
+      "last": "2026-11-30",
+      "observations": 5571,
+      "originalSha256": "052d96347df104fd86b998a405ebb731cb900ae7ce6a635295cfa56aef67a4c5",
+      "sourceChecks": {
+        "issuerCloses": null,
+        "vendorAdjusted": {
+          "dividends": 40,
+          "missing": 0,
+          "differs": 0
+        }
+      },
+      "windows": {
+        "5Y": {
+          "startedByWindow": true,
+          "observed": 1255,
+          "expectedSinceFirstObservation": 1255,
+          "missing": [],
+          "unexpected": []
+        },
+        "10Y": {
+          "startedByWindow": true,
+          "observed": 2513,
+          "expectedSinceFirstObservation": 2513,
+          "missing": [],
+          "unexpected": []
+        },
+        "20Y": {
+          "startedByWindow": true,
+          "observed": 5030,
+          "expectedSinceFirstObservation": 5030,
+          "missing": [],
+          "unexpected": []
+        },
+        "GFC": {
+          "startedByWindow": true,
+          "observed": 356,
+          "expectedSinceFirstObservation": 356,
+          "missing": [],
+          "unexpected": []
+        },
+        "COVID": {
+          "startedByWindow": true,
+          "observed": 24,
+          "expectedSinceFirstObservation": 24,
+          "missing": [],
+          "unexpected": []
+        },
+        "2022": {
+          "startedByWindow": true,
+          "observed": 251,
+          "expectedSinceFirstObservation": 251,
+          "missing": [],
+          "unexpected": []
+        },
+        "2024+": {
+          "startedByWindow": true,
+          "observed": 731,
+          "expectedSinceFirstObservation": 731,
+          "missing": [],
+          "unexpected": []
+        }
+      }
+    },
+    {
+      "ticker": "XLK",
+      "etfiqUrl": "https://etfiq.com/funds/xlk",
+      "first": "1998-12-22",
+      "last": "2026-11-30",
+      "observations": 7027,
+      "originalSha256": "7af870de3eb7faf1ddd92cfe36f145a34e17903fb3e32c648c58315cf101a853",
+      "sourceChecks": {
+        "issuerCloses": {
+          "compared": 32,
+          "agree": 32
+        },
+        "vendorAdjusted": {
+          "dividends": 85,
+          "missing": 0,
+          "differs": 0
+        }
+      },
+      "windows": {
+        "5Y": {
+          "startedByWindow": true,
+          "observed": 1255,
+          "expectedSinceFirstObservation": 1255,
+          "missing": [],
+          "unexpected": []
+        },
+        "10Y": {
+          "startedByWindow": true,
+          "observed": 2513,
+          "expectedSinceFirstObservation": 2513,
+          "missing": [],
+          "unexpected": []
+        },
+        "20Y": {
+          "startedByWindow": true,
+          "observed": 5030,
+          "expectedSinceFirstObservation": 5030,
+          "missing": [],
+          "unexpected": []
+        },
+        "GFC": {
+          "startedByWindow": true,
+          "observed": 356,
+          "expectedSinceFirstObservation": 356,
+          "missing": [],
+          "unexpected": []
+        },
+        "COVID": {
+          "startedByWindow": true,
+          "observed": 24,
+          "expectedSinceFirstObservation": 24,
+          "missing": [],
+          "unexpected": []
+        },
+        "2022": {
+          "startedByWindow": true,
+          "observed": 251,
+          "expectedSinceFirstObservation": 251,
+          "missing": [],
+          "unexpected": []
+        },
+        "2024+": {
+          "startedByWindow": true,
+          "observed": 731,
+          "expectedSinceFirstObservation": 731,
+          "missing": [],
+          "unexpected": []
+        }
+      }
+    },
+    {
+      "ticker": "VEA",
+      "etfiqUrl": "https://etfiq.com/funds/vea",
+      "first": "2007-07-26",
+      "last": "2026-11-30",
+      "observations": 4868,
+      "originalSha256": "9280632814dabb73f2975d51caf0d5f477ade199c69611e6d343cd7994475f03",
+      "sourceChecks": {
+        "issuerCloses": {
+          "compared": 30,
+          "agree": 30
+        },
+        "vendorAdjusted": {
+          "dividends": 67,
+          "missing": 0,
+          "differs": 0
+        }
+      },
+      "windows": {
+        "5Y": {
+          "startedByWindow": true,
+          "observed": 1255,
+          "expectedSinceFirstObservation": 1255,
+          "missing": [],
+          "unexpected": []
+        },
+        "10Y": {
+          "startedByWindow": true,
+          "observed": 2513,
+          "expectedSinceFirstObservation": 2513,
+          "missing": [],
+          "unexpected": []
+        },
+        "20Y": {
+          "startedByWindow": false,
+          "observed": 4868,
+          "expectedSinceFirstObservation": 4868,
+          "missing": [],
+          "unexpected": []
+        },
+        "GFC": {
+          "startedByWindow": true,
+          "observed": 356,
+          "expectedSinceFirstObservation": 356,
+          "missing": [],
+          "unexpected": []
+        },
+        "COVID": {
+          "startedByWindow": true,
+          "observed": 24,
+          "expectedSinceFirstObservation": 24,
+          "missing": [],
+          "unexpected": []
+        },
+        "2022": {
+          "startedByWindow": true,
+          "observed": 251,
+          "expectedSinceFirstObservation": 251,
+          "missing": [],
+          "unexpected": []
+        },
+        "2024+": {
+          "startedByWindow": true,
+          "observed": 731,
+          "expectedSinceFirstObservation": 731,
+          "missing": [],
+          "unexpected": []
+        }
+      }
+    },
+    {
+      "ticker": "BND",
+      "etfiqUrl": "https://etfiq.com/funds/bnd",
+      "first": "2007-04-10",
+      "last": "2026-11-30",
+      "observations": 4943,
+      "originalSha256": "53142af1552209523cc9b88b63355270ded26f755fcb6f81ca058f0bfecb6c69",
+      "sourceChecks": {
+        "issuerCloses": {
+          "compared": 29,
+          "agree": 29
+        },
+        "vendorAdjusted": {
+          "dividends": 235,
+          "missing": 0,
+          "differs": 0
+        }
+      },
+      "windows": {
+        "5Y": {
+          "startedByWindow": true,
+          "observed": 1255,
+          "expectedSinceFirstObservation": 1255,
+          "missing": [],
+          "unexpected": []
+        },
+        "10Y": {
+          "startedByWindow": true,
+          "observed": 2513,
+          "expectedSinceFirstObservation": 2513,
+          "missing": [],
+          "unexpected": []
+        },
+        "20Y": {
+          "startedByWindow": false,
+          "observed": 4943,
+          "expectedSinceFirstObservation": 4943,
+          "missing": [],
+          "unexpected": []
+        },
+        "GFC": {
+          "startedByWindow": true,
+          "observed": 356,
+          "expectedSinceFirstObservation": 356,
+          "missing": [],
+          "unexpected": []
+        },
+        "COVID": {
+          "startedByWindow": true,
+          "observed": 24,
+          "expectedSinceFirstObservation": 24,
+          "missing": [],
+          "unexpected": []
+        },
+        "2022": {
+          "startedByWindow": true,
+          "observed": 251,
+          "expectedSinceFirstObservation": 251,
+          "missing": [],
+          "unexpected": []
+        },
+        "2024+": {
+          "startedByWindow": true,
+          "observed": 731,
+          "expectedSinceFirstObservation": 731,
+          "missing": [],
+          "unexpected": []
+        }
+      }
+    },
+    {
+      "ticker": "DBC",
+      "etfiqUrl": "https://etfiq.com/funds/dbc",
+      "first": "2006-02-03",
+      "last": "2026-11-30",
+      "observations": 5238,
+      "originalSha256": "1124b9ecd962ec36d8274afa3949a176009e6a6b9c4540eb950be7249d737822",
+      "sourceChecks": {
+        "issuerCloses": {
+          "compared": 28,
+          "agree": 28
+        },
+        "vendorAdjusted": {
+          "dividends": 9,
+          "missing": 0,
+          "differs": 0
+        }
+      },
+      "windows": {
+        "5Y": {
+          "startedByWindow": true,
+          "observed": 1255,
+          "expectedSinceFirstObservation": 1255,
+          "missing": [],
+          "unexpected": []
+        },
+        "10Y": {
+          "startedByWindow": true,
+          "observed": 2513,
+          "expectedSinceFirstObservation": 2513,
+          "missing": [],
+          "unexpected": []
+        },
+        "20Y": {
+          "startedByWindow": true,
+          "observed": 5030,
+          "expectedSinceFirstObservation": 5030,
+          "missing": [],
+          "unexpected": []
+        },
+        "GFC": {
+          "startedByWindow": true,
+          "observed": 356,
+          "expectedSinceFirstObservation": 356,
+          "missing": [],
+          "unexpected": []
+        },
+        "COVID": {
+          "startedByWindow": true,
+          "observed": 24,
+          "expectedSinceFirstObservation": 24,
+          "missing": [],
+          "unexpected": []
+        },
+        "2022": {
+          "startedByWindow": true,
+          "observed": 251,
+          "expectedSinceFirstObservation": 251,
+          "missing": [],
+          "unexpected": []
+        },
+        "2024+": {
+          "startedByWindow": true,
+          "observed": 731,
+          "expectedSinceFirstObservation": 731,
+          "missing": [],
+          "unexpected": []
+        }
+      }
+    }
+  ],
+  "notes": [
+    "Only ETFIQ-derived checks and coverage. Licence https://etfiq.com/license/.",
+    "Calendar coverage does not establish historical venue, share class or corporate action arithmetic.",
+    "Latest retrospectively revised data does not reconstruct the vintage previously known to market participants."
+  ]
+}

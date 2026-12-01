@@ -1,5 +1,6 @@
 """Acquire the fixed public universe, verify it, and stage an immutable candidate outside the site."""
 import argparse
+import re
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import localcontext
 import hashlib
@@ -31,8 +32,8 @@ CLOSED = sorted(set(source.CLOSED + """2026-12-25 2027-01-01 2027-01-18 2027-02-
 2027-05-31 2027-06-18 2027-07-05 2027-09-06 2027-11-25 2027-12-24""".split()))
 EARLY = """2024-07-03 2024-11-29 2024-12-24 2025-07-03 2025-11-28 2025-12-24
 2026-11-27 2026-12-24 2027-11-26""".split()
-FIGIS = dict(zip(source.LISTINGS, ("BBG000BDTF76", "BBG000BSWN45", "BBG000BJL314",
-                                   "BBG000CRGBW9", "BBG000BK3C11", "BBG000Q8RY81")))
+FIGIS = {"SPY":"BBG000BDTF76", "QQQ":"BBG000BSWN45", "TLT":"BBG000BJL314",
+         "GLD":"BBG000CRGBW9", "EWJ":"BBG000BK3C11", "FXI":"BBG000Q8RY81"}
 ET = ZoneInfo("America/New_York")
 MAX_RAW = 8_000_000
 
@@ -113,6 +114,18 @@ def compare_prior(old, dates, records):
             require(prior["upstreamSha256"] == record["upstreamSha256"], "Source revision within an edition: " + record["ticker"])
 
 
+def bind_review(record, dates, evidence):
+    review = json.loads(evidence)
+    require(review.get("protocol") == "SPY_ETFIQ_TRI_ISSUER_EX_DATE_REVIEW/1" and
+            review.get("scope") == {"start":dates[0], "end":dates[-1], "valuations":len(dates)} and
+            review.get("days_tested") == len(dates)-1 and review.get("dates_outside_endpoint_rounding") == [],
+            "SPY review does not cover this edition")
+    require(review["sources"]["tri_sha256"] == record["upstreamSha256"] and
+            review["sources"]["issuer_cusip"] == "78462F103" and re.fullmatch("[0-9a-f]{64}", review["sources"]["issuer_sha256"]) and
+            isinstance(review.get("issuer_evidence_through"), str) and review["issuer_evidence_through"] >= dates[-1], "Unbound or stale SPY review")
+    record["windowReview"] = {"protocol":review["protocol"], "sha256":sha(evidence), "returns":review["days_tested"]}
+
+
 def stage(raw_dir, release, old, moment, identity, documents, issuer_file=None):
     verify_rights(documents)
     verify_mappings(identity)
@@ -138,14 +151,19 @@ def stage(raw_dir, release, old, moment, identity, documents, issuer_file=None):
     files = {}
     for record in records:
         if record["ticker"] == "SPY" and record["limitations"] == ["DISTRIBUTION_CHECK_UNRESOLVED"]:
-            require(issuer_file is not None, "Current SPY issuer distribution workbook required for new window")
-            with localcontext() as ctx:
-                ctx.prec = 70
-                review = spy.corroborate(raw_dir / "SPY.json", issuer_file, new_grid=dates)
-            require(not review["dates_outside_endpoint_rounding"], "New SPY TRI failed issuer distribution check")
-            evidence = (json.dumps(review, indent=2) + "\n").encode()
+            reviewed_path = ROOT / "docs/research/pfl-etfiq-reviews" / (str(end) + ".json")
+            if issuer_file is not None:
+                with localcontext() as ctx:
+                    ctx.prec = 70
+                    review = spy.corroborate(raw_dir / "SPY.json", issuer_file, new_grid=dates)
+                review["issuer_evidence_through"] = dates[-1]  # Enforced inside distribution_schedule.
+                evidence = (json.dumps(review, indent=2) + "\n").encode()
+            else:
+                require(reviewed_path.is_file(), "Current SPY issuer distribution workbook or reviewed receipt required for new window")
+                # The release maintainer reviews this dated file through source control. No URL or user input can select it.
+                evidence = reviewed_path.read_bytes()
+            bind_review(record, dates, evidence)
             files["spy-window-review.json"] = evidence
-            record["windowReview"] = {"protocol":review["protocol"], "sha256":sha(evidence), "returns":review["days_tested"]}
         if record["ticker"] in release["admitted"]:
             require(not record["limitations"] or "windowReview" in record, "New unresolved source check: " + record["ticker"])
         elif not record["limitations"]:
@@ -158,6 +176,10 @@ def stage(raw_dir, release, old, moment, identity, documents, issuer_file=None):
     require(len(pack_bytes) <= 200_000, "Edition exceeds browser capacity")
     manifest = dict(release, edition=str(end), first=dates[0], sessions=len(dates), acquiredUtc=acquisition,
                     sha256=sha(pack_bytes), bytes=len(pack_bytes))
+    by_symbol = {r["ticker"]:r for r in records}
+    manifest["spyWindowReturnsChecked"] = by_symbol["SPY"].get("windowReview", {}).get("returns", 0)
+    qqq = by_symbol["QQQ"]["quality"]
+    manifest["qqqIssuerCloses"] = {"compared":qqq["issuerClosesCompared"] or 0, "agree":qqq["issuerClosesAgree"] or 0}
     files["etfiq-tri-" + str(end) + ".json"] = pack_bytes
     files["etfiq-release.json"] = (json.dumps(manifest, indent=2) + "\n").encode()
     report.update(status="CANDIDATE", artifacts={name:sha(content) for name,content in files.items()})

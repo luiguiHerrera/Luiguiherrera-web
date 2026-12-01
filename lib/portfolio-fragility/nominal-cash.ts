@@ -2,13 +2,13 @@ import type { HistoryObservation } from './engine.ts';
 
 /** Explicit model for a nominal unremunerated balance in its own reporting currency. */
 export function addNominalCash(
-  rows: readonly HistoryObservation[], activeNonCashIds: readonly string[], cashAssetId: string,
+  rows: readonly HistoryObservation[], otherActiveIds: readonly string[], cashAssetId: string,
   reportingCurrency: string, consent: boolean,
 ): HistoryObservation[] {
   const output = [...rows];
-  const active = new Set(activeNonCashIds);
+  const active = new Set(otherActiveIds);
   if (!consent || !/^[A-Z]{3}$/.test(reportingCurrency) || cashAssetId !== 'CASH.' + reportingCurrency ||
-      !active.size || active.size !== activeNonCashIds.length || [...active].some(id => id.startsWith('CASH.')) ||
+      !active.size || active.size !== otherActiveIds.length || active.has(cashAssetId) ||
       rows.some(row => row.assetId === cashAssetId)) return output;
   const byAsset = new Map<string, HistoryObservation[]>();
   for (const row of rows) {
@@ -21,7 +21,7 @@ export function addNominalCash(
     else byAsset.set(row.assetId, [row]);
   }
   if (byAsset.size !== active.size) return output;
-  const reference = byAsset.get(activeNonCashIds[0])!;
+  const reference = byAsset.get(otherActiveIds[0])!;
   const closures = (reference[0].closedDates ?? []).join('|');
   for (const series of byAsset.values()) {
     if (series.length !== reference.length || series.some((row, i) =>
@@ -31,7 +31,7 @@ export function addNominalCash(
   for (const { date, frequency, calendar, closedDates } of reference) {
     output.push({ assetId: cashAssetId, date, value: 1, currency: reportingCurrency, returnBasis: 'TOTAL_RETURN',
       frequency, calendar, closedDates, source: 'EXPLICIT_NOMINAL_CASH_ASSUMPTION',
-      provenance: 'User declared unremunerated nominal cash in ' + reportingCurrency + '; model level 1 on the active noncash valuation grid.' });
+      provenance: 'User declared unremunerated nominal cash in ' + reportingCurrency + '; model level 1 on the common grid of the other active positions.' });
   }
   return output;
 }

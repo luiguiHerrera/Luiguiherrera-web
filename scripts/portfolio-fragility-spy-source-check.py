@@ -30,8 +30,11 @@ def verified_file(path, digest):
     return data
 
 
-def distribution_schedule(content, end=END):
+def distribution_schedule(content, end=END, require_horizon=False):
+    require(len(content) <= 16_000_000, "Oversized issuer workbook")
+    latest_spy_distribution = None
     with ZipFile(BytesIO(content)) as archive:
+        require(sum(entry.file_size for entry in archive.infolist()) <= 96_000_000, "Oversized expanded workbook")
         text = ET.fromstring(archive.read('xl/sharedStrings.xml'))
         rows = ET.fromstring(archive.read('xl/worksheets/sheet1.xml'))
     strings = [''.join(n.text or '' for n in entry.findall('.//x:t', NAMESPACE))
@@ -54,8 +57,14 @@ def distribution_schedule(content, end=END):
         require(cells['C'] == '78462F103', 'Listing collision')
         ex_date = (datetime.strptime(cells['D'], '%m/%d/%Y').date() if '/' in cells['D']
                    else date(1899, 12, 30) + timedelta(days=int(cells['D'])))
+        distribution = sum(D(cells.get(k) or 0) for k in 'GHI')
+        if distribution > 0 and (latest_spy_distribution is None or latest_spy_distribution < ex_date):
+            latest_spy_distribution = ex_date
         if START < ex_date.isoformat() <= end:
-            schedule[ex_date.isoformat()] += sum(D(cells.get(k) or 0) for k in 'GHI')
+            schedule[ex_date.isoformat()] += distribution
+    if require_horizon:
+        require(latest_spy_distribution and latest_spy_distribution >= date.fromisoformat(end),
+                "Issuer workbook does not establish SPY distributions through the successor horizon")
     return schedule
 
 
@@ -69,7 +78,7 @@ def corroborate(series_file, issuer_file, new_grid=None):
         require(new_grid[0] == START and new_grid[-1] > END, 'Unexpected review horizon')
         end = new_grid[-1]
     series = json.loads(raw, parse_float=D, parse_int=D)
-    schedule = distribution_schedule(actions, end)
+    schedule = distribution_schedule(actions, end, require_horizon=new_grid is not None)
     require(series['ticker'] == 'SPY' and series['source'] == {'close':'Tiingo','tri':'ETFIQ'}, 'Unexpected sources')
     require('ex-date' in series['triBasis'] and 'tri' in series['cite']['etfiq_fields'], 'Unexpected return basis')
     closes_check = series['checks']['issuerCloses']

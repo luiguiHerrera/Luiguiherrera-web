@@ -22,8 +22,9 @@ import { evidenceAtCutoff, matchingRows, readHistoricalFile, unambiguousLinks, i
 import { addNominalCash } from "@/lib/portfolio-fragility/nominal-cash";
 import { PublicHistoryPack } from "./PublicHistoryPack";
 import type { HistoryDataset } from "@/lib/portfolio-fragility/session";
-import { historicalCurrencyIssue, identityConflict, publicListingMatch, publicVintageEligible } from "@/lib/portfolio-fragility/history-admission";
-import { sharedHistoryHorizon, historySourceOptions, mergeHistorySources, mixedHistoryNature, registryCoverage, removeHistorySource, selectHistorySource } from "@/lib/portfolio-fragility/history-registry";
+import { historicalCurrencyIssue, publicListingMatch, publicVintageEligible } from "@/lib/portfolio-fragility/history-admission";
+import { offerPortfolioHorizon, replayWithNominalCash } from "@/lib/portfolio-fragility/history-scope";
+import { historySourceOptions, mergeHistorySources, mixedHistoryNature, registryCoverage, registryPositionMatch, removeHistorySource, selectHistorySource } from "@/lib/portfolio-fragility/history-registry";
 import { HistoryRegistryPanel } from "./HistoryRegistryPanel";
 import { HistorySeriesImport } from "./HistorySeriesImport";
 import { collectLocalSeries, SeriesInputError, type SeriesEntry } from "@/lib/portfolio-fragility/history-series";
@@ -151,6 +152,7 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
   const [reviewedOrigin, setReviewedOrigin] = useState<IntakeSource | null>(null);
   const [portfolioOrigin, setPortfolioOrigin] = useState<IntakeSource | null>(null);
   const [cutoff,setCutoff] = useState("");
+  const [weightsCurrency,setWeightsCurrency]=useState("");
   const [seriesFormRevision,setSeriesFormRevision]=useState(0);
   const [links,setLinks] = useState<ReadonlyMap<string,string>>(()=>new Map());
   const [draftLinks,setDraftLinks] = useState<ReadonlyMap<string,string>>(()=>new Map());
@@ -220,15 +222,15 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
   const sourceKeys = useMemo(()=>[...activeBySeries.keys()], [activeBySeries]);
   const receipt = dataset?.receipt;
   const pack = entries.find(item=>item.publicSource)?.publicSource;
-  const positionCurrency = portfolioOrigin?.reporting_currency ?? (pack ? "USD" : "");
+  const reportingCurrency=portfolioOrigin?.reporting_currency || (state.portfolioSource==="demo" ? "" : weightsCurrency);
+  const linkedCurrencies=new Set([...links.values()].map(key=>activeBySeries.get(key)?.rows[0].currency).filter((c):c is string=>!!c));
+  const positionCurrency=reportingCurrency || (linkedCurrencies.size===1?[...linkedCurrencies][0]:"");
   const positions = useMemo(()=>new Map(allIds.map(asset=>[asset, portfolioOrigin?.instruments?.find(i=>i.asset===asset)?.identity ??
     positionIdentity(asset,portfolioOrigin?.identities ?? [])])),[allIds,portfolioOrigin]);
   const selectable = useMemo(()=>{
     const result = new Map<string,Set<string>>();
     for (const [asset,position] of positions) {
-      result.set(asset,new Set([...activeBySeries].filter(([key,entry])=>entry.publicSource
-        ? publicListingMatch(asset,position,key,entry.identity,entry.identity.quote_currency || entry.rows[0].currency)
-        : !identityConflict(position,entry.identity)).map(([key])=>key)));
+      result.set(asset,new Set([...activeBySeries].filter(([,entry])=>registryPositionMatch(asset,position,entry)).map(([key])=>key)));
     }
     return result;
   },[positions,activeBySeries]);
@@ -258,7 +260,7 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
       } else if (localVintages.blocked.has(key)) {
         failures.set(asset,unavailable("INVALID_INPUT","Source acquired after cutoff.",[asset],{},{source_issue:"LOCAL_ACQUISITION_AFTER_CUTOFF"}));
       } else {
-        const fx=historicalCurrencyIssue(positions.get(asset),{...row,assetId:asset},entry.identity,portfolioOrigin?.reporting_currency ?? "");
+        const fx=historicalCurrencyIssue(positions.get(asset),{...row,assetId:asset},entry.identity,reportingCurrency);
         const issue=incompatibleNativeSource({...row,assetId:asset},positions.get(asset),entry.identity,key);
         if (row.returnBasis!=="TOTAL_RETURN") failures.set(asset,unavailable(row.returnBasis==="UNADJUSTED_PRICE"?"UNADJUSTED_PRICE":"UNAVAILABLE_PRICE_ONLY","Total return levels are required.",[asset]));
         else if (fx) failures.set(asset,unavailable("FX_UNAVAILABLE","Historical currency evidence is incomplete.",[asset],{},{source_issue:fx}));
@@ -267,7 +269,7 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
       }
     }
     return failures;
-  },[matches,activeBySeries,positions,analysisDate,localVintages,portfolioOrigin]);
+  },[matches,activeBySeries,positions,analysisDate,localVintages,reportingCurrency]);
   const mappedHistory=useMemo(()=>{
     if (!dataset) return selectedHistory.eligible;
     const valid=new Map([...matches].filter(([asset])=>!admission.has(asset)));
@@ -276,9 +278,12 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
     if (links.get(cash)!==nominalSelection) return mapped;
     return addNominalCash(mapped,allIds.filter(id=>id!==cash),cash,positionCurrency,true);
   },[selectedHistory,dataset,matches,admission,positionCurrency,links,allIds]);
-  const offeredWindow=useMemo(()=>dataset ? sharedHistoryHorizon(mappedHistory,allIds) : null,[dataset,allIds,mappedHistory]);
-  const windowKey=useMemo(()=>JSON.stringify([analysisDate,allIds,[...links].map(([asset,key])=>[asset,key,activeBySeries.get(key)?.id,activeBySeries.get(key)?.sha256])]),
-    [analysisDate,allIds,links,activeBySeries]);
+  const nominalCash="CASH."+positionCurrency;
+  const nominal=links.get(nominalCash)===nominalSelection;
+  const offeredWindow=useMemo(()=>dataset ? offerPortfolioHorizon(mappedHistory,allIds,nominal ? positionCurrency : undefined) : null,
+    [dataset,mappedHistory,allIds,nominal,positionCurrency]);
+  const windowKey=useMemo(()=>JSON.stringify([analysisDate,reportingCurrency,allIds,[...links].map(([asset,key])=>[asset,key,activeBySeries.get(key)?.id,activeBySeries.get(key)?.sha256])]),
+    [analysisDate,reportingCurrency,allIds,links,activeBySeries]);
   const usingWindow=!!offeredWindow && !offeredWindow.mismatchedInside && windowChoice===windowKey;
   const history=usingWindow ? offeredWindow.rows : mappedHistory;
   const outputNature = useMemo(()=>{
@@ -321,12 +326,17 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
     if (!state.committed || !state.requestedEpisode) return null;
     const window=HISTORICAL_REPLAY_WINDOWS[state.requestedEpisode];
     if (window.end>analysisDate) return unavailable("MISSING_EPISODE_COVERAGE","Replay ends after the effective analysis date.",allIds,window,{analysis_date:analysisDate});
-    return reportingIssue ?? replayForDisplay(state.committed.holdings,mappedHistory,state.requestedEpisode);
-  },[state.committed,mappedHistory,state.requestedEpisode,reportingIssue,analysisDate,allIds]);
+    const rows=nominal ? replayWithNominalCash(mappedHistory,allIds,window,positionCurrency) : mappedHistory;
+    return reportingIssue ?? replayForDisplay(state.committed.holdings,rows,state.requestedEpisode);
+  },[state.committed,mappedHistory,state.requestedEpisode,reportingIssue,analysisDate,allIds,nominal,positionCurrency]);
   const historyFailure = h?.status === "UNAVAILABLE" ? h : h?.status === "OK" && h.clustering.status === "UNAVAILABLE" ? h.clustering : null;
   const scenarioValid = !!n && !!scenarioValues(state.scenarioDraft, n.asset_ids) && !!scenarioMultipliers(state.scenarioDraft, n.asset_ids);
   const pendingScenario = state.scenario.applied && (JSON.stringify(state.scenario.shocks) !== JSON.stringify(state.scenarioDraft.shocks) || JSON.stringify(state.scenario.positionMultipliers ?? {}) !== JSON.stringify(state.scenarioDraft.positionMultipliers ?? {}) || state.scenario.multiplier !== state.scenarioDraft.multiplier || state.scenario.lambda !== state.scenarioDraft.lambda);
-  const coverage = useMemo(()=>registryCoverage(n?.asset_ids.map((asset,i)=>({asset,weight:n.normalized_weights[i]})) ?? [],mappedHistory.filter(r=>r.returnBasis==="TOTAL_RETURN"),h),[n,mappedHistory,h]);
+  const coverage = useMemo(()=>{
+    const rows=usingWindow && nominal && !mappedHistory.some(row=>row.assetId===nominalCash)
+      ? [...mappedHistory,...history.filter(row=>row.assetId===nominalCash)] : mappedHistory;
+    return registryCoverage(n?.asset_ids.map((asset,i)=>({asset,weight:n.normalized_weights[i]})) ?? [],rows.filter(r=>r.returnBasis==="TOTAL_RETURN"),h);
+  },[n,mappedHistory,history,h,usingWindow,nominal,nominalCash]);
   const activeIds = new Set(n?.asset_ids ?? []); const loadedIds = [...new Set(history.map((r) => r.assetId))];
   const missingIds = [...activeIds].filter((id) => !loadedIds.includes(id)); const inactiveIds = loadedIds.filter((id) => !activeIds.has(id));
   const metadata = useMemo(() => {
@@ -375,21 +385,23 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
         const entry=activeBySeries.get(key)!;
         return {position:asset,series:key,provider:entry.source,identity:entry.identity,authorization:entry.license,
           sha256:entry.sha256,imported_utc:entry.importedUtc,acquired:entry.acquiredDate,
-          denomination:entry.rows[0].currency,reporting_currency:portfolioOrigin?.reporting_currency,
+          denomination:entry.rows[0].currency,reporting_currency:reportingCurrency || evidence?.currency,
           return_basis:entry.rows[0].returnBasis,frequency:entry.rows[0].frequency,calendar:entry.rows[0].calendar,limitations:entry.limitations,
           admission_issue:admission.get(asset)?.reason_code??null};
       }),capital_coverage:coverage,selected_history_window:usingWindow ? {start:offeredWindow?.start,end:offeredWindow?.end,removed_boundary_valuations:offeredWindow?.excludedByAsset,scope:"BEHAVIOUR_RISK_AND_HYPOTHETICAL_PATH"} : null};
     const shared: Omit<ExportContext, "module"> = {
       analysisDate,historyOrigin,seriesEvidence,
       nature, portfolioNature, composition, valuation: compactOrigin(portfolioOrigin),
-      currency: evidence?.currency ?? portfolioOrigin?.reporting_currency, basis: evidence?.basis,
+      currency: reportingCurrency || evidence?.currency, basis: evidence?.basis,
       frequency: [...new Set(metadata.map(row => row.frequency))],
       calendar: [...new Set(metadata.map(row => row.calendar))],
       provenance: metadata,
       estimation: evidence?.count ? { start: evidence.start, end: evidence.end, returns_used: evidence.count, annualization: 252,
         candidate_returns: evidence.candidateCount, excluded_returns: evidence.excludedCount, intervals: evidence.sample } : undefined,
       trajectory: evidence ? { start: evidence.pathStart, end: evidence.pathEnd, valuations: evidence.pathCount } : undefined,
-      limitations: [...(synthetic ? [publicSource?"SYNTHETIC_PORTFOLIO_WITH_PUBLIC_HISTORY":"SYNTHETIC history; not market evidence."] : []),
+      limitations: [...(portfolioNature==="SYNTHETIC" ? [publicSource?"SYNTHETIC_PORTFOLIO_WITH_PUBLIC_HISTORY":"SYNTHETIC_PORTFOLIO"] : []),
+        ...(outputNature.synthetic || state.historyKind==="demo" ? ["SYNTHETIC_HISTORY"] : []),
+        ...(selectedEntries.some(entry=>entry.identity.fx?.synthetic) ? ["SYNTHETIC_HISTORICAL_FX"] : []),
         ...(h?.status === "UNAVAILABLE" ? [h.reason_code] : h?.status === "OK" && h.covariance.status === "UNAVAILABLE" ? [h.covariance.reason_code] : []),
         ...(evidence?.lowSample ? ["LOW_SAMPLE"] : []),
         ...(portfolioOrigin?.limitations ?? []), ...(portfolioOrigin?.scope==="PARTIAL" ? ["PARTIAL_INCLUDED_CAPITAL_ONLY"] : []),
@@ -398,10 +410,11 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
         ...(localVintages.unknown.length?["LOCAL_SOURCE_ACQUISITION_DATE_UNDECLARED"]:[]),
         ...(hasPrivate ? ["LOCAL_SERIES_AND_IDENTITIES_USER_DECLARED","FILE_DIGEST_IS_NOT_SOURCE_AUTHENTICATION"] : [])],
     };
+    const reviewNature=reviewedOrigin?.synthetic ? "SYNTHETIC" : reviewedOrigin ? "USER_LOCAL" : "WEIGHTS_ONLY";
     const alternateWeights = experiment?.changed.status === "OK" ? experiment.changed.normalized_weights : null;
     return {
-      review: { module: "NORMALIZATION", analysisDate:reviewedOrigin?.date, limitations:reviewedOrigin?.limitations, nature: reviewedOrigin?.synthetic ? "SYNTHETIC" : reviewedOrigin ? "USER_LOCAL" : "WEIGHTS_ONLY", valuation: compactOrigin(reviewedOrigin), currency: reviewedOrigin?.reporting_currency, composition: state.preview?.rows.map(row => ({ asset: row.assetId, weight: row.normalized })) },
-      capital: { module: "COMPOSITION", analysisDate:portfolioOrigin?.date ?? analysisDate, limitations:portfolioOrigin?.limitations, nature: portfolioNature, composition, valuation: compactOrigin(portfolioOrigin), currency: portfolioOrigin?.reporting_currency },
+      review: { module: "NORMALIZATION", analysisDate:reviewedOrigin?.date, limitations:reviewedOrigin?.limitations, nature:reviewNature, portfolioNature:reviewNature, valuation: compactOrigin(reviewedOrigin), currency: reviewedOrigin?.reporting_currency, composition: state.preview?.rows.map(row => ({ asset: row.assetId, weight: row.normalized })) },
+      capital: { module: "COMPOSITION", analysisDate:portfolioOrigin?.date ?? analysisDate, limitations:portfolioOrigin?.limitations, nature: portfolioNature, portfolioNature, composition, valuation: compactOrigin(portfolioOrigin), currency: reportingCurrency || undefined },
       history: { ...shared, module: "HISTORY" },
       risk: { ...shared, module: "RISK" },
       stress: { ...shared, module: "STRESS", hypothetical: true, stress: appliedStress },
@@ -416,7 +429,7 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
           effective: replay.aligned_window, valuations: replay.observation_count } : undefined,
         limitations: replay?.status === "OK" ? [...shared.limitations as string[], ...replay.limitations as string[]] : shared.limitations },
     } satisfies Record<string, ExportContext>;
-  }, [n, state.portfolioSource, state.preview, state.scenario, metadata, synthetic, evidence, h, appliedExperiment, experiment, replay, reviewedOrigin, portfolioOrigin, analysisDate, state.historyKind, publicSource, hasPrivate, blockedVintage, localVintages, selectedHistory, selectedEntries, matches, activeBySeries, admission, coverage, links, usingWindow, offeredWindow]);
+  }, [n, state.portfolioSource, state.preview, state.scenario, metadata, synthetic, outputNature.synthetic, evidence, h, appliedExperiment, experiment, replay, reviewedOrigin, portfolioOrigin, analysisDate, state.historyKind, publicSource, hasPrivate, blockedVintage, localVintages, selectedHistory, selectedEntries, matches, activeBySeries, admission, coverage, links, usingWindow, offeredWindow, reportingCurrency]);
   const badge = synthetic ? <p className="rounded border border-brass/40 bg-[#fbf5e8] p-3 text-xs font-bold text-ink">{publicSource && !hasPrivate && !outputNature.synthetic ? (locale==="es"?"Composición sintética · históricos de ETFIQ":"Synthetic holdings · ETFIQ history") : t.synthetic}</p> : null;
 
   function preview() {
@@ -451,8 +464,13 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
     const initial=automaticLinks(reviewedOrigin,ids,state.importedHistory?.rows??[],state.importedHistory?.receipt?.identities??{});
     const stored=historySourceOptions(state.importedHistory);
     for(const entry of stored) if(entry.active && !reviewedOrigin && !entry.publicSource && ids.includes(entry.asset)) initial.set(entry.asset,entry.asset);
-    setDraftLinks(initial);
-    setLinks(new Map([...initial].filter(([,key])=>!stored.find(item=>item.active && item.asset===key)?.publicSource)));
+    const confirmed=new Map([...initial].filter(([,key])=>!stored.find(item=>item.active && item.asset===key)?.publicSource));
+    if (state.portfolioSource!=="demo" && reviewedOrigin===portfolioOrigin) {
+      for (const [asset,key] of links) if (ids.includes(asset) && ![...confirmed].some(([other,value])=>other!==asset && value===key)) {
+        initial.set(asset,key);confirmed.set(asset,key);
+      }
+    }
+    setDraftLinks(initial);setLinks(confirmed);
     setPerformance(reviewedOrigin ? reviewedPerformance : null);
     dispatch({ type: "commit" });
     jump(reviewedOrigin ? "history-import" : "first-insight");
@@ -479,7 +497,7 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
     invalidateRead();
     nextFocus.current = "pfl-portfolio";
     dispatch({ type: "end-session", locale });
-    setNotes(["", "", "", ""]);setWindowChoice(null);
+    setNotes(["", "", "", ""]);setWindowChoice(null);setWeightsCurrency("");
     setIntakeRevision(current=>current+1);
     setIntakeDirty(false);setSnapshotPending(false);
     setReviewedOrigin(null);
@@ -697,6 +715,11 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
             const date=event.currentTarget.value;
             if (isIsoDate(date) && date<=maxCutoff) setCutoff(date);
           }} />
+          {!portfolioOrigin && state.portfolioSource!=="demo" && <label className="mt-2 block">{locale==="es"?"Moneda de valoración del portafolio hipotético":"Hypothetical portfolio valuation currency"}
+            <select className="ml-2 min-h-11 rounded border border-line bg-white px-2" id="pfl-reporting-currency" value={weightsCurrency} onChange={event=>setWeightsCurrency(event.currentTarget.value)}>
+              <option value="">{locale==="es"?"Moneda común de las series":"Common series currency"}</option>
+              {Intl.supportedValuesOf("currency").map(code=><option key={code}>{code}</option>)}
+            </select></label>}
           {portfolioOrigin && <p>{locale==="es"?"Valoración de la composición":"Holdings valuation"} · {portfolioOrigin.date}</p>}
           {portfolioOrigin && analysisDate<portfolioOrigin.date && <p>{locale==="es"?"Estimación retrospectiva con la composición valorada posteriormente.":"Retrospective estimate using holdings valued at a later date."}</p>}
           {selectedHistory.latestAvailable && <p>{locale==="es"?"Última observación del archivo":"Latest file observation"} · {selectedHistory.latestAvailable} · {locale==="es"?"Observaciones posteriores excluidas":"Later observations excluded"} · {selectedHistory.excluded}</p>}
@@ -719,9 +742,12 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
           <input type="checkbox" className="mt-1" data-pfl-common-window checked={usingWindow} onChange={event=>setWindowChoice(event.currentTarget.checked ? windowKey : null)}/>
           <span>{locale==="es"?"Usar el intervalo común para comportamiento, riesgo y trayectoria":"Use the common interval for behaviour, risk and path"} · {offeredWindow.start} → {offeredWindow.end}<br/>
           {locale==="es"?"Valoraciones fuera de los límites":"Valuations outside the boundaries"} · {offeredWindow.boundaryRows}. {locale==="es"?"Se conservan los huecos interiores. El replay mantiene su ventana original.":"Internal gaps are retained. Replay keeps its original window."}</span></label>}
-        {state.portfolioSource!=="demo" && <HistorySeriesImport key={"guided-history-"+seriesFormRevision} locale={locale}
-          holdings={allIds.map(asset=>({asset,identity:positions.get(asset)}))}
-          linked={loadedIds} supplied={sourceKeys} analysisDate={analysisDate} reportingCurrency={portfolioOrigin?.reporting_currency} onImport={addSourceSeries} nativeSourceFor={nativeSourceFor}/>}
+        {state.portfolioSource!=="demo" && <HistorySeriesImport key={"guided-history-"+seriesFormRevision+"-"+reportingCurrency} locale={locale}
+          holdings={allIds.map(asset=>{
+            const matched=activeBySeries.get(matches.get(asset)??"");
+            return {asset,identity:positions.get(asset),quoteCurrency:matched?.identity.quote_currency || (matched?.publicSource ? matched.rows[0].currency : undefined)};
+          })}
+          linked={loadedIds} supplied={sourceKeys} analysisDate={analysisDate} reportingCurrency={reportingCurrency} onImport={addSourceSeries} nativeSourceFor={nativeSourceFor}/>}
         <label htmlFor="pfl-history" className="block text-sm font-semibold">{t.addHistory}</label><input className="block min-h-11 w-full min-w-0 text-sm file:mr-2 file:min-h-11 file:rounded file:border-0 file:bg-petrol file:px-3 file:text-white" id="pfl-history" type="file" accept=".csv,.json,text/csv,application/json" aria-describedby="pfl-history-help" onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ""; }} /><p id="pfl-history-help" className="text-sm leading-6 text-muted">
           {locale==="es" ? "Abre un paquete local PFL listo para usar o importa un CSV avanzado." : "Open a ready-to-use local PFL history pack or import an advanced CSV."} {t.historyHint}
         </p><p className="text-sm leading-6">{t.historyLimit}</p><p className="text-sm leading-6">{t.calendarHelp}</p><p className="text-sm leading-6">{t.inputLimits}</p><div role="status" className="text-sm leading-6">{state.loading ? t.loading : state.historyNotice ? t[state.historyNotice] : ""}</div>{state.loading && <button className={button} type="button" onClick={() => { invalidateRead(); dispatch({ type: "cancel-import" }); }}>{t.cancelImport}</button>}{state.importError && <div role="alert" className="rounded border border-red-300 p-3 text-sm text-red-800"><p>{t.importRejected}</p><p>{state.importError.row ? `${t.line} ${state.importError.row} · ` : ""}{state.importError.field ? `${state.importError.field} · ` : ""}{t.invalidCsv[state.importError.code]}</p></div>}

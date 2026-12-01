@@ -709,6 +709,14 @@ export async function publicHistory(page, {origin, capturePrefix, exportCsv}) {
   assert.deepEqual([...evidence.public_listings].sort(), ['GLD','TLT']);
   assert.ok(evidence.attribution.every(a => a.publisher && a.edition && /^https:\/\/etfiq\.com\/funds\//.test(a.url)));
   await page.locator('[data-pfl-module="history-import"]').press('Enter');
+  const reporting = page.locator('#pfl-reporting-currency');
+  await reporting.selectOption('EUR');
+  assert.equal(Number(await section.locator('[data-pfl-covered-capital]').getAttribute('data-pfl-covered-capital')),0);
+  await page.locator('[data-pfl-module="risk"]').press('Enter');
+  assert.equal(await risk.count(),0,'a USD series was interpreted as EUR in hypothetical mode');
+  await page.locator('[data-pfl-module="history-import"]').press('Enter');
+  await reporting.selectOption('');
+  assert.equal(Number(await section.locator('[data-pfl-covered-capital]').getAttribute('data-pfl-covered-capital')),1);
   const audit = await auditPanel(page, 'public-market-history');
   if (capturePrefix) await page.locator('#history-import').screenshot({path:capturePrefix + '-public-history.png'});
   await cutoff.fill('2026-11-30');

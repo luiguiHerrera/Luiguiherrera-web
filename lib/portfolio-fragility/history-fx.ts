@@ -50,7 +50,7 @@ export function translateHistory(
   if (/\b(?:currency[- ]hedged (?:index|return|share class)|(?:usd|eur|gbp|chf|jpy)[- ]hedged (?:index|return|share class)|(?:clase|indice|retorno) (?:cubiert[oa]|con cobertura)|(?:single|constant|current|latest) (?:spot |fx |exchange )?rate (?:for|across) (?:all|the full)|(?:tipo|cambio) (?:actual|constante) (?:para|en) tod)/.test(methodText)) fail("fx");
   const evidence:FxEvidence={profile:"pfl-local-currency-translation/1",method:mode==="rates"?"MATCHED_INSTANT":"PROVIDER_TRANSLATED",
     from:quote,to:report,source:source.trim(),methodology:methodology.trim(),acquired,authorization:"USER_CONFIRMED_LOCAL_USE",
-    direction:"PROVIDER_DECLARED",synthetic:declaration.synthetic || undefined};
+    direction:"PROVIDER_DECLARED",synthetic:declaration.synthetic || /synthetic|sint[eé]tic/i.test(source+" "+methodology) || undefined};
   if (mode==="provider") {
     if (publicClose || declaration.rates || rows.some(row=>row.currency!==report)) fail("fx");
     return {rows:[...rows],evidence};

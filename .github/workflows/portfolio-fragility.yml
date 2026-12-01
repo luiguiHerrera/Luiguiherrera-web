@@ -149,6 +149,8 @@ jobs:
           node_modules/.bin/tsc --noEmit --incremental false
           npm audit --audit-level=high --json > "$PFL_REPORT_DIR/npm-audit.json"
           npm audit --omit=dev --audit-level=high --json > "$PFL_REPORT_DIR/npm-audit-production.json"
+      - name: Check the offline IBKR acceptance sheet in both languages
+        run: node scripts/pfl-ibkr-worksheet-check.mjs
       - name: Run Playwright and axe-core
         run: |
           mkdir -p "$PFL_REPORT_DIR"
@@ -158,7 +160,6 @@ jobs:
             sleep 1
           done
           node scripts/portfolio-fragility-browser.mjs
-          node scripts/pfl-ibkr-worksheet-check.mjs
       - name: Lighthouse desktop and mobile
         if: ${{ !cancelled() && matrix.browser == 'chromium' }}
         run: |

@@ -4,7 +4,7 @@ import test from "node:test";
 import { analyzePortfolioForDisplay } from "./analysis-view.ts";
 import { decodePublicHistory, PUBLIC_PACK_URL } from "./public-history.ts";
 import { collectLocalSeries, type SeriesEntry } from "./history-series.ts";
-import { historySourceOptions, mergeHistorySources, mixedHistoryNature, registryCoverage, removeHistorySource, selectHistorySource, sharedHistoryHorizon } from "./history-registry.ts";
+import { historySourceOptions, mergeHistorySources, mixedHistoryNature, registryCoverage, registryPositionMatch, removeHistorySource, selectHistorySource, sharedHistoryHorizon } from "./history-registry.ts";
 import { MAX_HISTORY_BYTES, MAX_HISTORY_ROWS } from "./demo-data.ts";
 import { evidenceAtCutoff, localVintageAtCutoff } from "./history-admission.ts";
 
@@ -183,4 +183,26 @@ test("the same source bytes can give two different explicitly interpreted date g
   const alternate=selectHistorySource(merged,"AAPL",merged.registry![1].id);
   assert.equal(alternate.rows[0].date,"2026-01-02");
   assert.equal(alternate.receipt?.sha256,first.receipt?.sha256);
+});
+
+test("position matching respects the guided declaration, explicit advanced aliases and the authenticated public listing",async()=>{
+  const unsupported={provider:"IBKR",providerId:"",conid:"",isin:"",ticker:"OTHER",exchange:"",assetClass:"Stock",multiplier:"1",currency:"USD"};
+  const aapl=(await privateHistory(table,{isin:"",exchange:""}));
+  const guided=historySourceOptions(aapl)[0];
+  assert.equal(registryPositionMatch("AAPL",undefined,guided),true);
+  assert.equal(registryPositionMatch("OTHER",unsupported,guided),false);
+  assert.equal(registryPositionMatch("OTHER",undefined,guided),false);
+  // A local holder of an opaque advanced series can explicitly match it with corroborating or
+  // incomplete identity fields. A conflicting ISIN or native currency always blocks that choice.
+  const advanced={...aapl,name:"ETFIQ.csv",receipt:{...aapl.receipt!,inputs:aapl.receipt!.inputs!.map(input=>({...input,scope:undefined}))}};
+  advanced.receipt.identities={AAPL:{isin:entry.isin,exchange:entry.exchange,quote_currency:"USD"}};
+  const item=historySourceOptions(advanced)[0];
+  assert.equal(item.publicSource,undefined);
+  assert.equal(registryPositionMatch("IBKR.100",{...unsupported,conid:"100",isin:entry.isin,exchange:entry.exchange,ticker:"AAPL"},item),true);
+  assert.equal(registryPositionMatch("AAPL",{...unsupported,isin:"US78462F1030"},item),false);
+  assert.equal(registryPositionMatch("AAPL",{...unsupported,currency:"EUR"},item),false);
+  const original=historySourceOptions(await publicHistory()).find(source=>source.asset==="SPY")!;
+  assert.equal(registryPositionMatch("OTHER",unsupported,original),false);
+  assert.equal(registryPositionMatch("IBKR.100",{...unsupported,ticker:"SPY",conid:"100",isin:original.identity.isin!,exchange:"NYSE Arca"},original),true);
+  assert.equal(registryPositionMatch("SPY",undefined,original),true);
 });

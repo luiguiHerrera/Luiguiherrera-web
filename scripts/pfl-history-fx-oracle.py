@@ -56,6 +56,7 @@ def run():
     peak_abs = [D(0),D(0)]
     peak_norm = [D(0),D(0)]
     errors = 0
+    level_at_peak = D(0)
     for (quote, report, field, levels, rates), (direction, actual_levels, actual_returns) in zip(corpus, observed):
         direct = field == f"{report}_per_{quote}"
         assert direction == ("MULTIPLY" if direct else "DIVIDE")
@@ -71,6 +72,8 @@ def run():
             for e, a in zip(expected, actual):
                 absolute = abs(a-e)
                 normalized = absolute/(abs(e) if k==0 else max(D(1),abs(e)))
+                if k==0 and absolute>peak_abs[0]:
+                    level_at_peak=e
                 peak_abs[k] = max(peak_abs[k],absolute)
                 peak_norm[k] = max(peak_norm[k],normalized)
                 errors += normalized > TOLERANCE
@@ -78,7 +81,7 @@ def run():
             "levels":len(corpus)*4,"returns":len(corpus)*3,"corpusSha256":hashlib.sha256(raw).hexdigest(),
             "oracle":"Python Decimal (80 digits)","levelRelativeTolerance":str(TOLERANCE),
             "returnAbsoluteToleranceForMagnitudeBelowOne":str(TOLERANCE),
-            "maxLevelAbsoluteError":str(peak_abs[0]),"maxLevelRelativeError":str(peak_norm[0]),
+            "maxLevelAbsoluteError":str(peak_abs[0]),"expectedLevelAtMaxAbsoluteError":str(level_at_peak),"maxLevelRelativeError":str(peak_norm[0]),
             "maxReturnAbsoluteError":str(peak_abs[1]),"divergences":errors}
 
 if __name__=="__main__":

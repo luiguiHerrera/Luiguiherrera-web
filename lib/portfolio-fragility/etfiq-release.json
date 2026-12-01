@@ -16,5 +16,10 @@
   ],
   "underReview": [
     "QQQ"
-  ]
+  ],
+  "spyWindowReturnsChecked": 730,
+  "qqqIssuerCloses": {
+    "compared": 28,
+    "agree": 27
+  }
 }

@@ -1305,7 +1305,7 @@ jobs:
           if ! git cat-file -e "$base^{commit}" 2>/dev/null; then
             base="$(git merge-base HEAD origin/main)"
           fi
-          paths=(components/portfolio-fragility lib/portfolio-fragility 'scripts/portfolio-fragility-*' '.github/workflows/portfolio-fragility.yml')
+          paths=(components/portfolio-fragility lib/portfolio-fragility public/pfl 'scripts/portfolio-fragility-*' 'scripts/pfl-*' 'docs/research/pfl-*' '.github/workflows/portfolio-fragility.yml' '.github/workflows/pfl-etfiq-candidate.yml')
           if git diff --quiet "$base"...HEAD -- "${paths[@]}"; then
             echo 'changed=false' >> "$GITHUB_OUTPUT"
           else

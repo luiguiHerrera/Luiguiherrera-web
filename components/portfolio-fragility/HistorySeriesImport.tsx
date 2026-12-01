@@ -71,7 +71,7 @@ const copy = {
 } as const;
 const field = "block min-h-11 w-full min-w-0 rounded border border-line bg-white px-2 py-1 text-base";
 type Submit = (entry:SeriesEntry,file:File | string)=>Promise<boolean>;
-type Props = {locale:Locale; holdings:{asset:string; identity?:InstrumentIdentity}[]; linked:string[]; supplied:string[]; onImport:Submit; reportingCurrency?:string;analysisDate:string;nativeSourceFor?:(asset:string)=>NativeSelection|undefined};
+type Props = {locale:Locale; holdings:{asset:string; identity?:InstrumentIdentity;quoteCurrency?:string}[]; linked:string[]; supplied:string[]; onImport:Submit; reportingCurrency?:string;analysisDate:string;nativeSourceFor?:(asset:string)=>NativeSelection|undefined};
 
 export function HistorySeriesImport({locale,holdings,linked,supplied,onImport,reportingCurrency,analysisDate,nativeSourceFor}:Props) {
   const t=copy[locale];
@@ -98,7 +98,7 @@ export function HistorySeriesImport({locale,holdings,linked,supplied,onImport,re
       <label className="block font-semibold">{t.position}<select className={field} id="pfl-series-position" value={holding.asset} onChange={e=>setChosen(e.target.value)}>
         {selectable.map(h=><option key={h.asset}>{h.asset}</option>)}</select></label>
       <p className="py-2">{[holding.identity?.ticker,holding.identity?.isin,holding.identity?.exchange,holding.identity?.currency].filter(Boolean).join(" · ")}</p>
-      <SeriesForm key={holding.asset} locale={locale} asset={holding.asset} currency={holding.identity?.currency || holding.asset.match(/^CASH\.([A-Z]{3})$/)?.[1] || ""} reporting={reportingCurrency || ""} nativeSelection={nativeSourceFor?.(holding.asset)} onImport={onImport}/>
+      <SeriesForm key={[holding.asset,holding.identity?.currency || holding.quoteCurrency || "",reportingCurrency || ""].join("|")} locale={locale} asset={holding.asset} currency={holding.identity?.currency || holding.quoteCurrency || holding.asset.match(/^CASH\.([A-Z]{3})$/)?.[1] || ""} reporting={reportingCurrency || ""} nativeSelection={nativeSourceFor?.(holding.asset)} onImport={onImport}/>
     </details>}
   </section>;
 }

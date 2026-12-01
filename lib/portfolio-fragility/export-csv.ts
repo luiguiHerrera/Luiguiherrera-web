@@ -45,7 +45,6 @@ export function contextualCsv(name: string, columns: readonly string[], rows: re
   const metadata: Record<string, Cell> = {
     pfl_row_type: null,
     pfl_data_nature: context.nature,
-    pfl_portfolio_nature: context.portfolioNature ?? null,
     pfl_module: context.module,
     pfl_table: name,
     pfl_generated_utc: generatedAt,
@@ -71,6 +70,7 @@ export function contextualCsv(name: string, columns: readonly string[], rows: re
     pfl_experiment: contextCell(context.experiment),
     pfl_replay: contextCell(context.replay),
     pfl_limitations: contextCell(context.limitations),
+    pfl_portfolio_nature: context.portfolioNature ?? (context.nature === "WEIGHTS_ONLY" ? "WEIGHTS_ONLY" : null),
   };
   const contextual = Object.values(metadata).slice(1).map(csvField).join(",");
   const row = (cells: readonly Cell[], kind: string) => cells.map(csvField).join(",") + "," + csvField(kind) + "," + contextual;

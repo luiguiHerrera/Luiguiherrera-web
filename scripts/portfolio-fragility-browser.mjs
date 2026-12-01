@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { activateSource, financialHistoryJourneys } from "./portfolio-fragility-browser-history.mjs";
+import { publicFxJourney } from "./portfolio-fragility-browser-public-fx.mjs";
+import { activateSource, financialHistoryJourneys, historyCanaries } from "./portfolio-fragility-browser-history.mjs";
 import {
   auditPanel, brokerGates, classReconciliation, yenValuations, guidedSource, publicHistory, uniqueHistoryForms, exerciseGeneric, exerciseSimple, exerciseInterrupted, exerciseCatalog, exerciseOpening,
   fillFields, manualLayout, observePrivacy, persistence, verifyPrivacyProbes, privateAccount, privateStatement, privateSourceReference, privateIndexValue, records, statement,
@@ -137,7 +138,7 @@ async function testIntake(page, locale, width, captures, outputPrefix) {
   const table = page.locator('[data-pfl-table="pfl-composition"]');
   assert.equal(await table.locator("tbody tr").first().locator("td").first().getAttribute("data-pfl-raw"), "80");
   const fileResult = await exportCsv(page, table, "pfl-composition", synthetic);
-  assert.match(fileResult, synthetic ? /"SYNTHETIC","COMPOSITION"/ : /"USER_LOCAL","COMPOSITION"/);
+  assert.ok(records(fileResult).every(row=>row.pfl_module==="COMPOSITION" && row.pfl_data_nature===(synthetic?"SYNTHETIC":"USER_LOCAL")));
   assert.match(fileResult, /IBKR/);
   assert.match(fileResult, /2026-11-27/);
   assert.match(fileResult, /19283746/, "broker identifier absent from composition export");
@@ -217,7 +218,7 @@ async function testIntake(page, locale, width, captures, outputPrefix) {
 async function run(page, engine, width, locale) {
   const captures = engine === "chromium" && [1440, 768, 390].includes(width);
   const runtime = [];
-  const privacy = await observePrivacy(page,[marker,privateAccount,privateStatement,privateSourceReference,privateIndexValue],origin);
+  const privacy = await observePrivacy(page,[marker,privateAccount,privateStatement,privateSourceReference,privateIndexValue,...historyCanaries],origin);
   page.on("pageerror", (error) => runtime.push(error.message));
   page.on("console", (message) => {
     if (message.type() === "error" && !message.text().startsWith("Failed to load resource:")) runtime.push(message.text());
@@ -247,7 +248,7 @@ async function run(page, engine, width, locale) {
   await track.hover();
   assert.match(await track.getByRole("tooltip").innerText(), /60/);
   const localCsv = await exportCsv(page, composition, "pfl-composition");
-  assert.match(localCsv, /"WEIGHTS_ONLY","COMPOSITION"/);
+  assert.ok(records(localCsv).every(row=>row.pfl_data_nature==="WEIGHTS_ONLY" && row.pfl_module==="COMPOSITION"));
   assert.match(localCsv, new RegExp(`"CASH",40,[^\\r\\n]+\\r?\\n"${marker}",60,`));
 
   await module(page, "history-import");
@@ -470,6 +471,7 @@ async function run(page, engine, width, locale) {
   await click(page, /End session and erase data|Finalizar sesión y borrar datos/i);
   assert.equal(await page.locator('[data-pfl-public-vintage]').count(), 0);
   reports.push(...await financialHistoryJourneys(page,{locale,exportCsv,capturePrefix:captures ? `${output}/${locale}-${width}` : null}));
+  if(width===390) reports.push(await publicFxJourney(page,{exportCsv,capturePrefix:captures ? `${output}/${locale}-${width}` : null}));
   assert.deepEqual(await persistence(page.context(),page),baselineStorage, "portfolio state persisted during financial input");
   assert.deepEqual(privacy, []);
   assert.deepEqual(runtime, []);

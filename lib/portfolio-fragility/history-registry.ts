@@ -1,6 +1,7 @@
 import { HistoryImportError, MAX_HISTORY_BYTES, MAX_HISTORY_ROWS } from "./demo-data.ts";
 import { neumaierSum, type Analysis, type HistoryObservation } from "./engine.ts";
-import type { HistoryInputEvidence, LocalReceipt, PublicSeriesSource, SeriesIdentities } from "./history-admission.ts";
+import { identityConflict, publicListingMatch, type HistoryInputEvidence, type LocalReceipt, type PublicSeriesSource, type SeriesIdentities } from "./history-admission.ts";
+import type { InstrumentIdentity } from "./broker-types.ts";
 import { MAX_POSITIONS } from "./holdings-input.ts";
 import type { HistoryDataset } from "./session.ts";
 
@@ -22,6 +23,15 @@ export type HistoryRegistryEntry = {
   limitations: readonly string[];
   synthetic: boolean;
 };
+
+/** Candidate eligibility only. An advanced file may name an opaque series that needs manual matching. */
+export function registryPositionMatch(asset: string, position: InstrumentIdentity | undefined, entry: HistoryRegistryEntry) {
+  if (entry.publicSource) {
+    return publicListingMatch(asset, position, entry.asset, entry.identity, entry.identity.quote_currency || entry.rows[0].currency);
+  }
+  if (entry.inputs.some(input => input.scope === "USER_CONFIRMED_INSTRUMENT") && entry.asset !== asset) return false;
+  return !identityConflict(position, entry.identity);
+}
 
 // Retained alternatives count towards the same observation and file budgets as active series.
 const MAX_SOURCE_ENTRIES = MAX_POSITIONS * 4;

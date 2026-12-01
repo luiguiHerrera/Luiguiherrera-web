@@ -88,6 +88,32 @@ export function importSeriesColumns(input: string, entry: SeriesEntry, position?
   return {rows:converted.rows,identity:{...identity,fx:converted.evidence},dateField:header[dateCol],levelField:header[levelCol]};
 }
 
+async function readGuidedInput(bytes:ArrayBuffer,entry:SeriesEntry,position:InstrumentIdentity|undefined) {
+  const selection=entry.publicNative;
+  if (selection) {
+    const {dataset,series}=selection;
+    const receipt=dataset.receipt;
+    const nativePublic=receipt?.publicSource;
+    if (!nativePublic || receipt.sha256!==PUBLIC_PACK_SHA256 || bytes.byteLength || !entry.confirmed ||
+        !entry.fx || entry.fx.mode!=="rates" || !entry.reportingCurrency) fail("evidence");
+    const nativeRows=dataset.rows.filter(row=>row.assetId===series);
+    const listing=receipt.identities[series];
+    if (!nativeRows.length || !publicListingMatch(entry.asset,position,series,listing,nativeRows[0].currency)) fail("identity");
+    const quote=nativeRows[0].currency;
+    const converted=translateHistory(nativeRows,quote,entry.reportingCurrency,entry.fx,entry.decimal,true);
+    const identity:HistoryIdentity={...listing,quote_currency:quote,fx:converted.evidence};
+    return {rows:converted.rows,identity,sha256:receipt.sha256,baseBytes:nativePublic.bytes ?? dataset.byteLength ?? 0,
+      source:nativePublic.publisher,document:nativePublic.license,dateField:"dates",levelField:"tri",
+      declaredAcquisitionDate:nativePublic.acquiredUtc.slice(0,10),nativePublic,
+      limitations:dataset.limitationsByAsset?.[series]};
+  }
+  let input;
+  try { input=new TextDecoder("utf-8",{fatal:true}).decode(bytes); } catch { fail("read"); }
+  return {...importSeriesColumns(input,entry,position),sha256:await sha256Input(bytes),baseBytes:bytes.byteLength,
+    declaredAcquisitionDate:entry.acquired || undefined,source:entry.source.trim(),document:entry.reference.trim(),
+    nativePublic:undefined,limitations:undefined};
+}
+
 // Each digest refers to the original input. Never label reconstructed or concatenated text as a file hash.
 export async function collectLocalSeries(
   previous: HistoryDataset | null, bytes: ArrayBuffer, kind: HistoryInputEvidence["input"], entry: SeriesEntry,
@@ -104,30 +130,9 @@ export async function collectLocalSeries(
   }
   const fxBytes=entry.fx?.rates?.byteLength ?? 0;
   if (priorInputs.reduce((n,r)=>n+r.bytes+(r.fx?.bytes??0),bytes.byteLength+fxBytes)>MAX_HISTORY_BYTES) fail("limit");
-  let rows,identity:HistoryIdentity,dateField,levelField,sha256,baseBytes:number,declaredAcquisitionDate,source,document:string;
-  const original=entry.publicNative?.dataset, series=entry.publicNative?.series;
-  const nativePublic=original?.receipt?.publicSource;
-  if (original && series) {
-    if (!nativePublic || original.receipt?.sha256!==PUBLIC_PACK_SHA256 || bytes.byteLength || !entry.confirmed ||
-        !entry.fx || entry.fx.mode!=="rates" || !entry.reportingCurrency) fail("evidence");
-    const nativeRows=original.rows.filter(row=>row.assetId===series);
-    const listing=original.receipt.identities[series];
-    if (!nativeRows.length || !publicListingMatch(entry.asset,position,series,listing,nativeRows[0].currency)) fail("identity");
-    const native=nativeRows[0].currency;
-    const converted=translateHistory(nativeRows,native,entry.reportingCurrency,entry.fx,entry.decimal,true);
-    rows=converted.rows;
-    identity={...listing,quote_currency:native,fx:converted.evidence};
-    sha256=original.receipt.sha256;
-    baseBytes=nativePublic.bytes ?? 0;
-    declaredAcquisitionDate=nativePublic.acquiredUtc.slice(0,10);
-    source=nativePublic.publisher; document=nativePublic.license; dateField="dates"; levelField="tri";
-  } else {
-    let input;
-    try { input=new TextDecoder("utf-8",{fatal:true}).decode(bytes); } catch { fail("read"); }
-    ({rows,identity,dateField,levelField}=importSeriesColumns(input,entry,position));
-    sha256=await sha256Input(bytes); baseBytes=bytes.byteLength; declaredAcquisitionDate=entry.acquired || undefined;
-    source=entry.source.trim(); document=entry.reference.trim();
-  }
+  const parsed=await readGuidedInput(bytes,entry,position);
+  const {sha256,baseBytes,source,document,dateField,levelField,declaredAcquisitionDate,nativePublic,limitations}=parsed;
+  let {rows,identity}=parsed;
   if (priorRows.length+rows.length>MAX_HISTORY_ROWS || new Set([...priorRows.map(r=>r.assetId),assetKey]).size>MAX_POSITIONS) fail("limit");
   if (priorInputs.some(e=>e.sha256===sha256 || (e.source===source && e.providerId===identity.provider_id))) fail("duplicate");
   if (identity.fx) {
@@ -139,8 +144,8 @@ export async function collectLocalSeries(
   const evidence: HistoryInputEvidence={sha256,bytes:baseBytes,input:nativePublic?"PUBLIC_PACK":kind,importedUtc,assets:[assetKey],source,
     document,providerId:identity.provider_id,dateField,levelField,declaredAcquisitionDate,nativePublic,dateOrder:nativePublic?"ISO":entry.dateOrder,decimal:entry.decimal,cashTermsConfirmed:entry.cashTermsConfirmed || undefined,
     quoteCurrency:identity.quote_currency,inputCurrency:entry.publicNative ? identity.quote_currency : entry.currency.trim().toUpperCase(),
-    reportingCurrency:rows[0].currency,fx:identity.fx,synthetic:entry.synthetic || !!entry.fx?.synthetic,scope:"USER_CONFIRMED_INSTRUMENT"};
+    reportingCurrency:rows[0].currency,fx:identity.fx,synthetic:entry.synthetic || !!identity.fx?.synthetic,scope:"USER_CONFIRMED_INSTRUMENT"};
   const identities: SeriesIdentities=Object.assign(Object.create(null),previous?.receipt?.identities);
   identities[assetKey]=identity;
-  return {rows:[...priorRows,...rows],kind:"local",name,limitationsByAsset:original?.limitationsByAsset && series ? {[series]:original.limitationsByAsset[series] ?? []} : undefined,receipt:{importedUtc,identities,sha256:priorInputs.length || identity.fx?.method==="MATCHED_INSTANT"?null:sha256,inputs:[...priorInputs,evidence]}};
+  return {rows:[...priorRows,...rows],kind:"local",name,limitationsByAsset:limitations ? {[assetKey]:limitations} : undefined,receipt:{importedUtc,identities,sha256:priorInputs.length || identity.fx?.method==="MATCHED_INSTANT"?null:sha256,inputs:[...priorInputs,evidence]}};
 }

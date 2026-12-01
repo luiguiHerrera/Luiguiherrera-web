@@ -1,18 +1,18 @@
 import { useState } from "react";
-import { loadPublicHistory, PUBLIC_PACK_EDITION, PUBLIC_PACK_AVAILABLE_FROM, PUBLIC_PACK_FIRST, PUBLIC_PACK_SESSIONS, PUBLIC_PACK_AVAILABLE, PUBLIC_PACK_REVIEW, PUBLIC_PACK_URL } from "@/lib/portfolio-fragility/public-history";
+import { loadPublicHistory, PUBLIC_PACK_EDITION, PUBLIC_PACK_AVAILABLE_FROM, PUBLIC_PACK_QQQ_ISSUER_CLOSES, PUBLIC_PACK_SPY_CHECKED_RETURNS, PUBLIC_PACK_FIRST, PUBLIC_PACK_SESSIONS, PUBLIC_PACK_AVAILABLE, PUBLIC_PACK_REVIEW, PUBLIC_PACK_URL } from "@/lib/portfolio-fragility/public-history";
 import type { Locale } from "@/lib/portfolio-fragility/format";
 import type { HistoryDataset } from "@/lib/portfolio-fragility/session";
 
 const labels = {
   es: { title:"Históricos de ETF en USD", load:"Usar el paquete público de ETF", pending:"Cargando el paquete…",
     window:`Retorno total al cierre de mercado · ${PUBLIC_PACK_FIRST} → ${PUBLIC_PACK_EDITION} · ${PUBLIC_PACK_SESSIONS} valoraciones por instrumento.`,
-    ready:"Disponibles para análisis", review:"En revisión", check:"Uno de los 28 cierres de QQQ contrastados en la edición de noviembre difiere del emisor. Puedes inspeccionar la serie y los controles por instrumento.",
+    ready:"Disponibles para análisis", review:"En revisión", check:`QQQ sigue en revisión. Cierres que coinciden con el emisor en esta edición: ${PUBLIC_PACK_QQQ_ISSUER_CLOSES?.agree ?? "—"} de ${PUBLIC_PACK_QQQ_ISSUER_CLOSES?.compared ?? "—"}. Retornos de SPY comprobados con las distribuciones del emisor: ${PUBLIC_PACK_SPY_CHECKED_RETURNS}.`,
     last:"Última edición", vintage:`Esta edición se adquirió el ${PUBLIC_PACK_AVAILABLE_FROM}. Para un corte anterior se necesita una edición disponible en esa fecha.`,
     privacy:"Todas las carteras descargan el mismo archivo desde esta web. Puedes combinar los ETF con tus series privadas y elegir qué fuente usar para cada posición.",
     license:"Licencia y atribución", error:"El paquete no se pudo cargar o verificar. Puedes reintentarlo o importar una serie local."},
   en: { title:"US dollar ETF histories", load:"Use the public ETF pack", pending:"Loading the pack…",
     window:`Market-close total return · ${PUBLIC_PACK_FIRST} → ${PUBLIC_PACK_EDITION} · ${PUBLIC_PACK_SESSIONS} valuations per instrument.`,
-    ready:"Available for analysis", review:"Under review", check:"One of 28 QQQ closes checked in the November edition differs from the issuer. The series and individual instrument checks are available for inspection.",
+    ready:"Available for analysis", review:"Under review", check:`QQQ remains under review. Closes matching the issuer in this edition: ${PUBLIC_PACK_QQQ_ISSUER_CLOSES?.agree ?? "—"} of ${PUBLIC_PACK_QQQ_ISSUER_CLOSES?.compared ?? "—"}. SPY returns checked against issuer distributions: ${PUBLIC_PACK_SPY_CHECKED_RETURNS}.`,
     last:"Latest edition", vintage:`Acquired ${PUBLIC_PACK_AVAILABLE_FROM}. Earlier analysis dates require a vintage available by that date.`,
     privacy:"Every portfolio downloads the same file from this website. You can combine the ETFs with private series and choose a source for each holding.",
     license:"Licence and attribution", error:"The pack could not be loaded or verified. Retry or import a local series."},

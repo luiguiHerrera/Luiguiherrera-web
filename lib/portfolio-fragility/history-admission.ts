@@ -19,9 +19,11 @@ export function publicVintageEligible(source:PublicSeriesSource, analysisDate:st
   return isIsoDate(availableSince) && isIsoDate(source.edition) && isIsoDate(analysisDate) && availableSince<=analysisDate && source.edition<=analysisDate;
 }
 
+const venue=(s:string)=>({ARCA:"ARCX","NYSE ARCA":"ARCX",NASDAQ:"XNAS"}[s.toUpperCase()] ?? s.toUpperCase());
+
 export function publicListingMatch(asset:string, position:InstrumentIdentity | undefined, series:string, listed:HistoryIdentity | undefined, currency:string) {
   if (!listed?.isin || !listed.exchange || !currency) return false;
-  const venue=(s:string)=>({ARCA:"ARCX","NYSE ARCA":"ARCX",NASDAQ:"XNAS"}[s.toUpperCase()] ?? s.toUpperCase());
+
   if (!position) return asset===series || asset===listed.isin;
   if (position.currency && position.currency.toUpperCase()!==currency) return false;
   if (position.multiplier && Number(position.multiplier)!==1) return false;
@@ -121,7 +123,7 @@ export function identityConflict(position: InstrumentIdentity | undefined, serie
   if (!position || !series) return false;
   return !!((position.currency && series.quote_currency && position.currency.toUpperCase()!==series.quote_currency) || (position.isin && series.isin && position.isin!==series.isin) ||
     (position.conid && series.conid && position.conid!==series.conid) ||
-    (position.exchange && series.exchange && position.exchange.toUpperCase()!==series.exchange.toUpperCase()));
+    (position.exchange && series.exchange && venue(position.exchange)!==venue(series.exchange)));
 }
 
 /** The frozen engine receives only levels denominated in the reporting currency.
@@ -158,7 +160,7 @@ export function unambiguousLinks(
     if (!id) continue;
     const matches=Object.entries(seriesIdentities).filter(([key,s])=>
       (s.quote_currency ?? sources.get(key))===id.currency && !identityConflict(id,s) &&
-      ((s.conid && s.conid===id.conid) || (s.isin && s.isin===id.isin && s.exchange && s.exchange===id.exchange)));
+      ((s.conid && s.conid===id.conid) || (s.isin && s.isin===id.isin && s.exchange && !!id.exchange && venue(s.exchange)===venue(id.exchange))));
     if (matches.length===1) links.set(asset,matches[0][0]);
   }
   const occurrences=new Map<string,number>();

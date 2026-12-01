@@ -14,6 +14,8 @@ export const PUBLIC_PACK_REVIEW: readonly string[] = release.underReview;
 export const PUBLIC_PACK_AVAILABLE_FROM = release.acquiredUtc.slice(0, 10);
 export const PUBLIC_PACK_FIRST = release.first;
 export const PUBLIC_PACK_SESSIONS = release.sessions;
+export const PUBLIC_PACK_SPY_CHECKED_RETURNS = release.spyWindowReturnsChecked;
+export const PUBLIC_PACK_QQQ_ISSUER_CLOSES = release.qqqIssuerCloses;
 const LICENSE = "https://etfiq.com/license/";
 const MAX_BYTES = 200_000;
 type PackSeries = {
@@ -56,7 +58,9 @@ export async function decodePublicHistory(bytes: ArrayBuffer, importedUtc: strin
     pack.dates.forEach((date,i) => rows.push({assetId:series.ticker, date, value:series.tri[i], currency:series.currency,
       returnBasis:"TOTAL_RETURN", source, provenance, frequency:"DAILY", calendar:"WEEKDAYS", closedDates:pack.closedDates}));
   }
-  requireField(rows.length > 0);
+  requireField(rows.length > 0 && pack.series.length === new Set(pack.series.map(s => s.ticker)).size);
+  requireField(Object.keys(receipt.identities).sort().join() === [...release.admitted].sort().join() &&
+    pack.series.filter(s => !receipt.identities[s.ticker]).map(s => s.ticker).sort().join() === [...release.underReview].sort().join());
   return { kind:"local", rows, byteLength:bytes.byteLength, limitationsByAsset:Object.fromEntries(pack.series.map(s => [s.ticker, s.limitations])), name:`ETFIQ · ${pack.edition}`, receipt };
 }
 

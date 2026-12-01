@@ -7,6 +7,8 @@ import { auditPanel, privateAccount, privateSourceReference, records, statement 
 // Generated AAPL levels here are a fixture, never evidence of AAPL coverage or market performance.
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const file = (name, contents) => ({name, mimeType:'text/csv', buffer:Buffer.from(contents)});
+// Distinct values instrument the full private history filename and FX rows, even in a lone GET query.
+export const historyCanaries = ['private-history-6d3caf', '0.871234567893', String(1/0.871234567893)];
 const riskTable = '[data-pfl-table="pfl-risk-contributions"]';
 const moduleControl = (page, id) => page.locator(`[data-pfl-module="${id}"]`).press('Enter');
 function closeTo(value, expected, label) {
@@ -18,7 +20,7 @@ function volatility(levels) {
   const mean = returns.reduce((a,b)=>a+b)/returns.length;
   return 100 * Math.sqrt(252*returns.reduce((sum,r)=>sum+(r-mean)**2,0)/(returns.length-1));
 }
-async function snapshot(page, text, name) {
+export async function snapshot(page, text, name) {
   await page.locator('[data-pfl-entry-mode="broker"]').click();
   const intake = page.locator('[data-pfl-intake="broker"]');
   await intake.locator('input[type="file"]').setInputFiles(file(name,text));
@@ -28,7 +30,7 @@ async function snapshot(page, text, name) {
   await page.getByRole('button',{name:/Analyze shown weights|Analizar.*pesos/i}).press('Enter');
   await page.locator('#history-import').waitFor();
 }
-async function end(page) {
+export async function end(page) {
   page.once('dialog',dialog=>dialog.accept());
   await page.getByRole('button',{name:/End session and erase data|Finalizar sesión y borrar datos/i}).click();
   assert.equal(await page.locator('[data-pfl-intake], [data-pfl-registry-row], [data-pfl-guided-history]').count(),0);
@@ -44,7 +46,7 @@ async function guided(page, ticker, assetLevels, source, acquired, closures) {
   if (closures) await panel.locator('#pfl-series-closures').fill(closures.join(','));
   await panel.locator('#pfl-series-confirm').check();
   const contents = ['Date,Total Return Index',...assetLevels.map(([d,v])=>d+','+v)].join('\n');
-  await panel.locator('#pfl-series-file').setInputFiles(file('private-source.csv', contents));
+  await panel.locator('#pfl-series-file').setInputFiles(file(historyCanaries[0]+'.csv', contents));
   if (acquired) {
     const date=panel.locator('#pfl-series-acquired');
     if (!await date.isVisible()) await date.locator('xpath=ancestor::details[1]/summary').press('Enter');
@@ -62,12 +64,12 @@ export async function activateSource(page, ticker, label) {
   await control.selectOption(value);
   return value;
 }
-async function applyMap(page, pairs) {
+export async function applyMap(page, pairs) {
   for(const [ticker,series] of pairs) await page.locator(`[data-pfl-history-map="${ticker}"]`).selectOption(series);
   const apply=page.locator('#pfl-accept-history-mapping');
   if(await apply.isEnabled()) await apply.press('Enter');
 }
-async function covered(page, expected) {
+export async function covered(page, expected) {
   const el=page.locator('[data-pfl-covered-capital]');
   await el.waitFor();
   closeTo(Number(await el.getAttribute('data-pfl-covered-capital')),expected,'covered capital');
@@ -84,7 +86,7 @@ export async function financialHistoryJourneys(page,{locale,exportCsv,capturePre
     if(![0,6].includes(dt.getUTCDay())) days.push(dt.toISOString().slice(0,10));
   }
   const native=days.map((d,i)=>[d, 100+i/7+(i%3)*0.4]);
-  const fx=days.map((d,i)=>0.87+(i%6)/1000);
+  const fx=days.map((d,i)=>i===0?Number(historyCanaries[1]):0.87+(i%6)/1000);
   const sample=await guided(page,'SPY',native,'Local-FX-QA',null);
   await sample.panel.locator('#pfl-series-fx-mode').selectOption('rates');
   await sample.panel.locator('#pfl-series-acquired').fill('2026-11-25');
@@ -114,6 +116,25 @@ export async function financialHistoryJourneys(page,{locale,exportCsv,capturePre
   audits.push(await auditPanel(page,'historical-fx-risk'));
   if(capturePrefix) {await page.locator('#risk').screenshot({path:capturePrefix+'-historical-fx-risk.png'});await writeFile(capturePrefix+'-historical-fx-SYNTHETIC.csv',translatedCsv);}
   await moduleControl(page,'history-import');
+  const converted=native.map(([d,v],i)=>[d,v*fx[i]]);
+  const provider=await guided(page,'SPY',converted,'Already in EUR',null);
+  await provider.panel.locator('#pfl-series-fx-mode').selectOption('provider');
+  assert.equal(await provider.panel.locator('#pfl-series-quote-currency').inputValue(),'USD');
+  assert.equal(await provider.panel.locator('#pfl-series-currency').inputValue(),'EUR');
+  await provider.panel.locator('#pfl-series-fx-source').fill('Provider conversion QA');
+  await provider.panel.locator('#pfl-series-fx-reference').fill('Provider documentation: unhedged SPY translated using simultaneous closes');
+  await provider.panel.locator('#pfl-series-fx-acquired').fill('2026-11-26');
+  await provider.panel.locator('#pfl-series-fx-confirm').check();
+  await provider.panel.locator('#pfl-series-synthetic').check();
+  await provider.apply.press('Enter');
+  await provider.panel.locator('[data-pfl-guided-status="saved"]').waitFor();
+  await activateSource(page,'SPY','Already in EUR');
+  await applyMap(page,[['SPY','SPY']]);
+  await moduleControl(page,'risk');
+  const supplied=records(await exportCsv(page,risk,'pfl-risk-contributions',true)).find(row=>Object.values(row)[0]==='SPY');
+  closeTo(Number(Object.values(supplied)[2]),volatility(converted.map(([,v])=>v)),'provider-translated EUR annual volatility');
+  assert.match(supplied.pfl_series_evidence,/Provider conversion QA/);
+  await moduleControl(page,'history-import');
   await page.locator('#pfl-analysis-date').fill('2026-11-25');
   await moduleControl(page,'risk');
   assert.equal(await risk.count(),0,'later FX vintage remained active after a retrospective cutoff');
@@ -139,7 +160,23 @@ export async function financialHistoryJourneys(page,{locale,exportCsv,capturePre
   await first.panel.locator('[data-pfl-guided-status="saved"]').waitFor();
   await applyMap(page,[['AAPL','AAPL']]);
   await covered(page,1);
-  if(capturePrefix) await page.locator('[data-pfl-registry-summary]').screenshot({path:capturePrefix+'-mixed-source-coverage.png'});
+  const registry=page.locator('[data-pfl-registry-summary]');
+  const registryCsv=await exportCsv(page,registry,'pfl-history-registry');
+  const coverageRows=records(registryCsv);
+  assert.deepEqual(coverageRows.map(row=>row.position).sort(),['AAPL','GLD','SPY']);
+  const weights={AAPL:0.2,GLD:0.3,SPY:0.5};
+  for(const row of coverageRows) {
+    assert.equal(Number(row.weight_fraction),weights[row.position]);
+    assert.equal(Number(row.admitted_valuations),pack.dates.length);
+    assert.equal(row.first_admitted,pack.dates[0]);
+    assert.equal(row.last_admitted,pack.dates.at(-1));
+    const visible=await registry.locator(`[data-pfl-registry-row="${row.position}"]`).innerText();
+    assert.ok(visible.includes(row.first_admitted) && visible.includes(row.last_admitted) && visible.includes(row.state));
+  }
+  if(capturePrefix) {
+    await registry.screenshot({path:capturePrefix+'-mixed-source-coverage.png'});
+    await writeFile(capturePrefix+'-mixed-source-coverage-TEST-FIXTURE.csv',registryCsv);
+  }
   audits.push(await auditPanel(page,'public-and-private-coverage'));
   await moduleControl(page,'risk');
   const mixed=await exportCsv(page,risk,'pfl-risk-contributions');

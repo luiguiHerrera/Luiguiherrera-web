@@ -1,5 +1,5 @@
 "use client";
-import { useContext } from "react";
+import { useContext, useRef } from "react";
 import { ExportScope } from "./LabVisuals";
 import { downloadLocalCsv } from "./download-local-csv";
 import type { InstrumentIdentity } from "@/lib/portfolio-fragility/broker-types";
@@ -19,11 +19,19 @@ const selectStyle="min-h-11 w-full min-w-0 max-w-full rounded border border-line
 const actionStyle="min-h-11 rounded px-2 text-sm text-petrol underline";
 function sourceLabel(entry:HistoryRegistryEntry) {
   const name=entry.publicSource?.publisher ?? (entry.inputs[0]?.scope ? entry.inputs[0]?.source : entry.inputName) ?? entry.source;
-  return [name,entry.rows[0].currency,entry.identity.fx ? "FX" : "",entry.acquiredDate,entry.id].filter(Boolean).join(" · ");
+  const fingerprint=(entry.identity.fx?.sha256 || entry.sha256).slice(0,8);
+  return [name,entry.rows[0].currency,entry.identity.fx?.source,entry.acquiredDate,fingerprint].filter(Boolean).join(" · ");
 }
 export function HistoryRegistryPanel({locale,coverage,entries,positions,links,drafts,confirmed,selectable,issues,currency,onMatch,onConfirm,onSource,f}:Props) {
   const es=locale==="es";
   const exportContext=useContext(ExportScope);
+  const library=useRef<HTMLDetailsElement>(null);
+  const controls=useRef(new Map<string,HTMLSelectElement>());
+  function inspectSources(key:string) {
+    if (!library.current) return;
+    library.current.open=true;
+    controls.current.get(key)?.focus();
+  }
   const active=new Map(entries.filter(item=>item.active).map(item=>[item.asset,item]));
   const keys=[...active.keys()];
   const used=[...drafts.values()];
@@ -63,6 +71,8 @@ export function HistoryRegistryPanel({locale,coverage,entries,positions,links,dr
         const linked=links.get(asset);
         const selected=linked ? active.get(linked) : undefined;
         const nominal=linked===nominalSelection;
+        const candidateKey=linked ?? drafts.get(asset) ?? asset;
+        const versions=entries.filter(item=>item.asset===candidateKey).length;
         return <tr key={asset} data-pfl-registry-row={asset}>
           <th scope="row" className="p-2">{asset}{position?.isin && <span className="block font-normal">{position.isin}</span>}</th>
           <td className="p-2">{f.visiblePct(weight)}</td><td className="p-2">{selected ? sourceLabel(selected) : nominal ? (es?"Efectivo nominal":"Nominal cash") : "—"}</td>
@@ -72,7 +82,9 @@ export function HistoryRegistryPanel({locale,coverage,entries,positions,links,dr
             <option value="">{es?"Sin correspondencia":"No match"}</option>
             {keys.map(key=><option key={key} value={key} disabled={!selectable.get(asset)?.has(key)}>{[key,active.get(key)?.identity.isin,active.get(key)?.identity.exchange].filter(Boolean).join(" · ")}</option>)}
             {asset==="CASH."+currency && <option value={nominalSelection}>{es?"Asumir efectivo nominal sin remuneración":"Assume nominal unremunerated cash"} · {currency}</option>}
-          </select>}</td></tr>;
+          </select>}
+            {versions>1 && <button type="button" className={actionStyle} onClick={()=>inspectSources(candidateKey)}>{versions} {es?"fuentes":"sources"}</button>}
+          </td></tr>;
       })}</tbody></table>
     </div>
     <button type="button" className={actionStyle} onClick={downloadCoverage}>{es?"Descargar CSV":"Download CSV"}</button>
@@ -80,20 +92,26 @@ export function HistoryRegistryPanel({locale,coverage,entries,positions,links,dr
       {duplicate && <p role="alert">{es?"Cada serie debe corresponder a una sola posición.":"Each series must correspond to a single holding."}</p>}
       <button id="pfl-accept-history-mapping" type="button" className="min-h-11 rounded border border-petrol px-3 font-semibold" onClick={onConfirm}
         disabled={confirmed || !used.length || duplicate || impossible}>{confirmed ? (es?"Correspondencia confirmada":"Match confirmed") : (es?"Confirmar correspondencia de instrumentos":"Confirm instrument matching")}</button>
-      <details className="mt-2" data-pfl-source-library><summary className="min-h-11 cursor-pointer py-2 font-semibold">{es?"Fuentes cargadas":"Loaded sources"} ({entries.length})</summary>
+      <details className="mt-2" data-pfl-source-library ref={library}><summary className="min-h-11 cursor-pointer py-2 font-semibold">{es?"Fuentes cargadas":"Loaded sources"} ({entries.length})</summary>
         {[...new Set(entries.map(entry=>entry.asset))].map(key=>{
           const options=entries.filter(entry=>entry.asset===key);
           const current=active.get(key);
           return <div key={key} className="my-2 rounded border border-line p-2"><label className="block font-semibold">{key} · {es?"Fuente seleccionada":"Selected source"}
-            <select className={selectStyle} data-pfl-source-select={key} value={current?.id??""} onChange={event=>onSource(key,event.target.value||null)}>
+            <select className={selectStyle} data-pfl-source-select={key} ref={element=>{if(element) controls.current.set(key,element);else controls.current.delete(key);}} value={current?.id??""} onChange={event=>onSource(key,event.target.value||null)}>
               <option value="">{es?"Ninguna":"None"}</option>{options.map(entry=><option key={entry.id} value={entry.id}>{sourceLabel(entry)}</option>)}
             </select></label>
             {!!current && <button className={actionStyle} type="button" data-pfl-source-remove={key} onClick={()=>onSource(key,current.id,true)}>{es?"Quitar fuente seleccionada":"Remove selected source"} · {key}</button>}
             {options.map(entry=><details key={entry.id} className="text-xs"><summary className="min-h-11 cursor-pointer py-2">{sourceLabel(entry)}</summary>
-              <p>{entry.source} · {entry.rows[0].returnBasis} · {entry.rows[0].calendar ?? "—"} · {entry.rows[0].frequency ?? "—"} · {entry.license}</p>
+              <p>{entry.source} · {entry.synthetic ? (es?"Sintética":"Synthetic") : entry.publicSource ? entry.publicSource.publisher : (es?"Declarada por el usuario":"User declared")} · {entry.rows[0].returnBasis} · {entry.rows[0].calendar ?? "—"} · {entry.rows[0].frequency ?? "—"}</p>
+              <p>{es?"Licencia o autorización de los niveles":"Level licence or authorization"} · {entry.license}</p>
               <p>{entry.rows[0].date} → {entry.rows.at(-1)?.date} ({entry.rows.length}). {es?"Adquisición":"Acquisition"} · {entry.acquiredDate ?? "—"} · {es?"Importación":"Import"} · {entry.importedUtc}</p>
-              <p className="break-all">SHA-256 · {entry.sha256}</p>
+              <p className="break-all">{es?"Huella de los niveles":"Levels digest"} · SHA-256 · {entry.sha256}</p>
               <p>{[entry.identity.isin,entry.identity.conid,entry.identity.exchange,entry.identity.provider_id,...entry.limitations].filter(Boolean).join(" · ")}</p>
+              {entry.identity.fx && <div className="my-1 border-l border-line pl-2">
+                <p>{es?"Conversión histórica":"Historical conversion"} · {entry.identity.fx.from} → {entry.identity.fx.to} · {entry.identity.fx.direction} · {entry.identity.fx.rateField ?? entry.identity.fx.method}</p>
+                <p>{entry.identity.fx.source} · {entry.identity.fx.methodology} · {entry.identity.fx.acquired} · {entry.identity.fx.authorization}</p>
+                {entry.identity.fx.sha256 && <p className="break-all">FX SHA-256 · {entry.identity.fx.sha256}</p>}
+              </div>}
               {!entry.active && <button type="button" className={actionStyle} data-pfl-source-delete={entry.id} onClick={()=>onSource(key,entry.id,true)}>{es?"Quitar esta fuente":"Remove this source"} · {key}</button>}
             </details>)}</div>;
         })}
