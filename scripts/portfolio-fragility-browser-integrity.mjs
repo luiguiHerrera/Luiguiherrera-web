@@ -525,7 +525,17 @@ export async function yenValuations(page, capturePrefix) {
   }
 }
 
+export async function uniqueHistoryForms(page, guidedCount) {
+  const history = page.locator('#history-import');
+  assert.equal(await history.locator('details[data-pfl-guided-history]').count(), guidedCount, 'guided source panels do not reflect the active history scope');
+  assert.equal(await history.locator('[data-pfl-source-receipt]').count(), 1, 'source receipt panel duplicated on re-render');
+  for (const id of ['pfl-series-source','pfl-series-file','pfl-series-position','pfl-series-apply']) {
+    assert.equal(await page.locator('[id="' + id + '"]').count(), guidedCount, 'duplicate/orphaned form control ' + id);
+  }
+}
+
 export async function guidedSource(page, {marker, locale, capturePrefix, exportCsv}) {
+  await uniqueHistoryForms(page, 1);
   const panel = page.locator('[data-pfl-guided-history]');
   await panel.locator(':scope > summary').press('Enter');
   assert.equal(await panel.locator('#pfl-series-position').inputValue(), marker);
@@ -654,6 +664,7 @@ export async function publicHistory(page, {origin, capturePrefix, exportCsv}) {
   const repositoryCopy = await readFile(new URL('../public' + path, import.meta.url));
   assert.equal(sha256, createHash('sha256').update(repositoryCopy).digest('hex'), 'deployed bytes differ from the audited pack');
   await section.locator('[data-pfl-public-vintage="eligible"]').waitFor();
+  await uniqueHistoryForms(page, 0);
   const confirm = page.locator('#pfl-accept-history-mapping');
   assert.equal(await confirm.isEnabled(), false, 'unconfirmed tickers were bound automatically');
   const choices = page.locator('[data-pfl-history-map="GLD"] option');
@@ -699,6 +710,7 @@ export async function publicHistory(page, {origin, capturePrefix, exportCsv}) {
   await cutoff.fill('2026-12-01');
   await section.getByRole('button', {name:/Clear history|Limpiar histórico/i}).click();
   assert.equal(await section.locator('[data-pfl-public-vintage]').count(), 0);
+  await uniqueHistoryForms(page, 1);
   // Even well-formed JSON with a one-byte whitespace change fails the pinned digest.
   const alter = route => route.fulfill({status:200, contentType:'application/json',body:Buffer.concat([bytes,Buffer.from(' ')])});
   await page.route(url, alter);

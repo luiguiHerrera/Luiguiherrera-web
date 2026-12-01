@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {
-  auditPanel, brokerGates, classReconciliation, yenValuations, guidedSource, publicHistory, exerciseGeneric, exerciseSimple, exerciseInterrupted, exerciseCatalog, exerciseOpening,
+  auditPanel, brokerGates, classReconciliation, yenValuations, guidedSource, publicHistory, uniqueHistoryForms, exerciseGeneric, exerciseSimple, exerciseInterrupted, exerciseCatalog, exerciseOpening,
   fillFields, manualLayout, observePrivacy, persistence, verifyPrivacyProbes, privateAccount, privateStatement, privateSourceReference, privateIndexValue, records, statement,
 } from "./portfolio-fragility-browser-integrity.mjs";
 import { syntheticSourceReceipt } from "../lib/portfolio-fragility/fixtures/synthetic-source-receipt.ts";
@@ -245,6 +245,7 @@ async function run(page, engine, width, locale) {
   assert.match(localCsv, new RegExp(`"CASH",40,[^\\r\\n]+\\r?\\n"${marker}",60,`));
 
   await module(page, "history-import");
+  await uniqueHistoryForms(page, 1);
   await upload(page, "previous.csv", csv("daily"));
   await page.getByText(/previous\.csv/).waitFor();
   await page.locator("#observed-path").waitFor();
@@ -315,6 +316,7 @@ async function run(page, engine, width, locale) {
   assert.match(await page.locator('link[rel="canonical"]').getAttribute("href"), new RegExp(paths[next] + "$"));
   assert.equal(await note.inputValue(), marker + "_NOTE");
   assert.match(await page.locator("#history-import").innerText(), /weekly\.csv/);
+  await uniqueHistoryForms(page, 1);
   await page.goBack();
   await page.waitForURL(url => url.pathname === paths[locale]);
   await page.waitForFunction((lang) => document.documentElement.lang === lang, locale);
@@ -331,6 +333,7 @@ async function run(page, engine, width, locale) {
   }
   assert.equal(await page.locator('[data-pfl-chart="pie"] li[data-pfl-value]').count(), 4);
   await module(page, "history-import");
+  await uniqueHistoryForms(page, 0);
   const timeline = page.locator('[data-pfl-chart="coverage"]');
   const gold = timeline.locator('[data-pfl-coverage-asset="GLD"]');
   assert.deepEqual(await gold.locator("[data-pfl-covered]").evaluateAll(nodes => nodes.map(el => el.getAttribute("data-pfl-covered"))), [

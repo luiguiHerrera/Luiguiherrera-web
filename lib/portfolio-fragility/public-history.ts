@@ -57,7 +57,9 @@ export async function decodePublicHistory(bytes: ArrayBuffer, importedUtc: strin
 }
 
 export async function loadPublicHistory(): Promise<HistoryDataset> {
-  const response = await fetch(PUBLIC_PACK_URL, { credentials:"omit", referrerPolicy:"no-referrer", redirect:"error" });
+  // Vercel's protected preview requires its own access cookie, including for static assets.
+  const credentials=process.env.NEXT_PUBLIC_VERCEL_ENV==="preview" ? "same-origin" : "omit";
+  const response = await fetch(PUBLIC_PACK_URL, { credentials, mode:"same-origin", referrerPolicy:"no-referrer", redirect:"error" });
   if (!response.ok || Number(response.headers.get("content-length")) > MAX_BYTES) throw new Error("PUBLIC_PACK_UNAVAILABLE");
   return decodePublicHistory(await response.arrayBuffer(), new Date().toISOString());
 }

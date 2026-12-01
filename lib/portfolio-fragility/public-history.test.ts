@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { decodePublicHistory, PUBLIC_PACK_URL, PUBLIC_PACK_AVAILABLE, PUBLIC_PACK_REVIEW, PUBLIC_PACK_AVAILABLE_FROM } from "./public-history.ts";
+import { decodePublicHistory, loadPublicHistory, PUBLIC_PACK_URL, PUBLIC_PACK_AVAILABLE, PUBLIC_PACK_REVIEW, PUBLIC_PACK_AVAILABLE_FROM } from "./public-history.ts";
 
 const time = "2026-12-01T18:00:00Z";
 const bytes = () => readFile(new URL("../../public"+PUBLIC_PACK_URL,import.meta.url));
@@ -44,5 +44,24 @@ test("reject an altered field, a truncated download and an oversized payload", a
   const changed=Buffer.from(data.toString().replace("2026-11-30","2026-11-29"));
   for (const sample of [changed,data.subarray(0,data.length-1),new Uint8Array(200001)]) {
     await assert.rejects(decodePublicHistory(asBuffer(sample),time),/PUBLIC_PACK_INVALID/);
+  }
+});
+
+
+test("the protected preview authenticates only to its own fixed asset; public requests omit credentials",async t=>{
+  const original=process.env.NEXT_PUBLIC_VERCEL_ENV;
+  t.after(()=>{ if (original===undefined) delete process.env.NEXT_PUBLIC_VERCEL_ENV; else process.env.NEXT_PUBLIC_VERCEL_ENV=original; });
+  const calls:{url:string; options?:RequestInit}[]=[];
+  t.mock.method(globalThis,"fetch",async (url:string,options?:RequestInit)=>{
+    calls.push({url,options});
+    return new Response(null,{status:503});
+  });
+  for (const [environment,credentials] of [["preview","same-origin"],["production","omit"],["development","omit"],["","omit"]]) {
+    process.env.NEXT_PUBLIC_VERCEL_ENV=environment;
+    await assert.rejects(loadPublicHistory(),/PUBLIC_PACK_UNAVAILABLE/);
+    const call=calls.pop()!;
+    assert.equal(call.url,PUBLIC_PACK_URL);
+    assert.ok(/^\/pfl\/[a-z0-9.-]+$/.test(call.url));
+    assert.deepEqual(call.options,{credentials,mode:"same-origin",referrerPolicy:"no-referrer",redirect:"error"});
   }
 });
