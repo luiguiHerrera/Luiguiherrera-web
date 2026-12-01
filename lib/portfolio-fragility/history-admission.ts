@@ -132,7 +132,8 @@ export function historicalCurrencyIssue(position:InstrumentIdentity | undefined,
   if (reportingCurrency && row.currency!==reportingCurrency) return "FX_REQUIRED";
   const nominal=row.assetId.match(/^CASH\.([A-Z]{3})$/)?.[1];
   const quote=position?.currency || nominal || identity?.quote_currency;
-  if (!quote || quote===row.currency) return null;
+  if (!quote) return reportingCurrency ? "LISTING_CURRENCY_UNDECLARED" : null;
+  if (quote===row.currency) return null;
   const fx=identity?.fx;
   return fx?.profile==="pfl-local-currency-translation/1" && fx.from===quote && fx.to===row.currency &&
     fx.authorization==="USER_CONFIRMED_LOCAL_USE" ? null : "UNDOCUMENTED_CONVERSION";

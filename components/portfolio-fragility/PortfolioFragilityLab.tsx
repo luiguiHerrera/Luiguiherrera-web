@@ -260,7 +260,8 @@ export function PortfolioFragilityLab({ locale: initialLocale }: { locale: Local
       } else if (localVintages.blocked.has(key)) {
         failures.set(asset,unavailable("INVALID_INPUT","Source acquired after cutoff.",[asset],{},{source_issue:"LOCAL_ACQUISITION_AFTER_CUTOFF"}));
       } else {
-        const fx=historicalCurrencyIssue(positions.get(asset),{...row,assetId:asset},entry.identity,reportingCurrency);
+        const listing=entry.publicSource && !entry.identity.quote_currency ? {...entry.identity,quote_currency:row.currency} : entry.identity;
+        const fx=historicalCurrencyIssue(positions.get(asset),{...row,assetId:asset},listing,reportingCurrency);
         const issue=incompatibleNativeSource({...row,assetId:asset},positions.get(asset),entry.identity,key);
         if (row.returnBasis!=="TOTAL_RETURN") failures.set(asset,unavailable(row.returnBasis==="UNADJUSTED_PRICE"?"UNADJUSTED_PRICE":"UNAVAILABLE_PRICE_ONLY","Total return levels are required.",[asset]));
         else if (fx) failures.set(asset,unavailable("FX_UNAVAILABLE","Historical currency evidence is incomplete.",[asset],{},{source_issue:fx}));

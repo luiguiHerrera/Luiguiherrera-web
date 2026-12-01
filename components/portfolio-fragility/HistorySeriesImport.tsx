@@ -104,7 +104,7 @@ export function HistorySeriesImport({locale,holdings,linked,supplied,onImport,re
 }
 function SeriesForm({locale,asset,currency,reporting,nativeSelection,onImport}:{locale:Locale;asset:string;currency:string;reporting:string;nativeSelection?:NativeSelection;onImport:Submit}) {
   const t=copy[locale];
-  const [declaredQuote,setDeclaredQuote]=useState(currency || reporting);
+  const [declaredQuote,setDeclaredQuote]=useState(currency);
   const [inputCurrency,setInputCurrency]=useState(currency || reporting);
   const [mode,setMode]=useState<"provider"|"rates">("rates");
   const [usePublic,setUsePublic]=useState(false);

@@ -48,7 +48,7 @@ export async function publicFxJourney(page,{exportCsv,capturePrefix}) {
   await form.locator("#pfl-series-fx-file").setInputFiles(file(body));
   await form.locator("#pfl-series-apply").press("Enter");
   await form.locator('[data-pfl-guided-status="saved"]').waitFor();
-  await activateSource(page,"SPY","ETFIQ · EUR · FX");
+  await activateSource(page,"SPY",hash(body).slice(0,8));
   await applyMap(page,[["SPY","SPY"],["CASH.EUR","__NOMINAL__"]]);
   await covered(page,1);
   await page.locator('[data-pfl-module="risk"]').press("Enter");

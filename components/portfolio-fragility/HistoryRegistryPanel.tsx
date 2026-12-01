@@ -39,6 +39,7 @@ export function HistoryRegistryPanel({locale,coverage,entries,positions,links,dr
   const impossible=[...drafts].some(([asset,key])=>key===nominalSelection ? asset!=="CASH."+currency : !selectable.get(asset)?.has(key));
   function status(asset:string,count:number) {
     const issue=issues.get(asset);
+    if(issue?.observed.source_issue==="LISTING_CURRENCY_UNDECLARED") return es?"Declara la moneda de cotización":"Declare the listing currency";
     if(issue?.reason_code==="FX_UNAVAILABLE") return es?"Conversión histórica pendiente":"Historical FX required";
     if(issue?.observed.source_issue==="LOCAL_ACQUISITION_AFTER_CUTOFF" || issue?.observed.source_issue==="VINTAGE_AFTER_CUTOFF") return es?"Edición posterior al corte":"Acquired after cutoff";
     if(issue) return es?"Fuente incompatible":"Incompatible source";
@@ -48,15 +49,17 @@ export function HistoryRegistryPanel({locale,coverage,entries,positions,links,dr
   }
   function downloadCoverage() {
     if (!exportContext) return;
-    const columns=["position","weight_fraction","selected_series","active_source","first_admitted","last_admitted","admitted_valuations","series_currency","state","source_sha256","fx_sha256"];
+    const columns=["position","weight_fraction","selected_series","active_source","first_admitted","last_admitted","admitted_valuations","series_currency","state","source_sha256","fx_sha256","series_nature"];
     const rows=coverage.positions.map(({asset,weight,count,first,last})=>{
       const key=links.get(asset);
       const entry=key && key!==nominalSelection ? active.get(key) : undefined;
       const nominal=key===nominalSelection;
       return [asset,weight,key??null,entry?.source??(nominal?"EXPLICIT_NOMINAL_CASH_ASSUMPTION":null),first,last,count,
-        entry?.rows[0].currency??(nominal?currency:null),status(asset,count),entry?.sha256??null,entry?.identity.fx?.sha256??null];
+        entry?.rows[0].currency??(nominal?currency:null),status(asset,count),entry?.sha256??null,entry?.identity.fx?.sha256??null,
+        entry?.synthetic?"SYNTHETIC":entry?.publicSource ? (entry.identity.fx?"PUBLIC_AND_USER_LOCAL":"PUBLIC_PROVIDER") : entry?"USER_LOCAL":nominal?"NOMINAL_ASSUMPTION":null];
     });
-    downloadLocalCsv("pfl-history-registry",columns,rows,undefined,exportContext);
+    const declaredSynthetic=coverage.positions.some(({asset})=>active.get(links.get(asset)??"")?.synthetic);
+    downloadLocalCsv("pfl-history-registry",columns,rows,undefined,declaredSynthetic ? {...exportContext,nature:"SYNTHETIC"} : exportContext);
   }
   return <section aria-labelledby="pfl-registry-title" data-pfl-registry-summary data-pfl-table="pfl-history-registry" className="space-y-3 rounded border border-line p-3 text-sm">
     <h3 id="pfl-registry-title" className="font-semibold">{es?"Cobertura histórica de la cartera":"Portfolio history coverage"}</h3>

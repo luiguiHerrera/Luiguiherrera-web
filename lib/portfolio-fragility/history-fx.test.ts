@@ -43,6 +43,22 @@ test("A03 reproducer admits documented EUR levels and synchronous FX, rejecting 
   assert.equal(historicalCurrencyIssue(position,advanced.rows[0],advanced.identities.SPY,"EUR"),"UNDOCUMENTED_CONVERSION");
   assert.equal(historicalCurrencyIssue(position,{...direct.rows[0],currency:"USD"},direct.identity,"EUR"),"FX_REQUIRED");
 });
+test("an explicit hypothetical reporting currency requires a documented listing denomination for advanced and guided input",()=>{
+  const text="date,asset,value,currency,return_basis\n2026-01-05,SPY,80,EUR,TOTAL_RETURN";
+  const bare=readHistoricalFile(text,false).rows[0];
+  assert.equal(historicalCurrencyIssue(undefined,bare,undefined,"EUR"),"LISTING_CURRENCY_UNDECLARED");
+  assert.equal(historicalCurrencyIssue(undefined,bare,undefined,""),null);
+  assert.equal(historicalCurrencyIssue(undefined,bare,{quote_currency:"USD"},"EUR"),"UNDOCUMENTED_CONVERSION");
+  assert.equal(historicalCurrencyIssue(undefined,bare,{quote_currency:"EUR"},"EUR"),null);
+  const known={...bare,currency:"USD"};
+  assert.equal(historicalCurrencyIssue(undefined,known,{quote_currency:"USD"},"EUR"),"FX_REQUIRED");
+  assert.throws(()=>importSeriesColumns(native,{...entry,currency:"EUR",quoteCurrency:undefined}),withCode("currency"));
+  assert.equal(importSeriesColumns(native,{...entry,currency:"EUR",quoteCurrency:"EUR"}).identity.quote_currency,"EUR");
+  const legacy=importSeriesColumns(native,{...entry,currency:"EUR",quoteCurrency:undefined,reportingCurrency:undefined});
+  assert.equal(legacy.rows.length,2);
+  assert.equal(legacy.identity.quote_currency,undefined);
+  assert.equal(historicalCurrencyIssue(undefined,legacy.rows[0],legacy.identity,"EUR"),"LISTING_CURRENCY_UNDECLARED");
+});
 test("no carry, repeated dates, extra fixing, opaque pair, future tick, unrepresentable result or missing authorization is admitted",()=>{
   for (const [invalid,code] of [
     [rates.split("\n").slice(0,2).join("\n"),"fx_grid"],[rates+"\n"+rates.split("\n")[1],"fx_grid"],

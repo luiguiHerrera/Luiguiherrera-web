@@ -48,6 +48,8 @@ export async function observePrivacy(page, tokens, origin) {
     const url = new URL(request.url());
     if (!["http:", "https:"].includes(url.protocol)) return;
     if (url.origin !== new URL(origin).origin) findings.push("external HTTP origin: " + url.origin);
+    if ([...url.searchParams.keys()].some(key=>/^(?:ticker|symbol|asset|holding|weight|quantity|position|account|isin|conid|ledger|statement|balance|fx_rate)$/i.test(key))) findings.push("portfolio query parameter");
+    if (/\bAAPL\b/i.test([url.pathname,...url.searchParams.values()].join(' '))) findings.push("private holding in HTTP destination");
     if (!["GET", "HEAD", "OPTIONS"].includes(request.method())) findings.push("HTTP " + request.method());
     leak("HTTP URL", request.url());
     leak("HTTP headers", JSON.stringify(request.headers()));
@@ -582,7 +584,7 @@ export async function guidedSource(page, {marker, locale, capturePrefix, exportC
   const row = page.locator(`[data-pfl-registry-row="${marker}"]`);
   assert.match(await row.innerText(),/admitted at cutoff|admitida al corte/i);
   const cashOption = page.locator('[data-pfl-history-map="CASH.USD"] option[value="__NOMINAL__"]');
-  assert.match(await cashOption.innerText(), /unremunerated cash|efectivo nominal sin remuneración/i);
+  assert.match(await cashOption.textContent(), /unremunerated cash|efectivo nominal sin remuneración/i);
   const audit = await auditPanel(page, 'guided-local-history');
   if (capturePrefix) await panel.screenshot({path:capturePrefix + '-guided-local-history.png'});
   await panel.locator(':scope > summary').press('Enter');

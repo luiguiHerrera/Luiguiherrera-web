@@ -34,10 +34,12 @@ export function importSeriesColumns(input: string, entry: SeriesEntry, position?
   if (!entry.confirmed || [entry.source,entry.reference,entry.providerId].some(s => !s.trim() || s.length > 200 || /[\r\n]/.test(s))) fail("evidence");
   if (entry.acquired && (!isIsoDate(entry.acquired) || entry.acquired > new Date().toISOString().slice(0,10))) fail("date");
   const currency = entry.currency.trim().toUpperCase();
-  const quote=(position?.currency || entry.asset.match(/^CASH\.([A-Z]{3})$/)?.[1] || entry.quoteCurrency || currency).toUpperCase();
+  const declaredQuote=(position?.currency || entry.asset.match(/^CASH\.([A-Z]{3})$/)?.[1] || entry.quoteCurrency || "").trim().toUpperCase();
+  const quote=declaredQuote || (entry.reportingCurrency ? "" : currency);
+  if (!quote) fail("currency");
   if (entry.quoteCurrency && quote!==entry.quoteCurrency.trim().toUpperCase()) fail("identity");
   const report=entry.reportingCurrency?.trim().toUpperCase() || currency;
-  const identity:HistoryIdentity = {quote_currency:quote,asset_class:entry.assetClass?.trim(),provider_id:entry.providerId.trim(),isin:entry.isin.trim().toUpperCase(),exchange:entry.exchange.trim().toUpperCase(),conid:entry.conid.trim()};
+  const identity:HistoryIdentity = {quote_currency:declaredQuote || undefined,asset_class:entry.assetClass?.trim(),provider_id:entry.providerId.trim(),isin:entry.isin.trim().toUpperCase(),exchange:entry.exchange.trim().toUpperCase(),conid:entry.conid.trim()};
   if ((identity.isin && !/^[A-Z]{2}[A-Z0-9]{9}\d$/.test(identity.isin)) || (identity.conid && !/^\d{1,30}$/.test(identity.conid)) ||
       (identity.exchange?.length ?? 0) > 100 || identityConflict(position,identity)) fail("identity");
   if (!entry.fx && (quote!==currency || report!==currency)) fail("currency");
