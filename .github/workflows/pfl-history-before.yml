@@ -1,0 +1,40 @@
+name: PFL history original reproduction
+on:
+  push:
+    branches: [codex/pfl-history-before-browser-37c8258]
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      PFL_HISTORY_BEFORE_SHA: 37c82588e5b9858005136c0564623a23bf21f197
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: 37c82588e5b9858005136c0564623a23bf21f197
+          path: audited
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Reproduce A03 and A04 on the immutable original in Spanish and English
+        run: |
+          set -euo pipefail
+          test "$(git -C audited rev-parse HEAD)" = "$PFL_HISTORY_BEFORE_SHA"
+          export PFL_REPORT_DIR="$RUNNER_TEMP/proof" PFL_TOOLS="$RUNNER_TEMP/playwright"
+          mkdir -p "$PFL_REPORT_DIR"
+          npm --prefix audited ci
+          npm install --prefix "$PFL_TOOLS" --no-save --ignore-scripts playwright@1.62.1
+          "$PFL_TOOLS/node_modules/.bin/playwright" install chromium
+          npm --prefix audited run build
+          npm --prefix audited run start -- --hostname 127.0.0.1 --port 3173 > "$PFL_REPORT_DIR/server.log" 2>&1 &
+          for i in {1..60}; do if curl -sf http://127.0.0.1:3173/en/portfolio-fragility -o /dev/null; then break; fi; sleep 1; done
+          node scripts/portfolio-fragility-browser-history-before.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: historical-intake-before-37c8258
+          path: ${{ runner.temp }}/proof
