@@ -3,7 +3,8 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import type { Locale } from "@/lib/portfolio-fragility/format";
 import { chartScale } from "@/lib/portfolio-fragility/chart-scale";
-import { contextualCsv, type Cell, type ExportContext } from "@/lib/portfolio-fragility/export-csv";
+import { downloadLocalCsv } from "./download-local-csv";
+import type { Cell, ExportContext } from "@/lib/portfolio-fragility/export-csv";
 import type { CoverageSpan, SeriesCoverage } from "@/lib/portfolio-fragility/coverage";
 import styles from "./LabVisuals.module.css";
 
@@ -75,6 +76,7 @@ export const visualText = {
 
 export function useHistoryNature(locale:Locale,synthetic:boolean) {
   const scope=useContext(ExportScope);
+  if (scope?.historyOrigin==="PUBLIC_AND_USER_LOCAL") return locale==="es"?"Históricos de ETFIQ y archivos privados":"ETFIQ history and private files";
   if (scope?.historyOrigin==="PUBLIC_PROVIDER") return locale==="es"?"Índices públicos de ETFIQ":"ETFIQ public indices";
   return synthetic?visualText[locale].synthetic:visualText[locale].historical;
 }
@@ -102,18 +104,12 @@ export function DataTable({ title, columns, rows, locale, formats = [], total, f
   function download() {
     if (!scope || !filename) return;
     const context = weightsOnly ? {
-      module: scope.module, nature: scope.portfolioNature ?? "WEIGHTS_ONLY", composition: scope.composition, currency: scope.valuation ? scope.currency : undefined, valuation: scope.valuation,
+      module: scope.module, nature: scope.portfolioNature ?? "WEIGHTS_ONLY", portfolioNature:scope.portfolioNature, composition: scope.composition, currency: scope.valuation ? scope.currency : undefined, valuation: scope.valuation,
       analysisDate: scope.analysisDate, historyOrigin: "WEIGHTS_ONLY",
       hypothetical: scope.hypothetical, stress: scope.stress, experiment: scope.experiment,
       limitations: ["WEIGHTS_BASED", ...(Array.isArray(scope.limitations) ? scope.limitations.filter(s=>typeof s==="string" && /PARTIAL|NAV|EXPOSURE|AMENDED|USER_EDIT/.test(s)) : [])],
     } : scope;
-    const file = contextualCsv(filename, columns, sorted.map(({ row }) => row), total, context, new Date().toISOString());
-    const url = URL.createObjectURL(new Blob([file.content], { type: "text/csv;charset=utf-8" }));
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = file.filename;
-    document.body.append(anchor); anchor.click(); anchor.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadLocalCsv(filename,columns,sorted.map(({row})=>row),total,context);
   }
   return <div data-pfl-table={filename || undefined}>
     <div className={styles.tableWrap} tabIndex={0} role="region" aria-label={title}>

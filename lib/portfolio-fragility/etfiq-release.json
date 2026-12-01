@@ -1,0 +1,20 @@
+{
+  "version": "pfl-etfiq-release/1",
+  "profile": "pfl-etfiq-us-tri/0.1.0-candidate",
+  "edition": "2026-11-30",
+  "first": "2024-01-02",
+  "sessions": 731,
+  "acquiredUtc": "2026-12-01T15:26:53Z",
+  "sha256": "7c03093730297ec4198fba7f707dd3a5b1fc87778ac58e96a821a7bddc81f171",
+  "bytes": 51867,
+  "admitted": [
+    "SPY",
+    "TLT",
+    "GLD",
+    "EWJ",
+    "FXI"
+  ],
+  "underReview": [
+    "QQQ"
+  ]
+}

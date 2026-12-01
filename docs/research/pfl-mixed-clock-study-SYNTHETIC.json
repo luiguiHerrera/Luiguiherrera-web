@@ -1,0 +1,52 @@
+{
+  "proposal": "pfl-mixed-valuation/0.1.0-draft",
+  "enabled": false,
+  "nature": "SYNTHETIC_ALL_PRICES",
+  "seed": "pfl-mixed-valuation/0.1.0-draft.synthetic.01",
+  "schedule_sha256": "7c03093730297ec4198fba7f707dd3a5b1fc87778ac58e96a821a7bddc81f171",
+  "first_cut_utc": "2024-01-02T21:00:00+00:00",
+  "last_cut_utc": "2026-11-30T21:00:00+00:00",
+  "valuations": 731,
+  "returns": 730,
+  "early_closes": 7,
+  "interval_hours_counts": {
+    "21": 4,
+    "24": 563,
+    "45": 3,
+    "48": 5,
+    "51": 3,
+    "71": 3,
+    "72": 125,
+    "73": 3,
+    "75": 3,
+    "96": 17,
+    "99": 1
+  },
+  "synchronous_closes": {
+    "age_hours_range": [
+      0.0,
+      0.0
+    ],
+    "portfolio_log_sd_per_interval": 0.018494742,
+    "log_sd_times_sqrt252_diagnostic": 0.293594932,
+    "log_sd_times_sqrt365_diagnostic": 0.353341555,
+    "elapsed_year_residual_quadratic_variation": 0.292698359,
+    "simple_return_corr_equity_btc": 0.243625102,
+    "simple_return_corr_equity_eth": 0.248605527
+  },
+  "prior_midnight_crypto_stale_diagnostic": {
+    "age_hours_range": [
+      17.0,
+      21.0
+    ],
+    "portfolio_log_sd_per_interval": 0.01739366,
+    "log_sd_times_sqrt252_diagnostic": 0.276115792,
+    "log_sd_times_sqrt365_diagnostic": 0.332305407,
+    "elapsed_year_residual_quadratic_variation": 0.275125426,
+    "simple_return_corr_equity_btc": 0.06687299,
+    "simple_return_corr_equity_eth": 0.103062273
+  },
+  "same_date_utc_candle_future_closes_rejected": 731,
+  "fixed_1600_ny_marks_after_early_close_rejected": 7,
+  "exact_midnight_equity_marks_available": 0
+}

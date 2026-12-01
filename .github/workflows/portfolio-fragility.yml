@@ -39,11 +39,24 @@ jobs:
           node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test lib/portfolio-fragility/*.test.ts | tee "$RUNNER_TEMP/pfl-quantitative/typescript-tests.tap"
           PYTHONPATH=audit-python/src python -B -m unittest discover -s audit-python/tests -v 2>&1 | tee "$RUNNER_TEMP/pfl-quantitative/python-tests.txt"
           PYTHONPATH=audit-python/src python -B -m portfolio_fragility.conformance audit-python/fixtures/contracts/pfl-conformance-fixture-contract-v0.1.json > "$RUNNER_TEMP/pfl-quantitative/python-conformance.json"
+      - name: Reproduce A03 and A04 against the published web revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          baseline=37c82588e5b9858005136c0564623a23bf21f197
+          git fetch --depth=1 origin "$baseline"
+          git worktree add --detach "$RUNNER_TEMP/pfl-published-history" "$baseline"
+          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/portfolio-fragility-history-before.mjs "$RUNNER_TEMP/pfl-published-history" | tee "$RUNNER_TEMP/pfl-quantitative/history-before.json"
+      - name: Compare historical FX levels and returns with the independent Decimal oracle
+        run: python -B scripts/pfl-history-fx-oracle.py --out "$RUNNER_TEMP/pfl-quantitative/history-fx-oracle.json"
+      - name: Verify the mixed-calendar research against its independent synthetic study
+        run: python -B scripts/pfl-mixed-clock-study.py | diff -u docs/research/pfl-mixed-clock-study-SYNTHETIC.json -
       - name: Exercise public-source admission with offline provider failures
         shell: bash
         run: |
           set -euo pipefail
           python -B scripts/portfolio-fragility-etfiq-pack-test.py 2>&1 | tee "$RUNNER_TEMP/pfl-quantitative/etfiq-source-tests.txt"
+          python -B scripts/pfl-etfiq-update-test.py 2>&1 | tee "$RUNNER_TEMP/pfl-quantitative/etfiq-update-tests.txt"
           sha256sum public/pfl/etfiq-tri-2026-11-30.json > "$RUNNER_TEMP/pfl-quantitative/public-pack.sha256"
       - name: Run the NumPy oracle, pinned Python, TypeScript and the prior web engine
         run: |
@@ -145,6 +158,7 @@ jobs:
             sleep 1
           done
           node scripts/portfolio-fragility-browser.mjs
+          node scripts/pfl-ibkr-worksheet-check.mjs
       - name: Lighthouse desktop and mobile
         if: ${{ !cancelled() && matrix.browser == 'chromium' }}
         run: |

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { activateSource, financialHistoryJourneys } from "./portfolio-fragility-browser-history.mjs";
 import {
   auditPanel, brokerGates, classReconciliation, yenValuations, guidedSource, publicHistory, uniqueHistoryForms, exerciseGeneric, exerciseSimple, exerciseInterrupted, exerciseCatalog, exerciseOpening,
   fillFields, manualLayout, observePrivacy, persistence, verifyPrivacyProbes, privateAccount, privateStatement, privateSourceReference, privateIndexValue, records, statement,
@@ -150,8 +151,12 @@ async function testIntake(page, locale, width, captures, outputPrefix) {
   const assetLink=page.locator(`[data-pfl-history-map="${marker}"]`);
   const cashLink=page.locator('[data-pfl-history-map="CASH.USD"]');
   const applyLinks=page.locator("#pfl-accept-history-mapping");
-  assert.equal(await assetLink.inputValue(),"");
-  assert.equal(await cashLink.inputValue(),"");
+  // Adding the advanced file retains the previous instrument source and nominal cash assumption.
+  assert.equal(await assetLink.inputValue(),marker);
+  assert.equal(await cashLink.inputValue(),"__NOMINAL__");
+  await activateSource(page,marker,"local-audit.json");
+  await assetLink.selectOption("");
+  await cashLink.selectOption("");
   assert.equal(await applyLinks.isEnabled(),false);
   await assetLink.selectOption(marker);
   await cashLink.selectOption(marker);
@@ -248,7 +253,7 @@ async function run(page, engine, width, locale) {
   await module(page, "history-import");
   await uniqueHistoryForms(page, 1);
   await upload(page, "previous.csv", csv("daily"));
-  await page.getByText(/previous\.csv/).waitFor();
+  await page.locator("#history-import").getByText(/^(Loaded file|Archivo cargado): previous\.csv$/).waitFor();
   await page.locator("#observed-path").waitFor();
   assert.equal(await page.locator('[data-pfl-table="pfl-correlation"] td[data-unavailable]').count(), 3);
   await module(page, "risk");
@@ -296,7 +301,10 @@ async function run(page, engine, width, locale) {
   await page.locator("#history-import [role=alert]").waitFor();
   assert.match(await page.locator("#history-import").innerText(), /previous\.csv/);
   await upload(page, "weekly.csv", csv("weekly"));
-  await page.getByText(/weekly\.csv/).waitFor();
+  await page.locator("#history-import").getByText(/^(Loaded file|Archivo cargado): weekly\.csv$/).waitFor();
+  // Importing an alternative retains every previously active daily series until explicit selection.
+  for(const ticker of [marker,"CASH"]) await activateSource(page,ticker,"weekly.csv");
+  await page.locator("#pfl-accept-history-mapping").press("Enter");
   assert.equal(await page.locator("[data-pfl-covered]").count(), 0);
   assert.equal(await page.locator("[data-pfl-observed-points]").count(), 2);
   await module(page, "risk");
@@ -461,6 +469,7 @@ async function run(page, engine, width, locale) {
   page.once('dialog', dialog => dialog.accept());
   await click(page, /End session and erase data|Finalizar sesión y borrar datos/i);
   assert.equal(await page.locator('[data-pfl-public-vintage]').count(), 0);
+  reports.push(...await financialHistoryJourneys(page,{locale,exportCsv,capturePrefix:captures ? `${output}/${locale}-${width}` : null}));
   assert.deepEqual(await persistence(page.context(),page),baselineStorage, "portfolio state persisted during financial input");
   assert.deepEqual(privacy, []);
   assert.deepEqual(runtime, []);

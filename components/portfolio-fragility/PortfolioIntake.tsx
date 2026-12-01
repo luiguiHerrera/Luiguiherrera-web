@@ -690,6 +690,10 @@ export function PortfolioIntake({
                     'Open your local copy here. Compare totals and asset classes with the statement, review pending rows and check currency and date before accepting weights.',
                   ]).map((step) => <li key={step}>{step}</li>)}
             </ol>
+            <a className="inline-flex min-h-11 items-center font-semibold text-petrol underline"
+              href="/pfl/ibkr-private-check.html" download>
+              {locale === 'es' ? 'Descargar hoja de aceptación privada (ES/EN)' : 'Download private acceptance worksheet (ES/EN)'}
+            </a>
           </details>
           <a
             className="inline-flex min-h-11 items-center text-sm font-semibold text-petrol underline"

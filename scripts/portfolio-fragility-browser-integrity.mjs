@@ -579,9 +579,10 @@ export async function guidedSource(page, {marker, locale, capturePrefix, exportC
   }
   await apply.press('Enter');
   await panel.locator('[data-pfl-guided-status="saved"]').waitFor();
-  const bands = page.locator('[data-pfl-guided-coverage]');
-  assert.match(await bands.locator('li').filter({hasText:marker}).innerText(),/matched at cutoff|vinculada al corte/i);
-  assert.match(await bands.locator('li').filter({hasText:'CASH.USD'}).innerText(),/cash assumption|hipótesis de efectivo/i);
+  const row = page.locator(`[data-pfl-registry-row="${marker}"]`);
+  assert.match(await row.innerText(),/admitted at cutoff|admitida al corte/i);
+  const cashOption = page.locator('[data-pfl-history-map="CASH.USD"] option[value="__NOMINAL__"]');
+  assert.match(await cashOption.innerText(), /unremunerated cash|efectivo nominal sin remuneración/i);
   const audit = await auditPanel(page, 'guided-local-history');
   if (capturePrefix) await panel.screenshot({path:capturePrefix + '-guided-local-history.png'});
   await panel.locator(':scope > summary').press('Enter');
@@ -664,7 +665,7 @@ export async function publicHistory(page, {origin, capturePrefix, exportCsv}) {
   const repositoryCopy = await readFile(new URL('../public' + path, import.meta.url));
   assert.equal(sha256, createHash('sha256').update(repositoryCopy).digest('hex'), 'deployed bytes differ from the audited pack');
   await section.locator('[data-pfl-public-vintage="eligible"]').waitFor();
-  await uniqueHistoryForms(page, 0);
+  await uniqueHistoryForms(page, 1);
   const confirm = page.locator('#pfl-accept-history-mapping');
   assert.equal(await confirm.isEnabled(), false, 'unconfirmed tickers were bound automatically');
   for (const ticker of ['GLD','TLT']) {

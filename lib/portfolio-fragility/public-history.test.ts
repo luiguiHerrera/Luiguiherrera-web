@@ -65,3 +65,14 @@ test("the protected preview authenticates only to its own fixed asset; public re
     assert.deepEqual(call.options,{credentials,mode:"same-origin",referrerPolicy:"no-referrer",redirect:"error"});
   }
 });
+
+test("chunked public editions have a decoded byte cap even without content-length",async t=>{
+  let cancelled=false;
+  const body=new ReadableStream<Uint8Array>({
+    pull(controller){controller.enqueue(new Uint8Array(80_000));},
+    cancel(){cancelled=true;},
+  });
+  t.mock.method(globalThis,"fetch",async()=>new Response(body));
+  await assert.rejects(loadPublicHistory(),/PUBLIC_PACK_UNAVAILABLE/);
+  assert.equal(cancelled,true);
+});

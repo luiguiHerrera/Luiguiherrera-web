@@ -1,26 +1,27 @@
 import { useState } from "react";
-import { loadPublicHistory, PUBLIC_PACK_EDITION, PUBLIC_PACK_AVAILABLE, PUBLIC_PACK_REVIEW, PUBLIC_PACK_URL } from "@/lib/portfolio-fragility/public-history";
+import { loadPublicHistory, PUBLIC_PACK_EDITION, PUBLIC_PACK_AVAILABLE_FROM, PUBLIC_PACK_FIRST, PUBLIC_PACK_SESSIONS, PUBLIC_PACK_AVAILABLE, PUBLIC_PACK_REVIEW, PUBLIC_PACK_URL } from "@/lib/portfolio-fragility/public-history";
 import type { Locale } from "@/lib/portfolio-fragility/format";
 import type { HistoryDataset } from "@/lib/portfolio-fragility/session";
 
 const labels = {
   es: { title:"Históricos de ETF en USD", load:"Usar el paquete público de ETF", pending:"Cargando el paquete…",
-    window:"Paquete candidato de retorno total al cierre de mercado, del 2 de enero de 2024 al 30 de noviembre de 2026. 731 valoraciones por instrumento.",
-    ready:"Disponibles para análisis", review:"En revisión", check:"Uno de los 28 cierres de QQQ contrastados por ETFIQ difiere del emisor. Puedes inspeccionar la serie. Para SPY se comprobaron por separado los 730 retornos con las distribuciones del emisor.",
-    last:"Última edición", vintage:"Esta edición se obtuvo el 1 de diciembre. Los análisis con un corte anterior necesitan una edición disponible en esa fecha.",
-    privacy:"Se descarga el mismo archivo desde esta web para todas las carteras. Al usarlo se reemplaza el histórico activo y se revisa la correspondencia de instrumentos.",
+    window:`Retorno total al cierre de mercado · ${PUBLIC_PACK_FIRST} → ${PUBLIC_PACK_EDITION} · ${PUBLIC_PACK_SESSIONS} valoraciones por instrumento.`,
+    ready:"Disponibles para análisis", review:"En revisión", check:"Uno de los 28 cierres de QQQ contrastados en la edición de noviembre difiere del emisor. Puedes inspeccionar la serie y los controles por instrumento.",
+    last:"Última edición", vintage:`Esta edición se adquirió el ${PUBLIC_PACK_AVAILABLE_FROM}. Para un corte anterior se necesita una edición disponible en esa fecha.`,
+    privacy:"Todas las carteras descargan el mismo archivo desde esta web. Puedes combinar los ETF con tus series privadas y elegir qué fuente usar para cada posición.",
     license:"Licencia y atribución", error:"El paquete no se pudo cargar o verificar. Puedes reintentarlo o importar una serie local."},
   en: { title:"US dollar ETF histories", load:"Use the public ETF pack", pending:"Loading the pack…",
-    window:"Candidate dataset of market-close total return from January 2, 2024 through November 30, 2026. 731 valuations per instrument.",
-    ready:"Available for analysis", review:"Under review", check:"One of the 28 QQQ closes checked by ETFIQ differs from the issuer. Its series is available for inspection. All 730 SPY returns were checked separately with issuer distributions.",
-    last:"Latest edition", vintage:"This edition was acquired on December 1. Earlier analysis dates require a vintage available by that date.",
-    privacy:"Every portfolio downloads the same file from this website. Loading it replaces the active history and opens instrument matching.",
+    window:`Market-close total return · ${PUBLIC_PACK_FIRST} → ${PUBLIC_PACK_EDITION} · ${PUBLIC_PACK_SESSIONS} valuations per instrument.`,
+    ready:"Available for analysis", review:"Under review", check:"One of 28 QQQ closes checked in the November edition differs from the issuer. The series and individual instrument checks are available for inspection.",
+    last:"Latest edition", vintage:`Acquired ${PUBLIC_PACK_AVAILABLE_FROM}. Earlier analysis dates require a vintage available by that date.`,
+    privacy:"Every portfolio downloads the same file from this website. You can combine the ETFs with private series and choose a source for each holding.",
     license:"Licence and attribution", error:"The pack could not be loaded or verified. Retry or import a local series."},
 } as const;
 export function PublicHistoryPack({ locale, onLoad, previousName }: {
   locale: Locale; previousName?: string; onLoad: (loader: () => Promise<HistoryDataset>) => Promise<void>;
 }) {
   const t = labels[locale];
+  const [ageDays] = useState(() => Math.max(0, Math.floor((Date.now() - Date.parse(PUBLIC_PACK_AVAILABLE_FROM + "T00:00:00Z")) / 86_400_000)));
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   async function load() {
@@ -37,7 +38,7 @@ export function PublicHistoryPack({ locale, onLoad, previousName }: {
       <p>{t.check}</p>
       <a className="inline-flex min-h-11 items-center underline" href={PUBLIC_PACK_URL} download>{locale === "es" ? "Descargar los niveles y controles de los seis ETF (JSON)" : "Download levels and checks for all six ETFs (JSON)"}</a>
     </details>
-    <p className="text-sm">{t.vintage} {t.privacy}</p>
+    <p className="text-sm">{t.vintage} {ageDays > 0 && (locale === "es" ? `Días desde la adquisición: ${ageDays}. ` : `Days since acquisition: ${ageDays}. `)}{t.privacy}</p>
     <button className="min-h-11 rounded border border-petrol px-4 font-semibold text-petrol" type="button"
       data-pfl-public-history-load="" disabled={busy} onClick={() => void load()}>{busy ? t.pending : t.load}</button>
     {failed && <p role="alert" data-pfl-public-error="">{t.error} {previousName && (locale === "es" ? "Sigue activo el histórico anterior · " : "The previous history is still active · ")}{previousName}</p>}

@@ -1,16 +1,17 @@
+import type { FxEvidence } from "./history-fx.ts";
 import { isIsoDate, type HistoryObservation } from "./engine.ts";
 import { HistoryImportError, parseHistoryCsv, MAX_HISTORY_BYTES } from "./demo-data.ts";
 import { HISTORY_BUNDLE_FORMAT } from "./history-bundle.ts";
 import type { InstrumentIdentity } from "./broker-types.ts";
 
-type HistoryIdentity = { asset_class?:string; isin?: string; conid?: string; exchange?: string; provider_id?: string; acquired_at?: string };
+export type HistoryIdentity = { quote_currency?:string; fx?:FxEvidence; asset_class?:string; isin?: string; conid?: string; exchange?: string; provider_id?: string; acquired_at?: string };
 export type SeriesIdentities = Record<string, HistoryIdentity>;
 export type HistoryInputEvidence = {
-  sha256: string; bytes: number; input: "FILE" | "PASTED_UTF8"; importedUtc: string;
-  assets: string[]; source?: string; document?: string; providerId?: string; levelField?: string;
+  sha256: string; bytes: number; dateOrder?:"ISO"|"DMY"|"MDY"; decimal?:"dot"|"comma"; cashTermsConfirmed?:boolean; input: "FILE" | "PASTED_UTF8" | "PUBLIC_PACK"; fx?: FxEvidence; nativePublic?: PublicSeriesSource; importedUtc: string;
+  assets: string[]; quoteCurrency?: string; inputCurrency?: string; reportingCurrency?: string; source?: string; document?: string; providerId?: string; levelField?: string;
   dateField?: string; declaredAcquisitionDate?: string; synthetic?: boolean; scope?: "USER_CONFIRMED_INSTRUMENT";
 };
-export type PublicSeriesSource = { edition: string; publisher: string; license: string; profile: string; acquiredUtc: string };
+export type PublicSeriesSource = { bytes?:number; edition: string; publisher: string; license: string; profile: string; acquiredUtc: string };
 export type LocalReceipt = { importedUtc: string; sha256: string | null; identities: SeriesIdentities; inputs?: HistoryInputEvidence[]; publicSource?:PublicSeriesSource };
 
 export function publicVintageEligible(source:PublicSeriesSource, analysisDate:string) {
@@ -32,7 +33,7 @@ export function publicListingMatch(asset:string, position:InstrumentIdentity | u
   return !!((position.conid && position.conid===listed.conid) || (position.isin && position.isin===listed.isin) || position.ticker===series);
 }
 
-const identityHeaders = ["isin", "conid", "exchange", "provider_id", "acquired_at", "asset_class"] as const;
+const identityHeaders = ["isin", "conid", "exchange", "provider_id", "acquired_at", "asset_class", "quote_currency"] as const;
 function bad(field: string, row?: number): never {
   throw new HistoryImportError("Invalid history metadata", {code: "metadata", field, row});
 }
@@ -66,7 +67,7 @@ export function readHistoricalFile(input: string, json: boolean) {
       const field=values[fields.indexOf(key)];
       if (!field) continue;
       if (field.length>100 || (key==="isin" && !/^[A-Z]{2}[A-Z0-9]{9}\d$/.test(field)) ||
-        (key==="conid" && !/^\d+$/.test(field)) ||
+        (key==="quote_currency" && !/^[A-Z]{3}$/.test(field)) || (key==="conid" && !/^\d+$/.test(field)) ||
         (key==="acquired_at" && (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/.test(field) || !isIsoDate(field.slice(0,10)) || !Number.isFinite(Date.parse(field))))) bad(key,i+1);
       identity[key]=field;
     }
@@ -87,7 +88,9 @@ export function localVintageAtCutoff(receipt: LocalReceipt | undefined, series: 
   };
   if (receipt && !receipt.publicSource) {
     for (const [asset,id] of Object.entries(receipt.identities)) record(asset,id.acquired_at?.slice(0,10));
-    for (const input of receipt.inputs??[]) for (const asset of input.assets) record(asset,input.declaredAcquisitionDate);
+    for (const input of receipt.inputs??[]) for (const asset of input.assets) {
+      record(asset,input.declaredAcquisitionDate); record(asset,input.fx?.acquired); record(asset,input.nativePublic?.acquiredUtc.slice(0,10));
+    }
   }
   const blocked=new Map([...dates].filter(([,date])=>date>cutoff));
   const unknown=receipt && !receipt.publicSource ? series.filter(key=>!dates.has(key)) : [];
@@ -116,9 +119,21 @@ export function evidenceAtCutoff(rows: readonly HistoryObservation[], cutoff: st
 
 export function identityConflict(position: InstrumentIdentity | undefined, series: HistoryIdentity | undefined) {
   if (!position || !series) return false;
-  return !!((position.isin && series.isin && position.isin!==series.isin) ||
+  return !!((position.currency && series.quote_currency && position.currency.toUpperCase()!==series.quote_currency) || (position.isin && series.isin && position.isin!==series.isin) ||
     (position.conid && series.conid && position.conid!==series.conid) ||
     (position.exchange && series.exchange && position.exchange.toUpperCase()!==series.exchange.toUpperCase()));
+}
+
+/** The frozen engine receives only levels denominated in the reporting currency.
+ * A monetary translation leaves the financial listing and its quote currency intact. */
+export function historicalCurrencyIssue(position:InstrumentIdentity | undefined, row:HistoryObservation, identity:HistoryIdentity | undefined, reportingCurrency:string | undefined) {
+  if (reportingCurrency && row.currency!==reportingCurrency) return "FX_REQUIRED";
+  const nominal=row.assetId.match(/^CASH\.([A-Z]{3})$/)?.[1];
+  const quote=position?.currency || nominal || identity?.quote_currency;
+  if (!quote || quote===row.currency) return null;
+  const fx=identity?.fx;
+  return fx?.profile==="pfl-local-currency-translation/1" && fx.from===quote && fx.to===row.currency &&
+    fx.authorization==="USER_CONFIRMED_LOCAL_USE" ? null : "UNDOCUMENTED_CONVERSION";
 }
 
 export function matchingRows(rows: readonly HistoryObservation[], links: ReadonlyMap<string,string>) {
@@ -142,7 +157,7 @@ export function unambiguousLinks(
   for (const [asset,id] of holdings) {
     if (!id) continue;
     const matches=Object.entries(seriesIdentities).filter(([key,s])=>
-      sources.get(key)===id.currency && !identityConflict(id,s) &&
+      (s.quote_currency ?? sources.get(key))===id.currency && !identityConflict(id,s) &&
       ((s.conid && s.conid===id.conid) || (s.isin && s.isin===id.isin && s.exchange && s.exchange===id.exchange)));
     if (matches.length===1) links.set(asset,matches[0][0]);
   }

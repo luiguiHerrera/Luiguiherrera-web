@@ -4,7 +4,15 @@ import type { HistoryIssue } from "./demo-data.ts";
 
 import type { LocalReceipt } from "./history-admission.ts";
 
-export type HistoryDataset = { rows: HistoryObservation[]; kind: "demo" | "local"; name: string; receipt?: LocalReceipt };
+import type { HistoryRegistryEntry } from "./history-registry.ts";
+
+export type HistoryDataset = {
+  rows: HistoryObservation[]; kind: "demo" | "local"; name: string; receipt?: LocalReceipt;
+  registry?: readonly HistoryRegistryEntry[];
+  sourceGeneration?: number;
+  byteLength?: number;
+  limitationsByAsset?: Record<string, string[]>;
+};
 export type Scenario = { shocks: Record<string, string>; multiplier: number; positionMultipliers?: Record<string, string>; lambda: number; applied: boolean };
 type Experiment = { operation: "remove" | "change"; selected: string; target: number };
 export type Session = {

@@ -1,22 +1,20 @@
 import { MAX_HISTORY_BYTES, MAX_HISTORY_ROWS, parseHistoryCsv, HistoryImportError } from "./demo-data.ts";
 import { isIsoDate } from "./engine.ts";
 import { MAX_POSITIONS } from "./holdings-input.ts";
-import { identityConflict, incompatibleNativeSource, type HistoryInputEvidence, type SeriesIdentities } from "./history-admission.ts";
+import { identityConflict, incompatibleNativeSource, publicListingMatch, type HistoryIdentity, type HistoryInputEvidence, type SeriesIdentities } from "./history-admission.ts";
 import { readBrokerCsv, type InstrumentIdentity } from "./intake.ts";
 import type { HistoryDataset } from "./session.ts";
+import { PUBLIC_PACK_SHA256 } from "./public-history.ts";
+import { translateHistory, sha256Input, SeriesInputError, type SeriesProblem, type FxDeclaration } from "./history-fx.ts";
+export { SeriesInputError, type SeriesProblem } from "./history-fx.ts";
+export type NativeSelection = {dataset:HistoryDataset; series:string};
 
 export type SeriesEntry = {
-  asset: string; providerId: string; source: string; reference: string; currency: string;
+  asset: string; quoteCurrency?:string; reportingCurrency?:string; fx?:FxDeclaration; publicNative?:NativeSelection; cashTermsConfirmed?:boolean; fxFile?:File; providerId: string; source: string; reference: string; currency: string;
   calendar: "" | "WEEKDAYS" | "EVERY_DAY"; closures: string; confirmed: boolean; synthetic: boolean;
   isin: string; exchange: string; conid: string; acquired: string; assetClass?:string;
   dateOrder: "ISO" | "DMY" | "MDY"; decimal: "dot" | "comma";
 };
-export type SeriesProblem = "columns" | "basis" | "date" | "value" | "duplicate" | "evidence" | "identity" | "currency" | "calendar" | "limit" | "read";
-export class SeriesInputError extends Error {
-  code: SeriesProblem;
-  row?: number;
-  constructor(code: SeriesProblem, row?: number) { super(code); this.code = code; this.row = row; }
-}
 function fail(code: SeriesProblem, row?: number): never { throw new SeriesInputError(code, row); }
 const fieldKey = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g, "");
 // Only explicit index LEVEL fields are accepted. A price, daily return or account index needs a different authority.
@@ -36,10 +34,15 @@ export function importSeriesColumns(input: string, entry: SeriesEntry, position?
   if (!entry.confirmed || [entry.source,entry.reference,entry.providerId].some(s => !s.trim() || s.length > 200 || /[\r\n]/.test(s))) fail("evidence");
   if (entry.acquired && (!isIsoDate(entry.acquired) || entry.acquired > new Date().toISOString().slice(0,10))) fail("date");
   const currency = entry.currency.trim().toUpperCase();
-  const identity = {asset_class:entry.assetClass?.trim(),provider_id:entry.providerId.trim(),isin:entry.isin.trim().toUpperCase(),exchange:entry.exchange.trim().toUpperCase(),conid:entry.conid.trim()};
+  const quote=(position?.currency || entry.asset.match(/^CASH\.([A-Z]{3})$/)?.[1] || entry.quoteCurrency || currency).toUpperCase();
+  if (entry.quoteCurrency && quote!==entry.quoteCurrency.trim().toUpperCase()) fail("identity");
+  const report=entry.reportingCurrency?.trim().toUpperCase() || currency;
+  const identity:HistoryIdentity = {quote_currency:quote,asset_class:entry.assetClass?.trim(),provider_id:entry.providerId.trim(),isin:entry.isin.trim().toUpperCase(),exchange:entry.exchange.trim().toUpperCase(),conid:entry.conid.trim()};
   if ((identity.isin && !/^[A-Z]{2}[A-Z0-9]{9}\d$/.test(identity.isin)) || (identity.conid && !/^\d{1,30}$/.test(identity.conid)) ||
-      identity.exchange.length > 100 || identityConflict(position,identity)) fail("identity");
-  if (position?.currency && position.currency !== currency) fail("currency");
+      (identity.exchange?.length ?? 0) > 100 || identityConflict(position,identity)) fail("identity");
+  if (!entry.fx && (quote!==currency || report!==currency)) fail("currency");
+  if (entry.fx && (quote===report || !entry.acquired)) fail("fx");
+  if (entry.asset.startsWith("CASH.") && quote!==report && !entry.cashTermsConfirmed) fail("evidence");
   if (!/^[A-Z]{3}$/.test(currency)) fail("currency");
   const closures = entry.closures.trim() ? entry.closures.trim().split(/[\s,|]+/) : [];
   if (closures.length && entry.calendar !== "WEEKDAYS") fail("calendar");
@@ -80,7 +83,9 @@ export function importSeriesColumns(input: string, entry: SeriesEntry, position?
     frequency:entry.calendar?"DAILY" as const:undefined,closedDates:closures}));
   const nativeIssue=incompatibleNativeSource(rows[0],position,identity);
   if (nativeIssue) fail(nativeIssue==="AMBIGUOUS_SPOT_OR_LISTED_PRODUCT"?"identity":"basis");
-  return {rows,identity,dateField:header[dateCol],levelField:header[levelCol]};
+  if (!entry.fx) return {rows,identity,dateField:header[dateCol],levelField:header[levelCol]};
+  const converted=translateHistory(rows,quote,report,entry.fx,entry.decimal);
+  return {rows:converted.rows,identity:{...identity,fx:converted.evidence},dateField:header[dateCol],levelField:header[levelCol]};
 }
 
 // Each digest refers to the original input. Never label reconstructed or concatenated text as a file hash.
@@ -88,22 +93,54 @@ export async function collectLocalSeries(
   previous: HistoryDataset | null, bytes: ArrayBuffer, kind: HistoryInputEvidence["input"], entry: SeriesEntry,
   position: InstrumentIdentity | undefined, importedUtc: string, name: string,
 ): Promise<HistoryDataset> {
+  const assetKey=entry.publicNative?.series ?? entry.asset;
   const priorRows=previous?.rows ?? [];
-  if (priorRows.some(r=>r.assetId===entry.asset)) fail("duplicate");
+  if (priorRows.some(r=>r.assetId===assetKey)) fail("duplicate");
   const priorInputs=previous?.receipt?.inputs ?? [];
   if (previous && !priorInputs.length) fail("evidence");
-  if (priorInputs.reduce((n,r)=>n+r.bytes,bytes.byteLength)>MAX_HISTORY_BYTES) fail("limit");
-  let input;
-  try { input=new TextDecoder("utf-8",{fatal:true}).decode(bytes); } catch { fail("read"); }
-  const {rows,identity,dateField,levelField}=importSeriesColumns(input,entry,position);
-  if (priorRows.length+rows.length>MAX_HISTORY_ROWS || new Set([...priorRows.map(r=>r.assetId),entry.asset]).size>MAX_POSITIONS) fail("limit");
-  const digest=await crypto.subtle.digest("SHA-256",bytes);
-  const sha256=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,"0")).join("");
-  if (priorInputs.some(e=>e.sha256===sha256 || (e.source===entry.source.trim() && e.providerId===identity.provider_id))) fail("duplicate");
-  const evidence: HistoryInputEvidence={sha256,bytes:bytes.byteLength,input:kind,importedUtc,assets:[entry.asset],source:entry.source.trim(),
-    document:entry.reference.trim(),providerId:identity.provider_id,dateField,levelField,declaredAcquisitionDate:entry.acquired || undefined,
-    synthetic:entry.synthetic,scope:"USER_CONFIRMED_INSTRUMENT"};
+  if (entry.fxFile) {
+    if (!entry.fx || entry.fx.rates || entry.fxFile.size+bytes.byteLength>MAX_HISTORY_BYTES) fail("limit");
+    entry={...entry,fx:{...entry.fx,rates:await entry.fxFile.arrayBuffer()}};
+  }
+  const fxBytes=entry.fx?.rates?.byteLength ?? 0;
+  if (priorInputs.reduce((n,r)=>n+r.bytes+(r.fx?.bytes??0),bytes.byteLength+fxBytes)>MAX_HISTORY_BYTES) fail("limit");
+  let rows,identity:HistoryIdentity,dateField,levelField,sha256,baseBytes:number,declaredAcquisitionDate,source,document:string;
+  const original=entry.publicNative?.dataset, series=entry.publicNative?.series;
+  const nativePublic=original?.receipt?.publicSource;
+  if (original && series) {
+    if (!nativePublic || original.receipt?.sha256!==PUBLIC_PACK_SHA256 || bytes.byteLength || !entry.confirmed ||
+        !entry.fx || entry.fx.mode!=="rates" || !entry.reportingCurrency) fail("evidence");
+    const nativeRows=original.rows.filter(row=>row.assetId===series);
+    const listing=original.receipt.identities[series];
+    if (!nativeRows.length || !publicListingMatch(entry.asset,position,series,listing,nativeRows[0].currency)) fail("identity");
+    const native=nativeRows[0].currency;
+    const converted=translateHistory(nativeRows,native,entry.reportingCurrency,entry.fx,entry.decimal,true);
+    rows=converted.rows;
+    identity={...listing,quote_currency:native,fx:converted.evidence};
+    sha256=original.receipt.sha256;
+    baseBytes=nativePublic.bytes ?? 0;
+    declaredAcquisitionDate=nativePublic.acquiredUtc.slice(0,10);
+    source=nativePublic.publisher; document=nativePublic.license; dateField="dates"; levelField="tri";
+  } else {
+    let input;
+    try { input=new TextDecoder("utf-8",{fatal:true}).decode(bytes); } catch { fail("read"); }
+    ({rows,identity,dateField,levelField}=importSeriesColumns(input,entry,position));
+    sha256=await sha256Input(bytes); baseBytes=bytes.byteLength; declaredAcquisitionDate=entry.acquired || undefined;
+    source=entry.source.trim(); document=entry.reference.trim();
+  }
+  if (priorRows.length+rows.length>MAX_HISTORY_ROWS || new Set([...priorRows.map(r=>r.assetId),assetKey]).size>MAX_POSITIONS) fail("limit");
+  if (priorInputs.some(e=>e.sha256===sha256 || (e.source===source && e.providerId===identity.provider_id))) fail("duplicate");
+  if (identity.fx) {
+    if (entry.fx?.rates) identity={...identity,fx:{...identity.fx,sha256:await sha256Input(entry.fx.rates)}};
+    const fx=identity.fx!;
+    const label=(fx.synthetic ? "SYNTHETIC · " : "")+fx.source;
+    rows=rows.map(row=>({...row,source:row.source+" · FX "+label,provenance:row.provenance+" · "+fx.profile+" · "+fx.from+" → "+fx.to+" · "+fx.method}));
+  }
+  const evidence: HistoryInputEvidence={sha256,bytes:baseBytes,input:nativePublic?"PUBLIC_PACK":kind,importedUtc,assets:[assetKey],source,
+    document,providerId:identity.provider_id,dateField,levelField,declaredAcquisitionDate,nativePublic,dateOrder:nativePublic?"ISO":entry.dateOrder,decimal:entry.decimal,cashTermsConfirmed:entry.cashTermsConfirmed || undefined,
+    quoteCurrency:identity.quote_currency,inputCurrency:entry.publicNative ? identity.quote_currency : entry.currency.trim().toUpperCase(),
+    reportingCurrency:rows[0].currency,fx:identity.fx,synthetic:entry.synthetic || !!entry.fx?.synthetic,scope:"USER_CONFIRMED_INSTRUMENT"};
   const identities: SeriesIdentities=Object.assign(Object.create(null),previous?.receipt?.identities);
-  identities[entry.asset]=identity;
-  return {rows:[...priorRows,...rows],kind:"local",name,receipt:{importedUtc,identities,sha256:priorInputs.length?null:sha256,inputs:[...priorInputs,evidence]}};
+  identities[assetKey]=identity;
+  return {rows:[...priorRows,...rows],kind:"local",name,limitationsByAsset:original?.limitationsByAsset && series ? {[series]:original.limitationsByAsset[series] ?? []} : undefined,receipt:{importedUtc,identities,sha256:priorInputs.length || identity.fx?.method==="MATCHED_INSTANT"?null:sha256,inputs:[...priorInputs,evidence]}};
 }

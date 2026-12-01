@@ -53,7 +53,7 @@ def sessions():
             if (day := START + timedelta(days=i)).weekday() < 5 and day.isoformat() not in CLOSED]
 
 
-def extract(symbol, raw, fund_page, grid):
+def extract(symbol, raw, fund_page, grid, end=END):
     isin, mic, name = LISTINGS[symbol]
     data = json.loads(raw)
     credit = data["cite"]
@@ -62,7 +62,7 @@ def extract(symbol, raw, fund_page, grid):
     ids = Identifiers()
     ids.feed(fund_page.decode())
     require(ids.values("ISIN") == {isin} and ids.values("CUSIP") == {isin[2:-1]}, "instrument identifiers")
-    require(data["asOf"] == credit["as_of"] == END.isoformat() and data["last"] == END.isoformat(), "edition")
+    require(data["asOf"] == credit["as_of"] == end.isoformat() and data["last"] == end.isoformat(), "edition")
     require(credit["publisher"] == "ETFIQ" and credit["page"] == url and credit["license"] == LICENSE
             and credit["class"] == "mixed" and "tri" in credit["etfiq_fields"]
             and "checks" in credit["etfiq_fields"] and "tri" not in credit["vendor_fields"]
@@ -72,7 +72,7 @@ def extract(symbol, raw, fund_page, grid):
     dates, levels = data["dates"], data["tri"]
     require(len(dates) == len(levels) == data["count"] and dates == sorted(set(dates))
             and dates[0] == data["first"] and dates[-1] == data["last"], "source dates")
-    published = [(day, level) for day, level in zip(dates, levels) if START.isoformat() <= day <= END.isoformat()]
+    published = [(day, level) for day, level in zip(dates, levels) if START.isoformat() <= day <= end.isoformat()]
     require([d for d, _ in published] == grid, "missing or unexpected session")
     require(all(type(v) in (float, int) and math.isfinite(v) and v > 0 for _, v in published), "TRI levels")
     checks = data["checks"]

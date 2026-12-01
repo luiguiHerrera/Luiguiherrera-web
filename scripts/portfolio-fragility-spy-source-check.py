@@ -30,7 +30,7 @@ def verified_file(path, digest):
     return data
 
 
-def distribution_schedule(content):
+def distribution_schedule(content, end=END):
     with ZipFile(BytesIO(content)) as archive:
         text = ET.fromstring(archive.read('xl/sharedStrings.xml'))
         rows = ET.fromstring(archive.read('xl/worksheets/sheet1.xml'))
@@ -54,25 +54,35 @@ def distribution_schedule(content):
         require(cells['C'] == '78462F103', 'Listing collision')
         ex_date = (datetime.strptime(cells['D'], '%m/%d/%Y').date() if '/' in cells['D']
                    else date(1899, 12, 30) + timedelta(days=int(cells['D'])))
-        if START < ex_date.isoformat() <= END:
+        if START < ex_date.isoformat() <= end:
             schedule[ex_date.isoformat()] += sum(D(cells.get(k) or 0) for k in 'GHI')
     return schedule
 
 
-def corroborate(series_file, issuer_file):
-    series = json.loads(verified_file(series_file, SOURCE), parse_float=D, parse_int=D)
-    schedule = distribution_schedule(verified_file(issuer_file, ISSUER))
+def corroborate(series_file, issuer_file, new_grid=None):
+    if new_grid is None:
+        raw = verified_file(series_file, SOURCE)
+        actions = verified_file(issuer_file, ISSUER)
+        end = END
+    else:
+        raw, actions = series_file.read_bytes(), issuer_file.read_bytes()
+        require(new_grid[0] == START and new_grid[-1] > END, 'Unexpected review horizon')
+        end = new_grid[-1]
+    series = json.loads(raw, parse_float=D, parse_int=D)
+    schedule = distribution_schedule(actions, end)
     require(series['ticker'] == 'SPY' and series['source'] == {'close':'Tiingo','tri':'ETFIQ'}, 'Unexpected sources')
     require('ex-date' in series['triBasis'] and 'tri' in series['cite']['etfiq_fields'], 'Unexpected return basis')
-    require(series['checks']['issuerCloses'] == {'compared':32, 'agree':32}, 'Unexpected close checks')
+    closes_check = series['checks']['issuerCloses']
+    require(closes_check and closes_check['compared'] > 0 and closes_check['compared'] == closes_check['agree'], 'Issuer close check failed')
     vendor_check = series['checks']['vendorAdjusted']
-    require(vendor_check == {'dividends':136, 'missing':0, 'differs':2}, 'Changed historical warning')
+    if new_grid is None:
+        require(closes_check == {'compared':32, 'agree':32} and vendor_check == {'dividends':136, 'missing':0, 'differs':2}, 'Changed frozen controls')
     dates, closes, tri = (series[k] for k in ('dates','close','tri'))
     require(len(dates) == len(closes) == len(tri), 'Misaligned data')
-    first, last = dates.index(START), dates.index(END)
+    first, last = dates.index(START), dates.index(end)
     window = dates[first:last+1]
-    require(len(window) == 731 and window == sorted(set(window)), 'Unexpected grid')
-    require(set(schedule).issubset(window[1:]) and len(schedule) == 11, 'Missing distribution session')
+    require(window == sorted(set(window)) and (window == new_grid if new_grid is not None else len(window) == 731), 'Unexpected grid')
+    require(set(schedule).issubset(window[1:]) and (len(schedule) >= 11 if new_grid is not None else len(schedule) == 11), 'Missing distribution session')
     # JSON omits trailing zeros. For this frozen source edition the most precise
     # published TRI in the window has 3 fractional digits. A single uniform rounding
     # quantum avoids granting larger error margins to individual unpadded levels.
@@ -92,18 +102,18 @@ def corroborate(series_file, issuer_file):
         if error_bps > max_bps:
             max_bps, max_day = error_bps, d
     return {
-        'protocol': 'SPY_ETFIQ_TRI_ISSUER_EX_DATE_REVIEW/1', 'scope': {'start':START,'end':END,'valuations':len(window)},
-        'sources': {'tri': 'https://etfiq.com/data/series/spy.json', 'tri_sha256': SOURCE,
+        'protocol': 'SPY_ETFIQ_TRI_ISSUER_EX_DATE_REVIEW/1', 'scope': {'start':START,'end':end,'valuations':len(window)},
+        'sources': {'tri': 'https://etfiq.com/data/series/spy.json', 'tri_sha256': sha256(raw).hexdigest(),
             'issuer': 'https://www.ssga.com/us/en/individual/resources/documents/etf-dividend-distributions',
             'issuer_download': 'https://www.ssga.com/library-content/products/fund-data/etfs/us/spdr-etf-historical-distributions.xlsx',
-            'issuer_sha256':ISSUER, 'issuer_cusip':'78462F103'},
+            'issuer_sha256':sha256(actions).hexdigest(), 'issuer_cusip':'78462F103'},
         'tri_publisher':'ETFIQ (etfiq.com)', 'third_party_close_source':'Tiingo.com',
-        'issuer_close_checks_reported_by_ETFIQ': {'compared':32,'agree':32},
-        'vendor_adjusted_historical_warnings_reported_by_ETFIQ': {'dividends':136,'missing':0,'differs':2,'dates_provided':False},
+        'issuer_close_checks_reported_by_ETFIQ': {k:int(v) for k,v in closes_check.items()},
+        'vendor_adjusted_historical_warnings_reported_by_ETFIQ': {**{k:int(v) for k,v in vendor_check.items()},'dates_provided':False},
         'days_tested':last-first, 'distinct_issuer_ex_dates':len(schedule), 'terminal_quantization_half_width':str(half_step),
         'maximum_absolute_error_basis_points':str(max_bps.quantize(D('0.000000000001'))), 'maximum_error_date':max_day,
         'dates_outside_endpoint_rounding':failed,
-        'interpretation':'All interval returns compared to (closing_price + issuer_distributions_and_capital_gains) / previous_close. Private operands are not redistributed. The two full-history vendor-adjusted flags are undated. This evidence concerns the stated TRI and fixed interval only.'}
+        'interpretation':('All interval returns compared to (closing_price + issuer_distributions_and_capital_gains) / previous_close. Private operands are not redistributed. ' + ('The two full-history vendor-adjusted flags are undated.' if new_grid is None else 'Full-history vendor-adjusted flags have no dates in the source.') + ' This evidence concerns the stated TRI and fixed interval only.')}
 
 
 if __name__ == '__main__':

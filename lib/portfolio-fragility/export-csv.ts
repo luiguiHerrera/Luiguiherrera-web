@@ -8,7 +8,7 @@ export type Cell = string | number | null;
 export type ExportValue = Cell | boolean | object;
 export type ExportContext = {
   module: string;
-  nature: "SYNTHETIC" | "USER_LOCAL" | "WEIGHTS_ONLY" | "PUBLIC_PROVIDER";
+  nature: "SYNTHETIC" | "USER_LOCAL" | "WEIGHTS_ONLY" | "PUBLIC_PROVIDER" | "PUBLIC_AND_USER_LOCAL";
   portfolioNature?: "SYNTHETIC" | "WEIGHTS_ONLY" | "USER_LOCAL";
   hypothetical?: boolean;
   analysisDate?: string | null;
@@ -45,6 +45,7 @@ export function contextualCsv(name: string, columns: readonly string[], rows: re
   const metadata: Record<string, Cell> = {
     pfl_row_type: null,
     pfl_data_nature: context.nature,
+    pfl_portfolio_nature: context.portfolioNature ?? null,
     pfl_module: context.module,
     pfl_table: name,
     pfl_generated_utc: generatedAt,
