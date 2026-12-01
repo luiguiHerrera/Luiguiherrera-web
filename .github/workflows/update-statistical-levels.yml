@@ -3,8 +3,9 @@ name: Update statistical levels
 on:
   workflow_dispatch:
   schedule:
-    # Tue-Sat at 08:30 UTC. GitHub schedules run on the default branch.
+    # Tue–Sat UTC. The second delivery uses the same durable daily admission.
     - cron: "30 8 * * 2-6"
+    - cron: "17 12 * * 2-6"
 
 permissions:
   contents: write
