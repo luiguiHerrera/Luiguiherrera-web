@@ -1310,18 +1310,20 @@ export function PortfolioIntake({
               (nav &&
                 !partialActive &&
                 (!nav.completeEligible || (nav.status === 'NAV_UNAVAILABLE' && !noNav)))) && (
-              <ul className="list-disc space-y-1 pl-5 text-sm text-red-800" role="alert">
-                {problems.slice(0, 20).map((issue, i) => (
-                  <li key={i}>
-                    {issue.row ? issue.row + ' · ' : ''}
-                    {t.errors[issue.code as keyof typeof t.errors] ?? t.errors.incomplete}
-                  </li>
-                ))}
-                {nav && !partialActive && !nav.completeEligible && <li>{t.invalidComplete}</li>}
-                {nav?.status === 'NAV_UNAVAILABLE' && !partialActive && !noNav && (
-                  <li>{t.missingAttestation}</li>
-                )}
-              </ul>
+              <div role="alert">
+                <ul className="list-disc space-y-1 pl-5 text-sm text-red-800">
+                  {problems.slice(0, 20).map((issue, i) => (
+                    <li key={i}>
+                      {issue.row ? issue.row + ' · ' : ''}
+                      {t.errors[issue.code as keyof typeof t.errors] ?? t.errors.incomplete}
+                    </li>
+                  ))}
+                  {nav && !partialActive && !nav.completeEligible && <li>{t.invalidComplete}</li>}
+                  {nav?.status === 'NAV_UNAVAILABLE' && !partialActive && !noNav && (
+                    <li>{t.missingAttestation}</li>
+                  )}
+                </ul>
+              </div>
             )}
           <p className="text-sm text-muted">{simple ? t.unavailableSimple : t.unavailable}</p>
         </>
