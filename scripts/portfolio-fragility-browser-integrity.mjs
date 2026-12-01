@@ -667,12 +667,20 @@ export async function publicHistory(page, {origin, capturePrefix, exportCsv}) {
   await uniqueHistoryForms(page, 0);
   const confirm = page.locator('#pfl-accept-history-mapping');
   assert.equal(await confirm.isEnabled(), false, 'unconfirmed tickers were bound automatically');
-  const choices = page.locator('[data-pfl-history-map="GLD"] option');
-  assert.deepEqual((await choices.evaluateAll(options => options.map(o => o.value).filter(Boolean))).sort(), ['EWJ','FXI','GLD','SPY','TLT']);
-  assert.equal(await page.locator('[data-pfl-history-map="GLD"] option[value="SPY"]').isDisabled(), true, 'a SPY series could be assigned to GLD by ticker');
   for (const ticker of ['GLD','TLT']) {
     const select = page.locator(`[data-pfl-history-map="${ticker}"]`);
     assert.equal(await select.inputValue(), '');
+    // Inspect the native options directly. Playwright's label retargeting can
+    // otherwise report the enclosing select's enabled state for its children.
+    const options = await select.locator('option').evaluateAll(nodes => nodes.map(option => ({
+      value:option.value, disabled:option.disabled, unavailable:option.matches(':disabled'),
+    })));
+    assert.deepEqual(options.map(option=>option.value).sort(), ['', 'EWJ','FXI','GLD','SPY','TLT']);
+    for (const option of options) {
+      const incompatible = option.value !== '' && option.value !== ticker;
+      assert.equal(option.disabled, incompatible, `${ticker} / ${option.value} option.disabled`);
+      assert.equal(option.unavailable, incompatible, `${ticker} / ${option.value} selectable`);
+    }
     await select.selectOption(ticker);
   }
   await confirm.press('Enter');
