@@ -458,8 +458,12 @@ for (const liveSource of ["buildWeeklyReportData", "getDashboardData", "fetch(",
   );
 }
 const dashboardRoute = read("app/(es)/dashboard/page.tsx");
-assert(dashboardRoute.includes("getDashboardData"), "El dashboard debe seguir resolviendo datos vivos.");
-assert(dashboardRoute.includes("buildWeeklyReportData"), "El dashboard debe seguir resolviendo datos vivos.");
+assert(dashboardRoute.includes("getDashboardData()"), "El dashboard debe consultar la captura de mercado vigente.");
+assert(dashboardRoute.includes("getDashboardBreadthInput(dashboard)"), "La amplitud debe partir de la captura de mercado del dashboard.");
+for (const [locale, route] of [["es", dashboardRoute], ["en", read("app/en/dashboard/page.tsx")]]) {
+  assert(route.includes("getOfrFsiData()") && route.includes("getPriceParticipationData()"), `Dashboard ${locale}: faltan las lecturas vigentes de OFR o precios.`);
+  assert(route.includes(`<DashboardContent locale="${locale}"`), `Dashboard ${locale}: falta la vista compartida de mercado.`);
+}
 assert(
   !dashboardRoute.includes("historical-automatic-readings") && !dashboardRoute.includes("2026-08-14"),
   "El dashboard no puede consumir el snapshot del informe ni quedar fijado al 14 de agosto.",
