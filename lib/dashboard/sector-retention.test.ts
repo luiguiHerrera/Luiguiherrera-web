@@ -106,3 +106,15 @@ test('programming failures propagate, and a corrupt complete archive is never ov
  const writes=other.writes();const value=await other.reader(async()=>assert.fail('corrupt archive must not be replaced'))();
  assert.equal(value.quantRisk.refreshStatus,'retained');assert.equal(other.writes(),writes);
 });
+
+test('a same-close partial revision cannot erase a complete history even with all eleven symbols',async()=>{
+ const h=harness();const original=complete();
+ await h.reader(async()=>original)();
+ // Both weekend reads expect Friday's closing session after the daily retry interval.
+ h.advance();const friday=complete('2026-11-27',initial+day);await h.reader(async()=>friday)();
+ h.advance();
+ const shortened=structuredClone(friday);shortened.rotation!.sectors[0].dailyReturns.shift();
+ const value=await h.reader(async()=>shortened)();
+ assert.equal(value.quantRisk.refreshStatus,'retained');
+ assert.deepEqual(h.record().value.snapshot,friday);
+});

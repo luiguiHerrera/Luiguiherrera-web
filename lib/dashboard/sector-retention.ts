@@ -90,7 +90,13 @@ export function createSectorPublicationReader({store,cache,seed,load,readLegacy,
     let candidate:SectorPublication;
     try{
       const snapshot=validate(await load(),instant,false),cutoffDate=dateOf(snapshot)!;
-      if(previous&&cutoffDate<previous.cutoffDate)throw new SectorPublicationRegressionError();
+      if(previous && cutoffDate < previous.cutoffDate) throw new SectorPublicationRegressionError('Sector provider cutoff moved backwards');
+      if(previous?.kind === 'complete' && cutoffDate === previous.cutoffDate) {
+        const updated = new Map(snapshot.rotation!.sectors.map(sector => [sector.etfTicker, sector.dailyReturns.length]));
+        if(previous.snapshot.rotation!.sectors.some(sector => (updated.get(sector.etfTicker) ?? 0) < sector.dailyReturns.length)) {
+          throw new SectorPublicationRegressionError('Sector revision shortened the history of the same closing session');
+        }
+      }
       candidate={schemaVersion:1,kind:'complete',snapshot,cutoffDate,snapshotHash:sectorSnapshotHash(snapshot),
         capturedAt:new Date(now()).toISOString(),lastAttemptAt:asOf,state:'complete'};
     }catch(error){
@@ -107,4 +113,4 @@ export function createSectorPublicationReader({store,cache,seed,load,readLegacy,
   }
   return ()=>pending??=(read().finally(()=>{pending=undefined;}));
 }
-class SectorPublicationRegressionError extends Error {constructor(){super('Sector provider cutoff moved backwards');}}
+class SectorPublicationRegressionError extends Error {}

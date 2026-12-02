@@ -37,11 +37,7 @@ async function capture(page, file) {
 async function openDisclosure(scope, selector) {
   const details = scope.locator(selector);
   if (!await details.evaluate(el => el.open)) await details.locator(':scope > summary').press('Enter');
-  await details.evaluate(el => new Promise((resolve,reject) => {
-    if(el.open) return resolve();
-    const timer=setTimeout(()=>reject(new Error('Disclosure failed to open')),3000);
-    el.addEventListener('toggle',()=>{clearTimeout(timer);if(el.open) resolve();else reject(new Error('Disclosure stayed shut'));},{once:true});
-  }));
+  await scope.locator(`${selector}[open]`).waitFor({state:'attached'});
   return details;
 }
 
@@ -185,6 +181,12 @@ async function inspectFlows(page, language) {
       const cell=await last.locator('td').first().innerText();
       assert.ok((await tip.innerText()).includes(cell),'Table amount equals focused chart point');
       assert.ok((await tip.innerText()).includes(await last.locator('th').innerText()),'Tooltip date equals table date');
+      const first=points.first();
+      await first.hover();
+      const firstDate=await first.getAttribute('data-flow-chart-point');
+      await card.locator(`[data-flow-chart-point="${firstDate}"][aria-describedby]`).waitFor({state:'attached'});
+      assert.equal(await first.getAttribute('aria-describedby'),await tip.getAttribute('id'));
+      assert.ok((await tip.innerText()).includes(await rows.last().locator('th').innerText()),'Hover date equals earliest session row');
       await trigger.press('Enter');
     }
     const cmp=await card.locator('[data-comparison-window="1"] strong').innerText();

@@ -16,6 +16,8 @@ export type CapitalFlowAssetPreview = {
   notes: string[];
   refreshMode?: 'snapshot' | 'automatic';
   refreshStatus?: 'current' | 'pending' | 'delayed' | 'unavailable';
+  latestClosedSession?: string;
+  closedSessionsBehind?: number | null;
   retrievedAt?: string;
   sourceHash?: string;
   methodology?: string;

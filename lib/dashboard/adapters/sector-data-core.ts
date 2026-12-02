@@ -60,9 +60,10 @@ export type SectorEtfsResult = {
   quantRisk: QuantRiskData;
 };
 
-function isIsoDate(value: string) {
+export function isSectorDate(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  return new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
+  const timestamp = Date.parse(`${value}T00:00:00Z`);
+  return Number.isFinite(timestamp) && new Date(timestamp).toISOString().slice(0, 10) === value;
 }
 
 export function sanitizeProviderMessage(value: string | undefined) {
@@ -77,8 +78,11 @@ export function parseAlphaVantagePrices(payload: AlphaVantageDailyResponse) {
   const series = payload["Time Series (Daily)"];
 
   for (const [date, values] of Object.entries(series ?? {})) {
-    const close = Number(values["4. close"]);
-    if (!isIsoDate(date) || !Number.isFinite(close) || close <= 0) continue;
+    if (!isSectorDate(date) || !values || typeof values !== "object" || Array.isArray(values)) continue;
+    const raw = values["4. close"];
+    if (typeof raw !== "string" && typeof raw !== "number") continue;
+    const close = Number(raw);
+    if (!Number.isFinite(close) || close <= 0) continue;
     rows.set(date, { date, close });
   }
 

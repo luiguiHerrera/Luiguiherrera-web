@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { createDailySectorCache, loadSectorEtfsData } from "./sector-etfs.ts";
-import { SECTOR_ETFS } from "./sector-data-core.ts";
+import { SECTOR_ETFS, parseAlphaVantagePrices, type AlphaVantageDailyResponse } from "./sector-data-core.ts";
 
 function providerPayload(symbol: string) {
   return {
@@ -121,4 +121,25 @@ test("binds symbol, price field and each closed session before admitting a secto
       assert.equal(xlk?.lastUpdated, "2026-08-28"); assert.equal(xlk?.latestClose, 200);
     } else assert.equal(result.rotation, null, defect);
   }
+});
+
+test("malformed calendar dates and null close rows do not throw or masquerade as shorter usable history", async () => {
+  for (const [date, value] of [["2026-99-31", {"4. close":"25.0"}], ["2026-02-30", {"4. close":"25.0"}], ["2026-08-28", null]]) {
+    const rows = { [String(date)]: value };
+    assert.deepEqual(parseAlphaVantagePrices({"Time Series (Daily)": rows} as AlphaVantageDailyResponse), []);
+    const result = await loadSectorEtfsData({ apiKey:"test", now:Date.UTC(2026,7,31), sleep:async () => {}, fetcher:async () => {
+      const body = providerPayload("XLK");
+      Object.assign(body["Time Series (Daily)"], rows);
+      return Response.json(body);
+    }});
+    assert.equal(result.module.dataStatus, "unavailable");
+    assert.equal(result.rotation, null);
+  }
+  const badFirst = await loadSectorEtfsData({ apiKey:"test", now:Date.UTC(2026,7,31), sleep:async () => {}, fetcher:async () => {
+    const body = providerPayload("XLK");
+    const oldest = Object.keys(body["Time Series (Daily)"]).sort()[0];
+    Object.assign(body["Time Series (Daily)"][oldest], {"4. close":null});
+    return Response.json(body);
+  }});
+  assert.equal(badFirst.module.dataStatus,"unavailable");
 });

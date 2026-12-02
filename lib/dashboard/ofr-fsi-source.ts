@@ -19,7 +19,12 @@ export function compareOfrHistory(previous: OfrFsiDataset, next: OfrFsiDataset) 
   for (const row of before) {
     const replacement = current.get(row.date);
     if (!replacement) missing.push(row);
-    else if (seriesKeys.some(key => replacement[key] !== row[key])) revised++;
+    else {
+      // The public CSV supplies no withdrawal notices. A blank may extend a
+      // series, but cannot silently revoke a finite value already published.
+      if (seriesKeys.some(key => row[key] !== null && replacement[key] === null)) return null;
+      if (seriesKeys.some(key => replacement[key] !== row[key])) revised++;
+    }
     current.delete(row.date);
   }
   if (missing.length) {

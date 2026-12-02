@@ -7,6 +7,7 @@ import {
   buildSectorResult,
   buildUnavailableSectorResult,
   MIN_SECTOR_HISTORY,
+  isSectorDate,
   parseAlphaVantagePrices,
   sanitizeProviderMessage,
   SECTOR_ETFS,
@@ -94,11 +95,13 @@ async function fetchSectorHistory(
   }
   const series = payload["Time Series (Daily)"];
   if (series !== undefined && (!series || typeof series !== "object" || Array.isArray(series) ||
-      Object.entries(series).some(([date, values]) => !values || typeof values !== "object" || Array.isArray(values) ||
-        (/^\d{4}-\d{2}-\d{2}$/.test(date) && !Number.isFinite(Date.parse(`${date}T00:00:00Z`)))))) {
+      Object.keys(series).some(date => !isSectorDate(date)))) {
     throw new SectorDataUnavailableError(`Alpha Vantage ${symbol} invalid daily series`);
   }
   const prices = parseAlphaVantagePrices(payload).filter(point => point.date <= cutoff);
+  if (series && prices.length !== Object.keys(series).filter(date => date <= cutoff).length) {
+    throw new SectorDataUnavailableError(`Alpha Vantage ${symbol} invalid closed-session quote`);
+  }
   const message = sanitizeProviderMessage(providerMessage(payload));
   if (message || prices.length < MIN_SECTOR_HISTORY) {
     logSourceIssue(symbol, message ? "provider_message" : "insufficient_history", {
@@ -192,6 +195,11 @@ export function requireCompleteSectorSnapshot(result: SectorEtfsResult, now = Da
   assertUsableSectorRotation(result?.rotation, now, allowStale);
   if (result?.module?.dataStatus !== "automated" || result?.quantRisk?.dataStatus !== "automated") {
     throw new SectorDataUnavailableError("Sector snapshot is unavailable; cache not updated");
+  }
+  const rows = result.rotation!.sectors;
+  if (rows.some(sector => !Array.isArray(sector.dailyReturns) || sector.dailyReturns.length < MIN_SECTOR_HISTORY - 1 ||
+      sector.dailyReturns.some(value => !Number.isFinite(value)))) {
+    throw new SectorDataUnavailableError("Sector return history is incomplete; cache not updated");
   }
   const q=result.quantRisk;
   if(![q.ewmaVolAnnualized,q.garchVolForecast,q.averageCorrelation21d,q.averageCorrelation63d,

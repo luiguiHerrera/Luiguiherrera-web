@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { unstable_cache } from "next/cache";
+import { hostedCacheLoader } from "./hosted-cache-loader";
 import published from "./ofr-fsi-published.json";
 import { parseOfrFsiCsv, OfrFsiDataError, type OfrFsiSnapshot } from "./ofr-fsi";
 import { compareOfrHistory, refreshOfrFsiSnapshot } from "./ofr-fsi-source";
@@ -19,7 +20,7 @@ export async function getOfrFsiData(): Promise<OfrFsiSnapshot> {
   let previous = seed;
   let status = { failed: true };
   let lookupOnly = false;
-  const download = () => {
+  const download = (): Promise<OfrFsiSnapshot> => {
     if (lookupOnly) throw new OfrFsiDataError("No cached OFR publication");
     return attempt ??= (async () => {
       const candidate = await refreshOfrFsiSnapshot(previous);
@@ -34,7 +35,7 @@ export async function getOfrFsiData(): Promise<OfrFsiSnapshot> {
         { ...latest, refreshStatus: "retained" as const, lastRefreshError: "Official source could not be refreshed" };
     })();
   };
-  // Preserve the deployed publication callback and key for both lookups. A
+  // Both lookups use the same persistent publication slot. A
   // no-expiry lookup reads the last entry without refreshing or manufacturing
   // a seed entry. The hourly lookup can still trigger revalidation.
   const refreshPublication = async () => {
@@ -43,19 +44,19 @@ export async function getOfrFsiData(): Promise<OfrFsiSnapshot> {
     if (candidate.refreshStatus !== "current") throw new OfrFsiDataError("OFR refresh failed; retaining cached publication");
     return candidate;
   };
-  const readPublication = (revalidate: number | false) => unstable_cache(refreshPublication, [OFR_FSI_CACHE_TAG],
+  const readPublication = (revalidate: number | false) => unstable_cache(hostedCacheLoader(refreshPublication), [OFR_FSI_CACHE_TAG, "full-history"],
     { revalidate, tags: [OFR_FSI_CACHE_TAG] })();
-  async function lastPublication() {
+  async function lastPublication(): Promise<OfrFsiSnapshot> {
     lookupOnly = true;
     try { return await readPublication(false); }
     catch (error) { if (!(error instanceof OfrFsiDataError)) throw error; return seed; }
     finally { lookupOnly = false; }
   }
   previous = await lastPublication();
-  const readStatus = unstable_cache(async () => {
+  const readStatus = unstable_cache(hostedCacheLoader(async () => {
     const candidate = await download();
     return { failed: candidate.refreshStatus !== "current" };
-  }, [OFR_FSI_CACHE_TAG, "refresh-status"], { revalidate: 3600, tags: [OFR_FSI_CACHE_TAG] });
+  }), [OFR_FSI_CACHE_TAG, "refresh-status"], { revalidate: 3600, tags: [OFR_FSI_CACHE_TAG] });
   status = await readStatus();
   const publication = await readPublication(status.failed && !attempt ? false : 3600).catch(error => {
     if (!(error instanceof OfrFsiDataError)) throw error;

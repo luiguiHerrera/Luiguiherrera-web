@@ -3,7 +3,7 @@ import { unstable_cache } from 'next/cache';
 import snapshot from './capital-flows-published.json';
 import ewjSnapshot from './ewj-etf-flows-published.json';
 import type { CapitalFlowAssetPreview } from './capital-flows-preview-types';
-import { CAPITAL_FLOW_IDS, CapitalFlowSourceError, btcFlowRefreshStatus, latestClosedFlowSession } from './capital-flows-source.mjs';
+import { CAPITAL_FLOW_IDS, CapitalFlowSourceError, btcFlowRefreshStatus, overnightFlowAvailability } from './capital-flows-source.mjs';
 import {getEthAutomaticModel} from './get-eth-capital-flows';
 import {getEwjAutomaticModel} from './get-ewj-capital-flows';
 import {getRollingAutomaticModel, rollingFlowFallback} from './get-rolling-capital-flows';
@@ -46,20 +46,24 @@ export const getCachedCapitalFlow = (id:string) => process.env.NODE_ENV === 'dev
   : readPersistentCapitalFlow(id);
 
 export async function getPublishedCapitalFlows(): Promise<CapitalFlowAssetPreview[]> {
+  const asOf = new Date().toISOString();
+  const availability = (model: CapitalFlowAssetPreview) => {
+    if (model.id === 'btc') return {refreshStatus: btcFlowRefreshStatus(model.cutoffDate, asOf)};
+    if (model.id === 'eth') return {refreshStatus: model.cutoffDate && model.cutoffDate >= expectedEthFlowSession(asOf) ? 'current' as const : 'delayed' as const};
+    return overnightFlowAvailability(model.cutoffDate, asOf);
+  };
   return Promise.all(PUBLISHED_CAPITAL_FLOW_IDS.map(async id => {
-    const expected = id==='eth' ? expectedEthFlowSession() : latestClosedFlowSession();
     try {
       const model = await getCachedCapitalFlow(id);
-      return { ...model, refreshStatus: model.lastRefreshError ? 'unavailable' as const
-        : id==='btc' ? btcFlowRefreshStatus(model.cutoffDate)
-        : model.cutoffDate && model.cutoffDate >= expected ? 'current' as const : 'delayed' as const };
+      const state = availability(model);
+      return { ...model, ...state, refreshStatus: model.lastRefreshError ? 'unavailable' as const : state.refreshStatus };
     } catch (error) {
       if (!(error instanceof CapitalFlowSourceError)) throw error;
       console.warn('[dashboard:capital-flows] Retained bundled validated cut', { asset: id, reason: error.message });
       const fallback = id === 'ewj' ? ewjSnapshot as CapitalFlowAssetPreview
         : id === 'sp500' || id === 'gold' || id === 'btc' ? await rollingFlowFallback(id)
         : (snapshot as CapitalFlowAssetPreview[]).find(model => model.id === id)!;
-      return { ...fallback, refreshMode: 'automatic' as const, refreshStatus: 'unavailable' as const, lastRefreshError: error.message };
+      return { ...fallback, ...availability(fallback), refreshMode: 'automatic' as const, refreshStatus: 'unavailable' as const, lastRefreshError: error.message };
     }
   }));
 }

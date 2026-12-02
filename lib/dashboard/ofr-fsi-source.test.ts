@@ -42,7 +42,8 @@ test("a successful refresh replaces revised history and clears a previous failur
   assert.notEqual(snapshot.sourceHash, previous.sourceHash);
 });
 test("a missing contribution is retained as missing without replacing the official index", async () => {
-  const csv = seed.csv.replace("2026-11-20,-0.449,-0.782", "2026-11-20,-0.449,");
+  const last = seed.csv.trimEnd().split("\n").at(-1)!;
+  const csv = seed.csv + last.replace("2026-11-20,-0.449,-0.782", "2026-11-23,-0.449,") + "\n";
   const snapshot = await refreshOfrFsiSnapshot(previous, fetchResponse(csv), fixedNow);
   assert.equal(snapshot.refreshStatus, "current");
   assert.equal(snapshot.dataset.observations.at(-1)?.credit, null);
@@ -75,4 +76,32 @@ test("a complete revised source reports the change and keeps fine historical pre
   const csv = exportOfrFsiCsv(result.dataset, [point]).trimEnd().split("\r\n");
   assert.equal(csv[1].split(",")[10], "2021-12-03");
   assert.ok(Math.abs(Number(csv[1].split(",")[11]) - (-1.729443708510041)) < 1e-14);
+});
+
+test("a full date grid cannot erase published values; existing gaps and numeric revisions are admissible", async () => {
+  const lines = seed.csv.trimEnd().split("\n");
+  const blank = (line: string, field: number) => {
+    const cells = line.split(",");
+    cells[field] = "";
+    return cells.join(",");
+  };
+  for (const body of [
+    lines.map((row, i) => i > 0 && i < lines.length - 1 ? blank(row, 1) : row),
+    lines.map((row, i) => i === 1 ? blank(row, 2) : row),
+  ]) {
+    const retained = await refreshOfrFsiSnapshot(previous, fetchResponse(body.join("\n")), fixedNow);
+    assert.equal(retained.refreshStatus, "retained");
+    assert.equal(retained.dataset, previous.dataset);
+    assert.equal(retained.sourceHash, previous.sourceHash);
+    assert.equal(retained.retrievedAt, previous.retrievedAt);
+  }
+  const withGap = lines.map((row, i) => i === 1 ? blank(row, 2) : row).join("\n");
+  const previousWithGap = { ...previous, dataset: parseOfrFsiCsv(withGap),
+    sourceHash: createHash("sha256").update(withGap).digest("hex") };
+  const stillMissing = await refreshOfrFsiSnapshot(previousWithGap, fetchResponse(withGap), fixedNow);
+  assert.equal(stillMissing.refreshStatus, "current");
+  assert.equal(stillMissing.dataset.observations[0].credit, null);
+  const completed = await refreshOfrFsiSnapshot(previousWithGap, fetchResponse(seed.csv), fixedNow);
+  assert.equal(completed.refreshStatus, "current");
+  assert.equal(completed.changes?.revised, 1);
 });
