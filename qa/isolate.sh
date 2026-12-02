@@ -6,6 +6,9 @@ gid=$(id -g)
 test "$uid" -ne 0
 exec sudo unshare --net -- sh -ec '
   ip link set dev lo up
+  test "$(ip -o link show | wc -l)" -eq 1
+  test -z "$(ip route show default)"
+  test -z "$(ip -6 route show default)"
   uid=$1
   gid=$2
   shift 2
