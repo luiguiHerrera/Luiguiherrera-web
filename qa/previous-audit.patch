@@ -1,8 +1,9 @@
 diff --git a/scripts/qa-dashboard-contrast.mjs b/scripts/qa-dashboard-contrast.mjs
-index 7eede65e..40b52ca1 100644
+index a0092664..40b52ca1 100644
 --- a/scripts/qa-dashboard-contrast.mjs
 +++ b/scripts/qa-dashboard-contrast.mjs
-@@ -10,7 +10,6 @@ const colors = Array.from({length:256}, (_, n) => {
+@@ -9,11 +9,10 @@ const colors = Array.from({length:256}, (_, n) => {
+ });
  function luminance([r,g,b]) { return .2126 * colors[r] + .7152 * colors[g] + .0722 * colors[b]; }
  
 -export function textGeometry(targets) {
@@ -11,15 +12,22 @@ index 7eede65e..40b52ca1 100644
 +export function textGeometry(selectors) {
 +  return selectors.map(selector => {
      const el = document.querySelector(selector);
-     if (!el) throw Error(`Missing contrast target ${selector}`);
-@@ -55,5 +54,5 @@ export function textGeometry(targets) {
+-    if (!el) throw Error(`Missing contrast target ${selector} original=${original ?? selector}`);
++    if (!el) throw Error(`Missing contrast target ${selector}`);
+     const changes = [];
+     const walker = document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
+     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+@@ -54,7 +53,7 @@ export function textGeometry(targets) {
+         if (x2 > x1 && y2 > y1) changes.push({ink,required,box:[x1,y1,x2,y2]});
        }
      }
 -    return {selector,changes,originalMismatch: original !== undefined && document.querySelector(original) !== el};
 +    return {selector,changes};
    });
  }
-@@ -84,9 +83,8 @@ async function rgb(image) { return sharp(image).removeAlpha().toColourspace('srg
+ 
+@@ -83,11 +82,10 @@ async function rgb(image) { return sharp(image).removeAlpha().toColourspace('srg
+ 
  // A sticky header can overlap other text on a full-page exposure. Isolate any
  // inconclusive or failing target so only its own glyphs can change between shots.
 -async function inspectIsolated(page, descriptor) {
@@ -31,7 +39,9 @@ index 7eede65e..40b52ca1 100644
 +  const [inkGeometry] = await page.evaluate(textGeometry, [selector]);
    const origin = await target.evaluate(el => {
      const rect = el.getBoundingClientRect();
-@@ -124,11 +122,9 @@ async function inspectIsolated(page, descriptor) {
+     return [Math.floor(rect.left + scrollX), Math.floor(rect.top + scrollY)];
+@@ -123,13 +121,11 @@ async function inspectIsolated(page, descriptor) {
+   assert.deepEqual(dark.info,bare.info);
    const totals=new Map();
    collectContrasts([{selector,changes}],dark.data,light.data,bare.data,bare.info.width,bare.info.height,totals);
 -  return {...totals.get(selector),method:'isolated-glyphs',originalMismatch:inkGeometry.originalMismatch};
@@ -46,7 +56,9 @@ index 7eede65e..40b52ca1 100644
 +  if (!selectors.length) return [];
    const origin = await page.evaluate(()=>[scrollX,scrollY]);
    const totals = new Map();
-@@ -143,6 +139,5 @@ export async function inspectPendingContrast(page, descriptors) {
+   await page.evaluate(()=>scrollTo({left:0,top:0,behavior:'instant'}));
+@@ -142,8 +138,7 @@ export async function inspectPendingContrast(page, descriptors) {
+       await page.evaluate(step=>{
          for (const el of document.querySelectorAll('*')) if (el.clientWidth && el.scrollWidth-el.clientWidth>1 && /^(auto|scroll)$/.test(getComputedStyle(el).overflowX)) el.scrollLeft=step*el.clientWidth;
        },offset);
 -      const geometry=await page.evaluate(textGeometry,targets);
@@ -54,7 +66,9 @@ index 7eede65e..40b52ca1 100644
 +      const geometry=await page.evaluate(textGeometry,selectors);
        const options={fullPage:true,animations:'disabled',scale:'css'};
        const mask=await page.addStyleTag({content:'*, *::before, *::after { -webkit-text-fill-color:var(--qa-text-ink) !important; text-shadow:none !important; }'});
-@@ -163,11 +158,10 @@ export async function inspectPendingContrast(page, descriptors) {
+       const shots=[];
+@@ -162,12 +157,11 @@ export async function inspectPendingContrast(page, descriptors) {
+       assert.equal(bare.info.channels,3);
        collectContrasts(geometry,dark.data,light.data,bare.data,bare.info.width,bare.info.height,totals);
      }
 -    for (const target of targets) {
@@ -70,10 +84,11 @@ index 7eede65e..40b52ca1 100644
 +  return [...totals.values()];
  }
 diff --git a/scripts/qa-dashboard-parity.mjs b/scripts/qa-dashboard-parity.mjs
-index bd142111..40ac1c7a 100644
+index c41b6789..40ac1c7a 100644
 --- a/scripts/qa-dashboard-parity.mjs
 +++ b/scripts/qa-dashboard-parity.mjs
-@@ -23,42 +23,16 @@ const oracle = JSON.parse(await readFile(oraclePath,'utf8'));
+@@ -22,44 +22,18 @@ const axeReceipts = [];
+ const oracle = JSON.parse(await readFile(oraclePath,'utf8'));
  
  async function accessibility(page, scope) {
 -  const candidate = new URL(page.url()).port === '31902';
@@ -124,3 +139,46 @@ index bd142111..40ac1c7a 100644
 +  axeReceipts.push({port:location.port,path:location.pathname,scope,...summary,contrast});
    return summary;
  }
+ 
+@@ -99,7 +73,7 @@ async function captureOfr(page,date) {
+   const toggle = card.locator('button[aria-expanded][aria-controls$="-details"]');
+   if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.press('Enter');
+   const range = card.locator('input[value="all"]');
+-  await range.press('Space');
++  await range.locator('..').click();
+   await card.locator('input[value="all"]:checked').waitFor({state:'attached'});
+   const table = card.locator('details').filter({has:page.locator('table')}).first();
+   if (!await table.evaluate(el => el.open)) await table.locator('summary').press('Enter');
+@@ -111,31 +85,10 @@ async function captureOfr(page,date) {
+   assert.match(lines.at(-1), new RegExp('^' + date + ','));
+   assert.ok(lines.length > 2);
+   assert.ok(summary.replace(/\D/g,'').includes(String(lines.length - 1)));
+-  // The graph uses pointerleave to unmount its hover labels. A full-page WebKit
+-  // screenshot may scroll through the graph. Exercise the neutral and pinned
+-  // states deliberately so the same visible glyphs exist throughout each audit.
+-  const surface = card.locator('[data-ofr-history-inspection]');
+-  const tipScope = '[data-financial-environment] [data-ofr-history-inspection] [role=tooltip]';
+-  const tip = page.locator(tipScope);
+-  await page.mouse.move(0, 0);
+-  await surface.press('Escape');
+-  await tip.waitFor({state:'detached'});
+-  const audit = await accessibility(page,'[data-financial-environment]');
+-  await surface.click();
+-  await tip.waitFor({state:'visible'});
+-  const pinnedDate = await surface.getAttribute('data-selected-date');
+-  assert.match(pinnedDate ?? '', /^\d{4}-\d{2}-\d{2}$/);
+-  await page.mouse.move(0, 0);
+-  assert.equal(await tip.locator('time').getAttribute('datetime'), pinnedDate);
+-  const pinned = await accessibility(page,tipScope);
+-  assert.equal(await tip.locator('time').getAttribute('datetime'), pinnedDate);
+-  assert.ok(pinned.passCount > 0);
+-  await surface.press('Escape');
+-  await tip.waitFor({state:'detached'});
+   return {rows:lines.length-1,bytes:bytes.length,filename:download.suggestedFilename(),
+     sha256:sha256(bytes),table:sha256(await table.locator('table').innerText()),
+     states:await card.locator('[role=status]').allInnerTexts(),range:await range.isChecked(),summary,
+-    expanded:await toggle.getAttribute('aria-expanded'),axe:audit};
++    expanded:await toggle.getAttribute('aria-expanded'),axe:await accessibility(page,'[data-financial-environment]')};
+ }
+ 
+ async function cycle(context,variant,port,locale) {

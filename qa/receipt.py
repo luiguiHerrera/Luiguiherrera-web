@@ -46,7 +46,16 @@ def diagnose(error):
               'Call log', 'color-contrast', 'Invalid character', 'SyntaxError', 'document', 'getImageData')
     names = ('chartReferenceLabel', 'overview-date', 'flow-samples', 'flow-observation', 'flow-coverage',
              'vix-spot-caption', 'vx-caption','data-vix-chart','data-vix-spot-chart','price-reference-60')
-    return [t for t in tokens + names if t in error]
+    more = ('Repainting changed','Masking changed','Contrast target outside','Duplicate contrast','Every axe target','pinned.passCount','Expected','strictEqual','detached','visible','Locator','assert','Timeout','navigation','ENOENT')
+    matches = [t for t in tokens + names + more if t in error]
+    # Include DOM roles, CSS classes and test phase as diagnostics. Page data stays private.
+    if 'Missing contrast target' in error:
+        tail=error.partition('original=')[2]
+        matches += ['css/'+token for token in re.findall(r'(?<![a-zA-Z0-9])(time|span|strong|td|th|tr|caption|tooltip|button|table|div)(?![a-zA-Z0-9])',tail,re.I)][:12]
+        matches += ['target/'+token for token in re.findall(r'data-qa-contrast-node="([0-9]{1,5})"',error)][:1]
+    if not matches:
+        matches += ['error-shape/'+re.sub('[^a-zA-Z ]','',error.split(':')[0])[:55]]
+    return matches
 if parity:
     d = parity[0]
     result['pageDiagnostics'] = [{'path':r.get('route'), 'types':diagnose(r.get('error',''))} for r in d['receipts'] if r.get('error')]

@@ -56,13 +56,13 @@ jobs:
       - name: Run dashboard in a loopback-only network namespace
         working-directory: product
         run: |
-          export GITHUB_SHA=4269ad5cb93205ab2866973f87bbc1d78fd24399
+          export GITHUB_SHA=14c42fef1d56dab5ae1d5082177017b1eee0450e
           bash ../recipe/qa/isolate.sh bash ../recipe/qa/run-browser.sh "$ENGINE" "${{ matrix.repeat }}" > "$RUNNER_TEMP/private-browser.log" 2>&1
       - name: Exercise the independent web surface on loopback
         if: success() || failure()
         working-directory: product
         run: |
-          export GITHUB_SHA=4269ad5cb93205ab2866973f87bbc1d78fd24399
+          export GITHUB_SHA=14c42fef1d56dab5ae1d5082177017b1eee0450e
           qa="$GITHUB_WORKSPACE/recipe/qa"
           cd "$RUNNER_TEMP/qa-views/candidate"
           mkdir -p scripts/statistical-levels-release/qa-dependencies
