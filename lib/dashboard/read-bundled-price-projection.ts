@@ -29,7 +29,11 @@ export async function checkedBundledSource() {
   // New editions always go through normal Statistical Levels resolution.
   const provenance = JSON.parse(bytes.toString()) as Provenance;
   if (priceBytesDigest(bytes) !== admission.provenanceSha256) {
-    if (provenance.BASELINE_ID === admission.baseline) throw new PriceParticipationSourceError("Changed original price provenance");
+    const manifest = JSON.parse(await readFile(path.join(generated, "manifest.json"), "utf8"));
+    if (manifest.baseline?.id === admission.baseline || provenance.BASELINE_ID === admission.baseline ||
+        manifest.baseline?.id !== provenance.BASELINE_ID) {
+      throw new PriceParticipationSourceError("Changed original price provenance");
+    }
     return null;
   }
   for (const { FILE, SNAPSHOT_SHA256 } of provenance.snapshots) {
