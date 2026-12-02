@@ -3,8 +3,9 @@ name: Update statistical levels
 on:
   workflow_dispatch:
   schedule:
-    # Tue-Sat at 08:30 UTC. GitHub schedules run on the default branch.
+    # Tue–Sat UTC. The second delivery uses the same durable daily admission.
     - cron: "30 8 * * 2-6"
+    - cron: "17 12 * * 2-6"
 
 permissions:
   contents: write
@@ -65,6 +66,10 @@ jobs:
       - name: Archive, verify, seal, reread and generate a validated candidate
         id: prepare
         run: node scripts/statistical-levels-hosted.mjs prepare
+
+      - name: Verify the expected completed daily sessions for all 40 instruments
+        if: steps.prepare.outputs.mode == 'PREPARED'
+        run: node scripts/statistical-levels-candidate-sessions.mjs
 
       - name: Atomically commit validated snapshots and provenance, then push
         if: steps.prepare.outputs.mode == 'PREPARED'
