@@ -2,7 +2,7 @@
 import { flowMagnitudeReferences, magnitudePercentileText } from '@/lib/dashboard/flow-magnitude';
 
 
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { dashboardText, type DashboardLocale } from '@/lib/dashboard/dashboard-localization';
 import { DashboardChartCursor } from './DashboardChartCursor';
 import { flowCardTitle, formatFlowAmount } from '@/lib/dashboard/dashboard-overview';
@@ -26,6 +26,16 @@ function CapitalFlowChart({ points, expected, kind, asset, locale }: { points: A
   const [focused, setFocused] = useState<string | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const active = focused ?? hovered;
+  // A keyboard-selected observation remains pinned across layout-induced pointer
+  // entries. Actual mouse motion anywhere in the viewport returns control to hover.
+  useEffect(() => {
+    if (focused === null) return;
+    const resumeHover = (event: PointerEvent) => {
+      if (event.pointerType !== 'touch') setFocused(null);
+    };
+    window.addEventListener('pointermove', resumeHover, {capture:true, passive:true});
+    return () => window.removeEventListener('pointermove', resumeHover, true);
+  }, [focused]);
   const tooltipId = useId();
   const maxDaily = Math.max(1, ...points.map(point => Math.abs(point.flow ?? 0)));
   const step = 92 / Math.max(1, points.length);

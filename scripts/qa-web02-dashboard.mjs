@@ -143,6 +143,38 @@ async function inspectPrices(page, section, language) {
   return measurements;
 }
 
+async function pointWithMouse(page, point, row, card) {
+  const box=await point.evaluate(async el=>{
+    el.scrollIntoView({block:'center',inline:'center',behavior:'instant'});
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    const bounds=el.getBoundingClientRect();
+    const x=bounds.left+bounds.width/2, y=bounds.top+bounds.height/2;
+    const hit=document.elementFromPoint(x,y);
+    return {x,y,top:bounds.top,height:bounds.height,date:el.dataset.flowChartPoint,hit:hit?.closest('[data-flow-chart-point]')?.dataset.flowChartPoint};
+  });
+  assert.equal(box.hit,box.date,'Hit testing identifies the intended observation');
+  // Relocating the graph can put a different date beneath a stationary pointer.
+  // Start outside and cross the button vertically, including narrow annual bars.
+  await page.mouse.move(box.x,Math.max(1,box.top-7));
+  const motion=point.evaluate(el=>new Promise(resolve=>{
+    const handler=e=>{clearTimeout(timer);resolve({trusted:e.isTrusted,type:e.pointerType,date:el.dataset.flowChartPoint});};
+    const timer=setTimeout(()=>{el.removeEventListener('pointermove',handler);resolve(null);},4000);
+    el.addEventListener('pointermove',handler,{once:true});
+  }));
+  const [event]=await Promise.all([motion,(async()=>{
+    await page.mouse.move(box.x,box.top+box.height*.25,{steps:5});
+    await page.mouse.move(box.x,box.y,{steps:4});
+  })()]);
+  assert.deepEqual(event,{trusted:true,type:'mouse',date:box.date},'A native pointer movement reached the targeted session');
+  const tip=card.getByRole('tooltip');
+  await card.locator(`[data-flow-chart-point="${box.date}"][aria-describedby]`).waitFor({state:'attached'});
+  assert.equal(await point.getAttribute('aria-describedby'),await tip.getAttribute('id'));
+  const date=await row.locator('th').innerText(),amount=await row.locator('td').first().innerText();
+  assert.equal(await tip.locator('strong').innerText(),date,'Hover date equals the session row');
+  assert.ok((await tip.locator('span').first().innerText()).includes(amount),'Hovered daily flow equals the session row');
+  return {date:box.date,displayDate:date,displayAmount:amount,trusted:event.trusted};
+}
+
 async function inspectFlows(page, language) {
   const section=await openDisclosure(page,'details[data-dashboard-section="flows"]');
   const cards=section.locator('[data-flow-preview]');
@@ -158,6 +190,7 @@ async function inspectFlows(page, language) {
     if(scope!=='public') assert.deepEqual(calendarSelectors.filter(id=>['1m','3m','6m','1y'].includes(id)).sort(),['1m','1y','3m','6m'],`Calendar windows missing for ${asset}`);
     const observationDate=await card.locator('[data-flow-observation] time').getAttribute('datetime');
     const windowCounts=[];
+    const pointerChecks=[];
     for(let i=0;i<labels.length;i++) {
       await clickCentered(choices.nth(i));
       await card.locator('[role="group"] button[aria-pressed="true"]').filter({hasText:labels[i]}).waitFor({state:'visible'});
@@ -196,12 +229,11 @@ async function inspectFlows(page, language) {
       const cell=await last.locator('td').first().innerText();
       assert.ok((await tip.innerText()).includes(cell),'Table amount equals focused chart point');
       assert.ok((await tip.innerText()).includes(await last.locator('th').innerText()),'Tooltip date equals table date');
-      const first=points.first();
-      await first.hover();
-      const firstDate=await first.getAttribute('data-flow-chart-point');
-      await card.locator(`[data-flow-chart-point="${firstDate}"][aria-describedby]`).waitFor({state:'attached'});
-      assert.equal(await first.getAttribute('aria-describedby'),await tip.getAttribute('id'));
-      assert.ok((await tip.innerText()).includes(await rows.last().locator('th').innerText()),'Hover date equals earliest session row');
+      const alternations=asset==='sp500' && page.viewportSize().width===768 ? 3 : 1;
+      for(let attempt=0;attempt<alternations;attempt++) {
+        pointerChecks.push(await pointWithMouse(page,points.first(),rows.last(),card));
+        pointerChecks.push(await pointWithMouse(page,points.last(),rows.first(),card));
+      }
       await trigger.press('Enter');
     }
     if(scope!=='public') {
@@ -211,7 +243,7 @@ async function inspectFlows(page, language) {
       if(asset==='eth') await card.locator('button[aria-controls$="-context"]').press('Enter');
     }
     const cmp=await card.locator('[data-comparison-window="1"] strong').innerText();
-    results.push({asset,observationDate,windows:windowCounts,day:number(cmp,language),displayDay:cmp});
+    results.push({asset,observationDate,windows:windowCounts,pointerChecks,day:number(cmp,language),displayDay:cmp});
   }
   return results;
 }
