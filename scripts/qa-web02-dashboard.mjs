@@ -256,6 +256,58 @@ async function inspectFlows(page, language) {
   return results;
 }
 
+async function measureMaturityAxis(page, language, width) {
+  await openDisclosure(page, 'details[data-dashboard-section="vix"]');
+  const chart = page.locator('[data-vix-chart]');
+  if (!await chart.locator('[data-vix-point]').count()) return { status: 'unavailable', points: [] };
+  const geometry = await chart.evaluate((el, lang) => {
+    const locale = lang === 'es' ? 'es-ES' : 'en-US';
+    const center = rect => (rect.left + rect.right) / 2;
+    const axis = [...el.querySelector('[data-vix-axis]').children];
+    const bounds = el.getBoundingClientRect();
+    let previousYear;
+    let previousRight = -Infinity;
+    const points = [...el.querySelectorAll('[data-vix-point]')].map(button => {
+      const label = button.dataset.vixPoint;
+      const slot = Number(label.slice(2)) - 1;
+      const tick = axis[slot];
+      // A CSS grid item's box can be wider than its centered text.
+      const range = document.createRange();
+      range.selectNodeContents(tick);
+      const text = range.getBoundingClientRect();
+      const marker = button.getBoundingClientRect();
+      const visible = getComputedStyle(tick).visibility === 'visible';
+      const accessible = button.getAttribute('aria-label');
+      const date = tick.querySelector('time')?.dateTime;
+      const shown = tick.textContent.trim();
+      let matches = null;
+      if (date) {
+        const utc = new Date(date + 'T00:00:00Z');
+        const options = {timeZone:'UTC', month:'short', day:'numeric'};
+        const full = new Intl.DateTimeFormat(locale, {...options, year:'numeric'}).format(utc);
+        const year = utc.getUTCFullYear();
+        const code = 'FGHJKMNQUVXZ'[utc.getUTCMonth()] + String(year).slice(-1);
+        const short = new Intl.DateTimeFormat(locale, options).format(utc);
+        const expected = previousYear && previousYear !== year ? short + ' ’' + String(year).slice(-2) : short;
+        matches = shown === expected && accessible.startsWith(label + ', VX/' + code + ', ' + full + ',');
+        previousYear = year;
+      }
+      const result = {label, date:date ?? null, shown, accessible, visible, matches,
+        offset:visible ? center(text) - center(marker) : null,
+        withinChart:!visible || (text.left >= bounds.left - 1 && text.right <= bounds.right + 1),
+        overlaps:visible && text.left < previousRight - 0.5,
+        markerX:center(marker) - bounds.left, labelX:visible ? center(text) - bounds.left : null};
+      if (visible) previousRight = text.right;
+      return result;
+    });
+    return {status:'observed', points, axisCount:axis.length};
+  }, language);
+  if (engine === 'chromium' && (width === 390 || width === 1440)) {
+    await chart.screenshot({path:path.join(output,`${language}-${width}-vx-maturities.png`),animations:'disabled'});
+  }
+  return geometry;
+}
+
 async function inspectRisk(page,language) {
   await openDisclosure(page,'details[data-dashboard-section="vix"]');
   const metrics=await page.locator('[data-quant-primary-metric]').evaluateAll(els=>els.map(el=>({id:el.dataset.quantPrimaryMetric,value:el.querySelector('p:nth-child(2)')?.textContent,available:el.dataset.available})));
@@ -388,6 +440,16 @@ async function scenario(language,width){
       await target.press('End');
       await target.locator('xpath=ancestor::section[1]').screenshot({path:path.join(output,`${language}-${width}-price-chart.png`),animations:'disabled'});
     }
+    await step('vx-maturity-axis', async () => {
+      const axis = report.vxAxis = await measureMaturityAxis(page, language, width);
+      if (axis.status === 'observed' && scope !== 'public') {
+        assert.equal(axis.points.length, axis.axisCount, 'One tick per admitted VX contract');
+        for (const point of axis.points) {
+          assert.ok(point.matches && point.withinChart && !point.overlaps, 'VX maturity date/label: ' + JSON.stringify(point));
+          if (point.visible) assert.ok(Math.abs(point.offset) <= 1, 'VX date off its marker: ' + JSON.stringify(point));
+        }
+      }
+    });
     report.risk=await step('risk-values-and-curve',()=>inspectRisk(page,language));
     report.flows=await step('flow-windows-tables-tooltips',()=>inspectFlows(page,language));
     if(report.flows && (width===1440 || width===390)) {

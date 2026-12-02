@@ -120,6 +120,10 @@ function formatInterpretation(value: string, locale: Locale) {
     "Los vencimientos más lejanos cotizan por encima del contrato cercano.",
   );
 }
+function maturityX(index: number, count: number) {
+  return 4 + 92 * index / Math.max(count - 1, 1);
+}
+
 function curvePoints(points: VixTermStructurePoint[]) {
   const validPoints = points
     .map((point, index) => ({ point, index }))
@@ -132,11 +136,10 @@ function curvePoints(points: VixTermStructurePoint[]) {
   const padding = Math.max((max - min) * 0.16, 0.35);
   const domainMin = min - padding;
   const range = Math.max(max + padding - domainMin, 0.01);
-  const step = 92 / Math.max(points.length - 1, 1);
 
   return validPoints.map(({ point, index }) => ({
     point,
-    x: 4 + index * step,
+    x: maturityX(index, points.length),
     y: 82 - ((point.value - domainMin) / range) * 70,
   }));
 }
@@ -230,17 +233,14 @@ function TermStructureChart({
         ) : null}
       </div>
 
-      <div
-        className="mt-1 grid text-center"
-        style={{ gridTemplateColumns: `repeat(${Math.max(data.points.length, 1)}, minmax(0, 1fr))`, paddingInline: "4%" }}
-        data-vix-axis
-      >
+      <div className="relative mt-1 h-5" data-vix-axis>
         {data.points.map((point, index) => (
           <span
             key={point.label}
-            className={`${index % 2 === 1 && index !== data.points.length - 1 ? "invisible sm:visible" : "visible"} min-w-0 text-[9px] font-semibold tracking-[-0.02em] text-muted sm:text-[10px] md:text-[11px]`}
+            style={{ left: `${maturityX(index, data.points.length)}%` }}
+            className={`${index % 2 === 1 && index !== data.points.length - 1 ? "invisible sm:visible" : "visible"} absolute top-0 -translate-x-1/2 whitespace-nowrap text-[9px] font-semibold tracking-[-0.02em] text-muted sm:text-[10px] md:text-[11px]`}
           >
-            {formatAxisExpiration(point, data.points[index - 1], locale)}
+            {point.expirationDate ? <time dateTime={point.expirationDate}>{formatAxisExpiration(point, data.points[index - 1], locale)}</time> : point.label}
           </span>
         ))}
       </div>
