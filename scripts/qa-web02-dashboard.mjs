@@ -346,8 +346,20 @@ async function scenario(language,width){
       await chart.screenshot({path:path.join(output,`${language}-${width}-flow-chart.png`),animations:'disabled'});
     }
     if(scope!=='public') await step('expanded-accessibility',async()=>{
-      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'Expanded page overflows viewport');
       await checkAxe(page,'main','dashboard-expanded',report);
+      const overflow=await page.evaluate(()=>{
+        const width=document.documentElement.scrollWidth;
+        if(width<=innerWidth+1) return null;
+        const outside=[...document.querySelectorAll('main *')].filter(el=>{
+          if(el.getBoundingClientRect().right<=innerWidth+1) return false;
+          for(let p=el.parentElement;p && p!==document.body;p=p.parentElement) {
+            if(['auto','hidden','scroll','clip'].includes(getComputedStyle(p).overflowX) && p.getBoundingClientRect().right<=innerWidth+1) return false;
+          }
+          return true;
+        }).slice(0,12).map(el=>[el.tagName,el.className?.toString().slice(0,100),el.textContent?.trim().slice(0,40)]);
+        return {width,viewport:innerWidth,outside};
+      });
+      assert.equal(overflow,null,`Expanded page overflows viewport: ${JSON.stringify(overflow)}`);
     });
     await step('switch-dashboard-language',async()=>{
       const other=language==='es'?'en':'es';

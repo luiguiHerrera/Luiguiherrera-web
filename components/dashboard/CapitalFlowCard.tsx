@@ -65,7 +65,7 @@ function CapitalFlowChart({ points, expected, kind, asset, locale }: { points: A
                 aria-label={t(`${date(point.date)} · Flujo diario: ${usd(point.flow)} · Acumulado: ${usd(point.cumulative)}`)}
                 aria-describedby={active===point.date ? tooltipId : undefined}
                 onMouseEnter={()=>setHovered(point.date)} onMouseLeave={()=>setHovered(null)}
-                onMouseMove={event=>{ if (event.movementX || event.movementY) setFocused(null); }}
+                onPointerMove={event=>{ if (event.pointerType === 'mouse') setFocused(null); }}
                 onKeyDown={()=>setFocused(point.date)} onFocus={()=>setFocused(point.date)} onBlur={()=>setFocused(null)} onClick={event=>event.currentTarget.focus()}>
                 {point.cumulative!=null ? <span className={styles.dot} style={{top:`${lineY(point.cumulative)/78*100}%`}} aria-hidden="true" /> : null}
               </button>)}
