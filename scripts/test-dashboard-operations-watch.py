@@ -31,6 +31,17 @@ class WatchTests(unittest.TestCase):
         with patch.object(watch,'github',side_effect=read):
             self.assertEqual(watch.previous(2,'vercel-deployment'),(None,True))
 
+    def test_vx_incident_remains_independent_from_adjusted_risk(self):
+        vx = self.row("RETAINED", "TRANSPORT", "cboe-vx")
+        adjusted = self.row("UNCHANGED", name="historical-risk")
+        incidents, events = watch.transitions({}, [vx, adjusted])
+        self.assertEqual(list(incidents), ["cboe-vx"])
+        self.assertEqual([event for event, _ in events], ["opened"])
+        self.assertEqual(watch.transitions(incidents, [vx, adjusted]), (incidents, []))
+        recovered, events = watch.transitions(incidents, [self.row("PUBLISHED", name="cboe-vx")])
+        self.assertEqual(recovered, {})
+        self.assertEqual([event for event, _ in events], ["recovered"])
+
     def test_sliding_date_does_not_repeat_alert(self):
         failed=self.row('RETAINED','QUOTA')
         state,events=watch.transitions({},[failed])
