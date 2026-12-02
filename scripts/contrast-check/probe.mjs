@@ -45,7 +45,7 @@ export async function inspectContrast(page, area, stage, report, output) {
     // Capture fixed-height document strips. PAGE coordinates are stable across the three paints.
     const all=[];
     for(const y of [...new Set(result.parts.flatMap(p=>p.rects.flatMap(r=>{const out=[];for(let i=Math.max(0,Math.floor(r[1]/1500));i<=Math.floor(Math.min(height-1,r[3])/1500);i++)out.push(i*1500);return out;})))].sort((a,b)=>a-b)){
-      const buffer=await page.screenshot({clip:{x:0,y,width,height:Math.min(1500,height-y)},animations:'disabled',timeout:45000});
+      const buffer=await page.screenshot({fullPage:true,scale:'css',clip:{x:0,y,width,height:Math.min(1500,height-y)},animations:'disabled',timeout:45000});
       all.push([y,PNG.sync.read(buffer)]);
     }return new Map(all);
   });
