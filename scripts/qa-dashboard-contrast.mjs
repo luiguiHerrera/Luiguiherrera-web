@@ -43,7 +43,11 @@ export function textGeometry(selectors) {
       const ink = [r,g,b,Math.round(alpha*255)];
       const size = parseFloat(style.fontSize), bold = Number(style.fontWeight) >= 700;
       const required = size >= 24 || (bold && size >= 56 / 3) ? 3 : 4.5;
-      for (const rect of range.getClientRects()) {
+      // Font bearings may extend beyond the DOM text advance, especially a single
+      // italic i or a minus sign. A text-only leaf supplies the painted border box.
+      const singleGlyph = parent===el && !el.children.length && [...node.textContent.trim()].length===1;
+      const rectangles = singleGlyph ? [el.getBoundingClientRect()] : range.getClientRects();
+      for (const rect of rectangles) {
         const x1 = Math.ceil(Math.max(left,rect.left)), x2 = Math.floor(Math.min(right,rect.right));
         const y1 = Math.ceil(Math.max(top,rect.top + scrollY)), y2 = Math.floor(Math.min(bottom,rect.bottom + scrollY));
         if (x2 > x1 && y2 > y1) changes.push({ink,required,box:[x1,y1,x2,y2]});
@@ -75,6 +79,50 @@ export function collectContrasts(geometry, dark, light, background, width, heigh
 }
 
 async function rgb(image) { return sharp(image).removeAlpha().toColourspace('srgb').raw().toBuffer({resolveWithObject:true}); }
+
+// A sticky header can overlap other text on a full-page exposure. Isolate any
+// inconclusive or failing target so only its own glyphs can change between shots.
+async function inspectIsolated(page, selector) {
+  const target = page.locator(selector);
+  await target.scrollIntoViewIfNeeded();
+  const [inkGeometry] = await page.evaluate(textGeometry, [selector]);
+  const origin = await target.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    return [Math.floor(rect.left + scrollX), Math.floor(rect.top + scrollY)];
+  });
+  const changes = inkGeometry.changes.map(({ink,required,box}) => ({ink,required,
+    box:box.map((n,index)=>Math.max(0,n-origin[index%2]))}));
+  const originals = await target.evaluate(el => {
+    const property = 'data-qa-contrast-isolate';
+    const value = el.getAttribute(property);
+    el.setAttribute(property, '');
+    return value;
+  });
+  const mask = await page.addStyleTag({content:`
+    [data-qa-contrast-isolate], [data-qa-contrast-isolate] * {
+      -webkit-text-fill-color:var(--qa-text-ink) !important; text-shadow:none !important;
+    }`});
+  const shots=[];
+  try {
+    for (const ink of ['#000','#fff','transparent']) {
+      await page.evaluate(value=>document.documentElement.style.setProperty('--qa-text-ink',value),ink);
+      shots.push(await rgb(await target.screenshot({animations:'disabled',scale:'css'})));
+    }
+  } finally {
+    await mask.evaluate(style=>style.remove());
+    await target.evaluate((el,old)=>{
+      if (old===null) el.removeAttribute('data-qa-contrast-isolate');
+      else el.setAttribute('data-qa-contrast-isolate',old);
+    },originals);
+    await page.evaluate(()=>document.documentElement.style.removeProperty('--qa-text-ink'));
+  }
+  const [dark,light,bare]=shots;
+  assert.deepEqual(dark.info,light.info);
+  assert.deepEqual(dark.info,bare.info);
+  const totals=new Map();
+  collectContrasts([{selector,changes}],dark.data,light.data,bare.data,bare.info.width,bare.info.height,totals);
+  return {...totals.get(selector),method:'isolated-glyphs'};
+}
 
 export async function inspectPendingContrast(page, selectors) {
   if (!selectors.length) return [];
@@ -108,6 +156,9 @@ export async function inspectPendingContrast(page, selectors) {
       assert.deepEqual(dark.info,bare.info,'Masking changed the image dimensions');
       assert.equal(bare.info.channels,3);
       collectContrasts(geometry,dark.data,light.data,bare.data,bare.info.width,bare.info.height,totals);
+    }
+    for (const [selector,row] of totals) {
+      if (row.pixels<2 || !row.pass) totals.set(selector,await inspectIsolated(page,selector));
     }
   } finally {
     await page.evaluate(([x,y])=>{for(const el of document.querySelectorAll('*')) if(el.scrollLeft)el.scrollLeft=0; scrollTo({left:x,top:y,behavior:'instant'});},origin);
