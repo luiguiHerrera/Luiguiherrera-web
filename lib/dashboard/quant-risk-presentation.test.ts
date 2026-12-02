@@ -32,9 +32,9 @@ test("preserves EWMA, GARCH, correlation and dispersion in both languages", () =
     const presentation = buildQuantRiskPresentation(automatedData, locale);
     assert.deepEqual(
       presentation.primaryMetrics.map(({ id, value }) => [id, value]),
-      [["ewma", "+7.1%"], ["garch", "+7.3%"], ["correlation", "0.12"]],
+      [["ewma", locale === "es" ? "7,1%" : "7.1%"], ["garch", locale === "es" ? "7,3%" : "7.3%"], ["correlation", locale === "es" ? "0,12" : "0.12"]],
     );
-    assert.deepEqual(presentation.dispersion, [{ label: "1W", value: "+3.4%" }, { label: "1M", value: "+6.8%" }]);
+    assert.deepEqual(presentation.dispersion, [{ label: "1W", value: locale === "es" ? "3,4 pp" : "3.4 pp" }, { label: "1M", value: locale === "es" ? "6,8 pp" : "6.8 pp" }]);
     assert.equal(presentation.status, locale === "es" ? "Datos automatizados" : "Automated data");
   }
 });
@@ -52,9 +52,9 @@ test("retired fields in a previous cached snapshot cannot reintroduce the index 
     assert.match(html, /data-quant-primary-metric="ewma"/);
     assert.match(html, /data-quant-primary-metric="garch"/);
     assert.match(html, /data-quant-primary-metric="correlation"/);
-    assert.match(html, /\+7\.1%/);
-    assert.match(html, /\+7\.3%/);
-    assert.match(html, /0\.12/);
+    assert.match(html, locale === "es" ? /7,1%/ : /7\.1%/);
+    assert.match(html, locale === "es" ? /7,3%/ : /7\.3%/);
+    assert.match(html, locale === "es" ? /0,12/ : /0\.12/);
   }
 });
 
@@ -90,7 +90,7 @@ test("hides legacy EWMA fallback values under the GARCH label while retaining EW
   assert.equal(garch?.available, false);
   assert.match(garch?.note ?? "", /Fixed parameters/);
   assert.equal(fallback.readiness.find((item) => item.id === "garch")?.value, "Not enough data");
-  assert.equal(fallback.primaryMetrics.find((metric) => metric.id === "ewma")?.value, "+7.1%");
+  assert.equal(fallback.primaryMetrics.find((metric) => metric.id === "ewma")?.value, "7.1%");
   const html = renderToStaticMarkup(createElement(QuantRiskPanel, { data: { ...automatedData, modelStatus: "fallback_ewma", garchVolForecast: 18.2 }, locale: "en" }));
   assert.doesNotMatch(html, /18\.2%|EWMA fallback/);
 });
@@ -119,7 +119,7 @@ test("localizes the presentation and keeps the disclosure collapsed by default",
   const english = buildQuantRiskPresentation(automatedData, "en");
   assert.equal(english.copy.eyebrow, "Quantitative risk");
   assert.equal(english.copy.title, "Statistical conditions");
-  assert.equal(english.primaryMetrics[0].value, "+7.1%");
+  assert.equal(english.primaryMetrics[0].value, "7.1%");
   assert.equal(english.sourceName, "Own calculations on sector ETF proxies via price provider");
 
   const component = readFileSync(new URL("../../components/dashboard/QuantRiskPanel.tsx", import.meta.url), "utf8");

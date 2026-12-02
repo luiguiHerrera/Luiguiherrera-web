@@ -7,7 +7,7 @@ import { sessionDates } from "../research/mcclellan-core.mjs";
 import { PRICE_PARTICIPATION_SECTOR_TICKERS } from "./price-participation";
 import {
   PRICE_PARTICIPATION_HISTORY_LIMIT, PRICE_PARTICIPATION_SOURCE_URL,
-  PriceParticipationSourceError, extractPriceParticipationSeries, loadPriceParticipationPublication,
+  PriceParticipationSourceError, extractPriceParticipationSeries, loadPriceParticipationPublication, pricePublicationAt,
   type PriceParticipationSourceDependencies,
 } from "./price-participation-source";
 
@@ -51,6 +51,41 @@ test("one publication and one resolver supply SPY plus exactly twelve same-sourc
   assert.equal(publication.authority.revision, snapshot.revision);
   assert.equal(publication.authority.retrievedAt, "2026-11-25T10:00:00.000Z");
   assert.equal(publication.refreshStatus, "current");
+});
+
+test("a verified fallback preserves the original close and reports the failed discovery", async () => {
+  const f = fixture();
+  f.dependencies.loadPublishedPage = async () => ({ ...f.page, publication: { readFailure: "RUN_INDEX_HTTP_429", producerFailureAt: null } });
+  const result = await loadPriceParticipationPublication(f.dependencies);
+  assert.equal(result.priceThrough, "2026-11-23");
+  assert.equal(pricePublicationAt(result, "2026-11-25T10:00:00Z").refreshStatus, "retained");
+  assert.equal(result.authority.revision, snapshot.revision);
+});
+
+test("cached prices are reassessed against the session delivery window without changing prices", async () => {
+  const publication = await loadPriceParticipationPublication(fixture().dependencies);
+  const states = [
+    ["2026-11-24T13:00:00Z", "current"],
+    ["2026-11-25T10:00:00Z", "pending"],
+    ["2026-11-25T20:30:00Z", "delayed"],
+  ];
+  for (const [instant, expected] of states) {
+    const result = pricePublicationAt(publication, instant);
+    assert.equal(result.refreshStatus, expected);
+    assert.equal(result.priceThrough, publication.priceThrough);
+    assert.equal(result.series, publication.series);
+    assert.equal(result.authority, publication.authority);
+  }
+  assert.equal(publication.refreshStatus, "current");
+});
+
+test("a failed producer preserves an older observation without mislabelling a complete current session", async () => {
+  const f = fixture();
+  f.dependencies.loadPublishedPage = async () => ({ ...f.page, publication: { readFailure: null, producerFailureAt: "2026-11-25T08:30:00Z" } });
+  const result = await loadPriceParticipationPublication(f.dependencies);
+  assert.equal(result.refreshStatus, "retained");
+  for (const record of f.assets.values()) record.dataAuthority!.lastCompletedObservation.daily = "2026-11-24";
+  assert.equal((await loadPriceParticipationPublication(f.dependencies)).refreshStatus, "current");
 });
 
 test("all thirteen series retain only their last 300 completed daily observations", async () => {
@@ -181,7 +216,7 @@ test("publication I/O failures reject rather than resolve a substitute; framewor
 const require = createRequire(import.meta.url), ts = require("typescript");
 function getterHarness() {
   let failure: Error | null = null;
-  const candidate = { marker: "validated-publication" };
+  const candidate = { priceThrough: "2026-11-23", refreshStatus: "current" };
   let callback: (() => Promise<unknown>) | null = null;
   let cacheOptions: unknown;
   const source = readFileSync(new URL("./get-price-participation-data.ts", import.meta.url), "utf8");
@@ -194,6 +229,7 @@ function getterHarness() {
     } };
     if (name.endsWith("/published-data")) return { loadPublishedPage: () => {}, sourceForSnapshot: () => {} };
     if (name === "./price-participation-source") return { PriceParticipationSourceError,
+      pricePublicationAt: (data: Awaited<ReturnType<typeof loadPriceParticipationPublication>>) => pricePublicationAt(data, "2026-11-24T13:00:00Z"),
       loadPriceParticipationPublication: async () => { if (failure) throw failure; return candidate; } };
     throw new Error(name);
   };
@@ -204,7 +240,7 @@ function getterHarness() {
 
 test("the hosted cache is hourly and its strict callback propagates refresh failures", async () => {
   const harness = getterHarness();
-  assert.equal(await harness.get(), harness.candidate);
+  assert.deepEqual(await harness.get(), harness.candidate);
   assert.deepEqual(harness.options(), { revalidate: 3600, tags: ["dashboard-price-participation-publication-v1"] });
   harness.fail(new PriceParticipationSourceError("source refresh failed"));
   await assert.rejects(harness.strict(), PriceParticipationSourceError);

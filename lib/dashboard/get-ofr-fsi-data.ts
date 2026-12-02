@@ -1,7 +1,9 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { unstable_cache } from "next/cache";
+import { hostedCacheLoader } from "./hosted-cache-loader";
 import published from "./ofr-fsi-published.json";
 import { parseOfrFsiCsv, OfrFsiDataError, type OfrFsiSnapshot } from "./ofr-fsi";
-import { refreshOfrFsiSnapshot } from "./ofr-fsi-source";
+import { compareOfrHistory, refreshOfrFsiSnapshot } from "./ofr-fsi-source";
 
 export const OFR_FSI_CACHE_TAG = "ofr-fsi-publication-v1";
 const seed: OfrFsiSnapshot = {
@@ -9,31 +11,56 @@ const seed: OfrFsiSnapshot = {
   sourceHash: published.sourceHash, refreshStatus: "current",
 };
 
-/** One persistent validated publication and a small, separate refresh-status record.
- * Failed callbacks NEVER write old data over a newer successful publication.
- * Both hourly refreshes share the same source request when run together. */
+/** A successful source response is checked against the hosted publication, or
+ * the reviewed bundled history when storage is empty. Failed callbacks never
+ * write over a valid publication. The status slot also bounds retries. */
 export async function getOfrFsiData(): Promise<OfrFsiSnapshot> {
+  const requestContext = AsyncLocalStorage.snapshot();
   let attempt: Promise<OfrFsiSnapshot> | undefined;
-  const download = () => attempt ??= refreshOfrFsiSnapshot(seed);
-  const readStatus = unstable_cache(async () => {
-    const candidate = await download();
-    return { failed: candidate.refreshStatus !== "current" };
-  }, [OFR_FSI_CACHE_TAG, "refresh-status"], { revalidate: 3600, tags: [OFR_FSI_CACHE_TAG] });
-  // The status record also bounds retries after an outage. A stale status read
-  // starts its refresh now; both callbacks then share that attempt Promise.
-  const status = await readStatus();
+  let previous = seed;
+  let status = { failed: true };
+  let lookupOnly = false;
+  const download = (): Promise<OfrFsiSnapshot> => {
+    if (lookupOnly) throw new OfrFsiDataError("No cached OFR publication");
+    return attempt ??= (async () => {
+      const candidate = await refreshOfrFsiSnapshot(previous);
+      if (candidate.refreshStatus !== "current") return candidate;
+      // A newer refresh may have finished while the source was in transit. Read
+      // the persistent slot from the request context (nested Next caches bypass
+      // storage) immediately before accepting this response.
+      const latest = await requestContext(lastPublication);
+      if (latest.sourceHash === previous.sourceHash) return candidate;
+      const changes = compareOfrHistory(latest.dataset, candidate.dataset);
+      return changes ? { ...candidate, changes: { ...changes, previousHash: latest.sourceHash } } :
+        { ...latest, refreshStatus: "retained" as const, lastRefreshError: "Official source could not be refreshed" };
+    })();
+  };
+  // Both lookups use the same persistent publication slot. A
+  // no-expiry lookup reads the last entry without refreshing or manufacturing
+  // a seed entry. The hourly lookup can still trigger revalidation.
   const refreshPublication = async () => {
     if (status.failed && !attempt) throw new OfrFsiDataError("OFR retry deferred; retaining cached publication");
     const candidate = await download();
     if (candidate.refreshStatus !== "current") throw new OfrFsiDataError("OFR refresh failed; retaining cached publication");
     return candidate;
   };
-  const readPublication = unstable_cache(refreshPublication, [OFR_FSI_CACHE_TAG], {
-    revalidate: status.failed && !attempt ? false : 3600, tags: [OFR_FSI_CACHE_TAG],
-  });
-  const publication = await readPublication().catch(error => {
+  const readPublication = (revalidate: number | false) => unstable_cache(hostedCacheLoader(refreshPublication), [OFR_FSI_CACHE_TAG, "full-history"],
+    { revalidate, tags: [OFR_FSI_CACHE_TAG] })();
+  async function lastPublication(): Promise<OfrFsiSnapshot> {
+    lookupOnly = true;
+    try { return await readPublication(false); }
+    catch (error) { if (!(error instanceof OfrFsiDataError)) throw error; return seed; }
+    finally { lookupOnly = false; }
+  }
+  previous = await lastPublication();
+  const readStatus = unstable_cache(hostedCacheLoader(async () => {
+    const candidate = await download();
+    return { failed: candidate.refreshStatus !== "current" };
+  }), [OFR_FSI_CACHE_TAG, "refresh-status"], { revalidate: 3600, tags: [OFR_FSI_CACHE_TAG] });
+  status = await readStatus();
+  const publication = await readPublication(status.failed && !attempt ? false : 3600).catch(error => {
     if (!(error instanceof OfrFsiDataError)) throw error;
-    return { ...seed, refreshStatus: "retained" as const, lastRefreshError: "Official source could not be refreshed" };
+    return { ...previous, refreshStatus: "retained" as const, lastRefreshError: "Official source could not be refreshed" };
   });
   return status.failed ? { ...publication, refreshStatus: "retained", lastRefreshError: "Official source could not be refreshed" } : publication;
 }

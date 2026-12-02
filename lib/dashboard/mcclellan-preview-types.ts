@@ -11,6 +11,7 @@ export type McClellanPreviewData = {
   declaredTotal: number;
   cutoffDate: string;
   sourceGeneratedAt: string;
+  sourceRetrievedAt?: string | null;
   sourceCommit: string;
   sourceBlob: string;
   sourceRows: number;

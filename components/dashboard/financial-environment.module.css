@@ -93,7 +93,7 @@
 .historyLine { fill: none; stroke: var(--ofr-green); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
 .cursorLine { stroke: var(--ofr-gold); stroke-width: 0.8; opacity: 0.6; }
 .cursorPoint { fill: var(--ofr-gold); stroke: #fffdf9; stroke-width: 1; }
-.zeroLabel { position: absolute; left: 18px; padding: 1px 5px; transform: translateY(-120%); background: #fcfaf4e6; color: var(--ofr-muted); font-size: 10px; pointer-events: none; }
+.zeroLabel { position: absolute; left: 18px; padding: 1px 5px; transform: translateY(-120%); background: #fcfaf4; color: var(--ofr-muted); font-size: 10px; pointer-events: none; }
 .chartDates { display: flex; justify-content: space-between; gap: 16px; color: var(--ofr-muted); font-size: 10px; }
 .scrubber { display: flex; align-items: center; gap: 20px; margin: 18px 0 8px; color: var(--ofr-muted); font-size: 11px; }
 .scrubber span { flex-shrink: 0; }

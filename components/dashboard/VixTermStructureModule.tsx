@@ -30,18 +30,20 @@ const sourceStatusLabelsEn: Record<VixTermStructureSourceStatus, string> = {
   unavailable: "Unavailable",
 };
 
+const decimal = (n: number, locale: Locale, digits: number) => new Intl.NumberFormat(locale, {minimumFractionDigits:digits, maximumFractionDigits:digits}).format(n);
+
 function formatPointValue(value: number | null, locale: Locale = "es") {
-  return value === null ? locale === "en" ? "Pending" : "Pendiente" : value.toFixed(2);
+  return value === null ? locale === "en" ? "Pending" : "Pendiente" : decimal(value, locale, 2);
 }
 
 function formatSpread(value: number | null, locale: Locale = "es") {
   if (value === null) return locale === "en" ? "Pending" : "Pendiente";
-  return `${value > 0 ? "+" : ""}${value.toFixed(2)} pts`;
+  return `${value > 0 ? "+" : ""}${decimal(value, locale, 2)} pts`;
 }
 
 function formatSlope(value: number | null, locale: Locale = "es") {
   if (value === null) return locale === "en" ? "Pending" : "Pendiente";
-  return `${value > 0 ? "+" : ""}${value.toFixed(1)}%`;
+  return `${value > 0 ? "+" : ""}${decimal(value, locale, 1)}%`;
 }
 
 function classificationClass(classification: VixTermStructureData["classification"]) {
@@ -118,6 +120,10 @@ function formatInterpretation(value: string, locale: Locale) {
     "Los vencimientos más lejanos cotizan por encima del contrato cercano.",
   );
 }
+function maturityX(index: number, count: number) {
+  return 4 + 92 * index / Math.max(count - 1, 1);
+}
+
 function curvePoints(points: VixTermStructurePoint[]) {
   const validPoints = points
     .map((point, index) => ({ point, index }))
@@ -130,11 +136,10 @@ function curvePoints(points: VixTermStructurePoint[]) {
   const padding = Math.max((max - min) * 0.16, 0.35);
   const domainMin = min - padding;
   const range = Math.max(max + padding - domainMin, 0.01);
-  const step = 92 / Math.max(points.length - 1, 1);
 
   return validPoints.map(({ point, index }) => ({
     point,
-    x: 4 + index * step,
+    x: maturityX(index, points.length),
     y: 82 - ((point.value - domainMin) / range) * 70,
   }));
 }
@@ -158,7 +163,7 @@ function TermStructureChart({
 
   return (
     <div className="min-w-0 bg-panelSoft px-3 py-4 sm:px-5 md:px-6 md:py-5" data-vix-chart data-vix-classification={data.classification}>
-      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brass">
+      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#795c2d]">
         {locale === "en" ? "Near curve" : "Curva cercana"}
       </p>
 
@@ -209,7 +214,7 @@ function TermStructureChart({
             } as CSSProperties}
             data-vix-tooltip
           >
-            <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-brass">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#795c2d]">
               {formatFullExpiration(activePoint.point.expirationDate, locale)}
             </p>
             <p className="mt-1 text-sm font-semibold text-ink">
@@ -228,17 +233,14 @@ function TermStructureChart({
         ) : null}
       </div>
 
-      <div
-        className="mt-1 grid text-center"
-        style={{ gridTemplateColumns: `repeat(${Math.max(data.points.length, 1)}, minmax(0, 1fr))`, paddingInline: "4%" }}
-        data-vix-axis
-      >
+      <div className="relative mt-1 h-5" data-vix-axis>
         {data.points.map((point, index) => (
           <span
             key={point.label}
-            className={`${index % 2 === 1 && index !== data.points.length - 1 ? "invisible sm:visible" : "visible"} min-w-0 text-[9px] font-semibold tracking-[-0.02em] text-muted sm:text-[10px] md:text-[11px]`}
+            style={{ left: `${maturityX(index, data.points.length)}%` }}
+            className={`${index % 2 === 1 && index !== data.points.length - 1 ? "invisible sm:visible" : "visible"} absolute top-0 -translate-x-1/2 whitespace-nowrap text-[9px] font-semibold tracking-[-0.02em] text-muted sm:text-[10px] md:text-[11px]`}
           >
-            {formatAxisExpiration(point, data.points[index - 1], locale)}
+            {point.expirationDate ? <time dateTime={point.expirationDate}>{formatAxisExpiration(point, data.points[index - 1], locale)}</time> : point.label}
           </span>
         ))}
       </div>
@@ -327,7 +329,7 @@ export function VixTermStructureModule({ data }: VixTermStructureModuleProps) {
         <p className={dashboardModuleEyebrowClassName}>{locale === "en" ? "VIX term structure" : "Estructura temporal VIX"}</p>
         <span className="inline-flex items-center gap-2 text-[11px] font-normal text-muted/80" data-vix-status>
           <span className="h-1 w-1 rounded-full bg-[#6f8f7b]/70" aria-hidden="true" />
-          {statusLabel}
+          {data.refreshStatus === "retained" ? (locale === "en" ? "Retained snapshot" : "Corte conservado") : statusLabel}
         </span>
       </div>
 
@@ -413,7 +415,7 @@ export function VixTermStructureModule({ data }: VixTermStructureModuleProps) {
           </div>
           <div className="flex flex-wrap gap-x-8 gap-y-3 border-t border-line pt-3 text-xs lg:col-span-2">
             <div>
-              <span className="font-semibold uppercase tracking-[0.12em] text-brass">{locale === "en" ? "Source" : "Fuente"}</span>
+              <span className="font-semibold uppercase tracking-[0.12em] text-[#795c2d]">{locale === "en" ? "Source" : "Fuente"}</span>
               {data.sourceUrl ? (
                 <a href={data.sourceUrl} className="ml-2 font-medium text-ink underline-offset-4 hover:underline" target="_blank" rel="noreferrer">
                   {t(data.source)}
@@ -423,7 +425,7 @@ export function VixTermStructureModule({ data }: VixTermStructureModuleProps) {
               )}
             </div>
             <div>
-              <span className="font-semibold uppercase tracking-[0.12em] text-brass">{locale === "en" ? "Updated" : "Actualización"}</span>
+              <span className="font-semibold uppercase tracking-[0.12em] text-[#795c2d]">{locale === "en" ? "Updated" : "Actualización"}</span>
               <span className="ml-2 font-medium text-ink">{formatLastUpdated(data.lastUpdated, locale)}</span>
             </div>
           </div>

@@ -41,6 +41,7 @@ const copy = {
     source: "OFR · Escala original",
     retained: "Corte conservado",
     delayed: "Datos retrasados",
+    pending: "Publicación pendiente",
     flows: "Flujos ETF · S&P 500",
     oneSession: "1 sesión",
     estimated: "Estimado",
@@ -77,6 +78,7 @@ const copy = {
     source: "OFR · Original scale",
     retained: "Retained snapshot",
     delayed: "Delayed data",
+    pending: "Awaiting publication",
     flows: "ETF flows · S&P 500",
     oneSession: "1 session",
     estimated: "Estimated",
@@ -181,13 +183,17 @@ export function HomeDashboardPreview({
   const curve = buildCurve(vixTermStructure?.points ?? []);
   const firstPoint = curve.points[0];
   const lastPoint = curve.points.at(-1);
-  const curveState = vixTermStructure ? localized(vixTermStructure.classification, locale) : t.unavailable;
+  const curveState = vixTermStructure && vixTermStructure.sourceStatus !== "unavailable"
+    ? localized(vixTermStructure.classification, locale) : t.unavailable;
+  const flowNotice = sp500?.refreshStatus === "pending" ? t.pending
+    : sp500?.refreshStatus === "delayed" ? t.delayed
+    : sp500?.refreshStatus === "unavailable" ? t.retained : null;
 
   return (
     <section className="border-b border-line bg-paper" aria-labelledby={locale === "en" ? "market-preview-title-en" : "market-preview-title-es"} data-home-dashboard-preview>
       <div className="mx-auto grid max-w-7xl gap-9 px-4 py-12 md:px-5 md:py-16 lg:grid-cols-[0.36fr_0.64fr] lg:items-center lg:gap-12">
         <div className="max-w-md">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brass">{t.eyebrow}</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#795c2d]">{t.eyebrow}</p>
           <h2 id={locale === "en" ? "market-preview-title-en" : "market-preview-title-es"} className="mt-4 text-3xl font-semibold leading-[1.08] text-ink md:text-4xl">
             {t.title}
           </h2>
@@ -216,7 +222,7 @@ export function HomeDashboardPreview({
             <article className="ml-auto max-w-2xl rounded-[6px] border border-petrol/25 bg-white/90 p-5 shadow-[0_22px_52px_rgba(11,52,54,0.09)] transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_26px_58px_rgba(11,52,54,0.12)] md:p-6 lg:ml-10">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="min-w-0">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-brass">{t.environment}</p>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#795c2d]">{t.environment}</p>
                   <p className="mt-3 text-xs text-muted">{t.observed}</p>
                   <h3 className="mt-1 text-3xl font-semibold leading-tight tabular-nums text-ink md:text-4xl" data-home-ofr-value>
                     {indexAvailable ? formatHomePreviewNumber(indexValue, locale, 3) : t.unavailable}
@@ -241,7 +247,7 @@ export function HomeDashboardPreview({
             <div className="relative z-10 mt-3 grid gap-3 md:grid-cols-2 lg:-mt-1 lg:mr-5">
               <article className="rounded-[6px] border border-line bg-white/95 p-4 shadow-[0_14px_34px_rgba(11,52,54,0.065)] transition duration-200 hover:-translate-y-0.5 md:p-5">
                 <div className="flex items-start justify-between gap-3">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brass">{t.flows}</p>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#795c2d]">{t.flows}</p>
                   <span className="shrink-0 text-[10px] font-semibold text-muted">{t.oneSession}</span>
                 </div>
                 <h3 className="mt-2 text-xl font-semibold tabular-nums text-ink" data-home-sp500-flow>
@@ -249,36 +255,38 @@ export function HomeDashboardPreview({
                 </h3>
                 <p className="mt-3 text-sm leading-6 text-muted">{sp500?.vehicles.length ? `${sp500.vehicles.join(" · ")} · ${t.estimated}` : t.flowDescription}</p>
                 {flowAvailable ? <SourceDate value={sp500?.cutoffDate} locale={locale} /> : null}
-                {flowAvailable && sp500?.refreshStatus && sp500.refreshStatus !== "current" ? <p className="mt-1 text-xs text-muted">{sp500.refreshStatus === "delayed" ? t.delayed : t.retained}</p> : null}
+                {flowAvailable && flowNotice ? <p className="mt-1 text-xs text-muted">{flowNotice}</p> : null}
               </article>
 
               <article className="rounded-[6px] border border-line bg-white/95 p-4 shadow-[0_14px_34px_rgba(11,52,54,0.065)] transition duration-200 hover:-translate-y-0.5 md:p-5">
                 <div className="flex items-start justify-between gap-4">
                   <div>
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brass">{t.volatility}</p>
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#795c2d]">{t.volatility}</p>
                     <h3 className="mt-2 text-xl font-semibold tabular-nums text-ink">
                       {spot ? formatHomePreviewNumber(spot.latestVix, locale, 2) : t.unavailable}
                       <span className="ml-2 text-sm font-medium text-muted">VIX</span>
                     </h3>
                   </div>
-                  <span className="rounded-[4px] border border-brass/30 bg-[#f7f0e2] px-2 py-1 text-[10px] font-semibold text-brass">
+                  <span className="rounded-[4px] border border-brass/30 bg-[#f7f0e2] px-2 py-1 text-[10px] font-semibold text-[#795c2d]">
                     {spot ? localized(spot.vixCompositeLabel, locale) : t.unavailable}
                   </span>
                 </div>
                 <p className="mt-3 text-sm leading-6 text-muted">{volatilityDescription}</p>
                 {spot ? <SourceDate value={spot.lastObservationDate} locale={locale} /> : null}
+                {spot?.dataStatus === "delayed" ? <p className="mt-1 text-xs text-muted">{t.delayed}</p> : null}
               </article>
             </div>
 
             <article className="relative z-20 mt-3 rounded-[6px] border border-petrol/15 bg-panel/95 p-4 shadow-[0_16px_38px_rgba(11,52,54,0.07)] md:p-5 lg:mx-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brass">{t.termStructure}</p>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#795c2d]">{t.termStructure}</p>
                   <h3 className="mt-1.5 text-sm font-semibold text-ink">{t.curve}</h3>
                 </div>
                 <span className="text-xs font-semibold text-petrol">{curveState}</span>
               </div>
               {curve.points.length ? <SourceDate value={vixTermStructure?.settlementDate ?? vixTermStructure?.lastUpdated} locale={locale} /> : null}
+              {curve.points.length > 0 && vixTermStructure?.refreshStatus === "retained" ? <p className="mt-1 text-xs text-muted">{t.retained}</p> : null}
 
               {curve.points.length ? (
                 <>

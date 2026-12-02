@@ -25,10 +25,38 @@ async function loadCommonDashboardSnapshot() {
   return {btcEtfFlows,vixData,vixTermStructure,gldFlowPressure,breadth,publishedFlows,capturedAt:new Date().toISOString()};
 }
 
-// Sector availability is read outside Next's aggregate cache. A partial result
-// can never become the five-minute authoritative source for both languages.
-const getSharedDashboardSnapshot=unstable_cache(loadCommonDashboardSnapshot,
-  ["dashboard-shared-market-snapshot-v7-eth-strong-etag"],{revalidate:300,tags:["dashboard-shared-market-snapshot"]});
+const captureLifetimeSeconds = 300;
+type MarketCapture = Awaited<ReturnType<typeof loadCommonDashboardSnapshot>>;
+let lastCapture: MarketCapture | undefined;
+let refreshing: Promise<MarketCapture> | undefined;
+
+function captureMarketSources() {
+  // The stale read and Next's background refresh can arrive together in this
+  // instance. Both must observe the same set of source results.
+  refreshing ??= loadCommonDashboardSnapshot().then(capture => {
+    lastCapture = capture;
+    return capture;
+  }).finally(() => { refreshing = undefined; });
+  return refreshing;
+}
+
+const readSharedCapture = unstable_cache(captureMarketSources.bind(undefined),
+  ['dashboard-shared-market-snapshot-v8-capture-age'], {
+    revalidate: captureLifetimeSeconds, tags: ['dashboard-shared-market-snapshot'],
+  });
+
+function isRecentCapture(capture: MarketCapture | undefined): capture is MarketCapture {
+  const age = Date.now() - Date.parse(capture?.capturedAt ?? '');
+  return age >= 0 && age < captureLifetimeSeconds * 1000;
+}
+
+async function getSharedDashboardSnapshot() {
+  const shared = await readSharedCapture();
+  if (isRecentCapture(shared)) return shared;
+  // Next can serve an expired aggregate on the first request after inactivity.
+  // Its embedded availability flags were evaluated at its capture time.
+  return isRecentCapture(lastCapture) ? lastCapture : captureMarketSources();
+}
 
 export const getDashboardData=cache(async():Promise<DashboardData>=>{
   const [common,sectorEtfs]=await Promise.all([getSharedDashboardSnapshot(),getSectorEtfsData()]);

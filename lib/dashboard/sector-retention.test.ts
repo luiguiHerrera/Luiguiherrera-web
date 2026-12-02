@@ -32,6 +32,7 @@ function harness(){
  const reader=(load:()=>Promise<SectorEtfsResult>,backup:SectorEtfsResult|null=seed)=>createSectorPublicationReader({store,cache,seed:backup,load,
    validate:requireCompleteSectorSnapshot,isSourceError:e=>e instanceof SectorDataUnavailableError,now:()=>clock});
  return {reader,record:()=>structuredClone(record!),writes:()=>writes,advance:(ms=day+1)=>{clock+=ms;},
+   importRecord:(published:SectorPublication)=>{record={value:structuredClone(published),etag:String(++version)};values.clear();},
    cold:()=>values.clear(),offline:()=>{offline=true;},corrupt:()=>{record!.value.snapshot.rotation!.sectors.pop();}};
 }
 test('the recovered published output identifies eleven governed ETFs and keeps its original date and metrics',()=>{
@@ -67,7 +68,7 @@ test('incomplete coverage, null models and backwards dates never replace a compl
  h.advance();await h.reader(async()=>broken)();assert.deepEqual(h.record().value.snapshot,original);
  const invalid=structuredClone(original);invalid.quantRisk.garchVolForecast=null;
  h.advance();await h.reader(async()=>invalid)();assert.deepEqual(h.record().value.snapshot,original);
- h.advance();await h.reader(async()=>complete('2026-11-24',initial+3*day))();assert.deepEqual(h.record().value.snapshot,original);
+ h.advance();await h.reader(async()=>complete('2026-11-24',Date.parse('2026-11-25T09:00:00Z')))();assert.deepEqual(h.record().value.snapshot,original);
 });
 test('a dated complete result remains visible after seven days and a recovered source replaces it',async()=>{
  const h=harness();const original=complete();await h.reader(async()=>original)();
@@ -83,6 +84,7 @@ test('the initial published model survives a quota response without inventing se
  assert.equal(value.quantRisk.ewmaVolAnnualized,seed.quantRisk.ewmaVolAnnualized);
  assert.equal(value.quantRisk.refreshStatus,'retained');assert.equal(value.rotation,null);
  assert.equal(h.record().value.kind,'published-risk');
+ assert.equal(value.quantRisk.retrievedAt,undefined, 'recovery time is not a provider acquisition');
 });
 test('only the absence of every valid backup yields unavailable; storage failure preserves a known backup',async()=>{
  const empty=harness();empty.offline();
@@ -104,4 +106,113 @@ test('programming failures propagate, and a corrupt complete archive is never ov
  const other=harness();await other.reader(async()=>complete())();other.advance();other.cold();other.corrupt();
  const writes=other.writes();const value=await other.reader(async()=>assert.fail('corrupt archive must not be replaced'))();
  assert.equal(value.quantRisk.refreshStatus,'retained');assert.equal(other.writes(),writes);
+});
+
+test('a same-close partial revision cannot erase a complete history even with all eleven symbols',async()=>{
+ const h=harness();const original=complete();
+ await h.reader(async()=>original)();
+ // Both weekend reads expect Friday's closing session after the daily retry interval.
+ h.advance();const friday=complete('2026-11-27',initial+day);await h.reader(async()=>friday)();
+ h.advance();
+ const shortened=structuredClone(friday);shortened.rotation!.sectors[0].dailyReturns.shift();
+ const value=await h.reader(async()=>shortened)();
+ assert.equal(value.quantRisk.refreshStatus,'retained');
+ assert.deepEqual(h.record().value.snapshot,friday);
+});
+
+test('full publications require the model, module and rotation dates to identify the eleven closing observations', () => {
+  const snapshot = complete();
+  for (const component of ['module','rotation','quantRisk'] as const) {
+    for (const label of ['', '2026-11-24', '2026-12-01', '2026-02-30', '2026-11-25 and 2026-11-24']) {
+      const altered = structuredClone(snapshot);
+      altered[component]!.lastUpdated = label;
+      for (const allowStale of [false,true]) {
+        assert.throws(() => requireCompleteSectorSnapshot(altered, initial, allowStale), SectorDataUnavailableError);
+      }
+    }
+  }
+  assert.equal(requireCompleteSectorSnapshot(snapshot, initial), snapshot);
+  assert.equal(requireCompleteSectorSnapshot(snapshot, initial + 12 * day, true), snapshot);
+});
+
+test('a later model date cannot enter a cold archive or replace a validated publication', async () => {
+  const altered = complete();
+  altered.quantRisk.lastUpdated = '2026-12-01';
+  const empty = harness();
+  const unavailable = await empty.reader(async () => altered, null)();
+  assert.equal(unavailable.quantRisk.dataStatus, 'unavailable');
+  assert.equal(empty.writes(), 0);
+
+  const withBackup = harness();
+  const good = complete();
+  await withBackup.reader(async () => good)();
+  withBackup.advance();
+  const next = complete('2026-11-27', initial + day);
+  next.quantRisk.lastUpdated = '2026-12-01';
+  const retained = await withBackup.reader(async () => next)();
+  assert.equal(retained.quantRisk.refreshStatus, 'retained');
+  assert.equal(retained.quantRisk.lastUpdated, good.quantRisk.lastUpdated);
+  assert.deepEqual(withBackup.record().value.snapshot, good);
+});
+
+test('an intact legacy archive with inconsistent dates is replaced only by a fresh complete acquisition', async () => {
+  for (const publishedDate of ['2026-12-01', 'date unavailable']) {
+    const h = harness();
+    const good = complete();
+    await h.reader(async () => good)();
+    const bad = h.record().value;
+    bad.snapshot.quantRisk.lastUpdated = publishedDate;
+    bad.snapshotHash = sectorSnapshotHash(bad.snapshot);
+    if (publishedDate === 'date unavailable') Reflect.deleteProperty(bad, 'cutoffDate');
+    else bad.cutoffDate = publishedDate;
+    h.importRecord(bad);
+    const writes = h.writes();
+    const failed = await h.reader(async () => buildUnavailableSectorResult('source failure'))();
+    assert.equal(failed.quantRisk.refreshStatus, 'retained');
+    assert.equal(failed.quantRisk.lastUpdated, seed.quantRisk.lastUpdated);
+    assert.deepEqual(h.record().value.snapshot, bad.snapshot);
+    assert.equal(h.record().value.snapshotHash, bad.snapshotHash);
+    assert.equal(h.record().value.cutoffDate, bad.cutoffDate);
+    const failedWrites = h.writes();
+    assert.equal(failedWrites, writes + 2, 'reserve and finish the daily attempt');
+    h.cold();
+    await h.reader(async () => assert.fail('separate instance must respect the failed daily attempt'))();
+    assert.equal(h.writes(), failedWrites);
+
+    h.advance(); h.cold();
+    const replacement = complete('2026-11-27', initial + day);
+    let release!: () => void;
+    let acquired!: () => void;
+    const sourceStarted = new Promise<void>(resolve => {acquired = resolve;});
+    const sourceGate = new Promise<void>(resolve => {release = resolve;});
+    const recovering = h.reader(async () => {
+      acquired();
+      await sourceGate;
+      return replacement;
+    })();
+    await sourceStarted;
+    h.cold();
+    const competing = await h.reader(async () => assert.fail('an active repair already reserved these eleven requests'))();
+    assert.equal(competing.quantRisk.lastUpdated, seed.quantRisk.lastUpdated);
+    assert.equal(competing.quantRisk.refreshStatus, 'retained');
+    release();
+    const recovered = await recovering;
+    assert.equal(recovered.quantRisk.refreshStatus, 'current');
+    assert.equal(recovered.quantRisk.lastUpdated, replacement.quantRisk.lastUpdated);
+    assert.equal(h.writes(), failedWrites + 2);
+    assert.deepEqual(h.record().value.snapshot, replacement);
+    h.cold();
+    const reread = await h.reader(async () => assert.fail('fresh archive must be reused'))();
+    assert.deepEqual(reread, recovered);
+  }
+});
+
+test('a cold read predating the published model cannot present its future values as retained', async () => {
+  const h = harness();
+  h.advance(-3 * day); h.offline();
+  const model = await h.reader(async () => assert.fail('storage is unavailable'))();
+  assert.equal(model.quantRisk.dataStatus, 'unavailable');
+  assert.equal(model.quantRisk.ewmaVolAnnualized, null);
+  assert.equal(model.quantRisk.garchVolForecast, null);
+  assert.equal(h.writes(), 0);
 });

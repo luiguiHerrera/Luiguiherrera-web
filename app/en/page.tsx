@@ -76,7 +76,8 @@ export default async function EnglishHomePage() {
   const { financialEnvironment, vix, vixTermStructure, marketContext } = await getHomeDashboardPreviewData();
 
   return (
-    <div data-market-snapshot={marketContext?.id} data-market-captured-at={marketContext?.capturedAt}>
+    <div data-market-snapshot={marketContext?.id} data-market-captured-at={marketContext?.capturedAt}
+      data-ofr-source-hash={financialEnvironment?.sourceHash} data-ofr-refresh-status={financialEnvironment?.refreshStatus}>
       <section className="estate-hero home-estate-hero relative overflow-hidden border-b border-line" data-home-hero>
         <div className="mx-auto grid min-h-[470px] max-w-7xl grid-cols-1 px-4 pb-48 pt-10 md:min-h-[650px] md:px-5 md:py-20 lg:grid-cols-[0.7fr_1fr] lg:items-center">
           <div className="relative z-20 max-w-2xl">

@@ -28,7 +28,7 @@ export async function GET(request: Request) {
     revalidatePath('/dashboard');
     revalidatePath('/en/dashboard');
   }
-  console.info('[dashboard:capital-flows:cron]', { results });
+  console.info('[dashboard:capital-flows:cron]', { results, scheduledUserAgent: request.headers.get('user-agent') === 'vercel-cron/1.0' });
   return Response.json({ refreshRequested: results.some(result => result.validated), results },
     { status: results.every(result => result.validated) ? 200 : 503 });
 }

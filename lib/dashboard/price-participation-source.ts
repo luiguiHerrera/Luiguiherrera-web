@@ -1,3 +1,5 @@
+import { evaluateFreshness } from "../statistical-levels/operational-freshness";
+import type { PublishedOperationalEvidence } from "../statistical-levels/published-data";
 import type { AssetStatRecord, StatisticalLevelsManifest } from "../statistical-levels/types";
 import { PRICE_PARTICIPATION_SECTOR_TICKERS, type PriceParticipationInput, type PriceSeries } from "./price-participation";
 
@@ -8,6 +10,7 @@ type SnapshotIdentity = { id: string; revision?: string };
 type PublishedPricePage = {
   data: { asset: AssetStatRecord; manifest: Pick<StatisticalLevelsManifest, "baseline" | "sourceUrl"> };
   snapshot: SnapshotIdentity;
+  publication?: Pick<PublishedOperationalEvidence, "readFailure" | "producerFailureAt">;
 };
 type PublishedPriceSource = {
   source: { getAsset(ticker: string): Promise<AssetStatRecord> };
@@ -81,6 +84,13 @@ async function readPublication<T>(read: () => Promise<T>): Promise<T> {
   }
 }
 
+/** Reassess the economic cutoff even when Next serves its previous cached value. */
+export function pricePublicationAt(publication: PriceParticipationPublication, nowUtc: string): PriceParticipationPublication {
+  const { status } = evaluateFreshness({ ticker: "SPY", observedSession: publication.priceThrough, nowUtc,
+    retained: publication.refreshStatus === "retained" });
+  return { ...publication, refreshStatus: status };
+}
+
 /** One selected publication supplies every asset; no second market-data provider. */
 export async function loadPriceParticipationPublication(dependencies: PriceParticipationSourceDependencies): Promise<PriceParticipationPublication> {
   const publication = await readPublication(() => dependencies.loadPublishedPage({ asset: "SPY", frequency: "daily", window: "Full" }));
@@ -119,6 +129,8 @@ export async function loadPriceParticipationPublication(dependencies: PriceParti
       id: baseline.id, ...(snapshot.revision ? { revision: snapshot.revision } : {}),
       retrievedAt, sourceUrl: publicSourceUrl(publication.data.manifest.sourceUrl),
     },
-    refreshStatus: "current",
+    refreshStatus: publication.publication?.readFailure || (publication.publication?.producerFailureAt &&
+      priceThrough < (evaluateFreshness({ ticker: "SPY", observedSession: priceThrough, nowUtc: retrievedAt }).latestClosedSession ?? priceThrough))
+      ? "retained" : "current",
   };
 }

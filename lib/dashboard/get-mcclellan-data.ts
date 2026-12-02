@@ -1,5 +1,6 @@
 import "server-only";
 import { unstable_cache } from "next/cache.js";
+import { hostedCacheLoader } from "./hosted-cache-loader";
 import { buildMcClellanData, fetchMcClellanSource, McClellanSourceError } from "./mcclellan-source.mjs";
 import { createDevelopmentSourceCache } from "./development-source-cache.mjs";
 
@@ -7,8 +8,8 @@ export const MCCLELLAN_CACHE_TAG = "dashboard-mcclellan-source-v1";
 // Only validated, complete, calendar-closed candidates enter persistent Next/Vercel cache.
 // A failed background refresh keeps the previous successful entry.
 const readPersistentMcClellanSource = unstable_cache(
-  () => fetchMcClellanSource(),
-  [MCCLELLAN_CACHE_TAG],
+  hostedCacheLoader(() => fetchMcClellanSource()),
+  [MCCLELLAN_CACHE_TAG, "closed-sessions"],
   { revalidate: process.env.NODE_ENV === "development" ? false : 3600, tags: [MCCLELLAN_CACHE_TAG] },
 );
 const getDevelopmentMcClellanSource = createDevelopmentSourceCache({
