@@ -271,7 +271,11 @@ async function bundledSource() {
   return { source, snapshot };
 }
 
-export async function loadPublishedPage<T = never>(
+export function loadPublishedPage(selection: Selection) {
+  return loadPublishedPageOrProjection(selection);
+}
+
+export async function loadPublishedPageOrProjection<T = never>(
   selection: Selection,
   readBundledProjection?: (evidence: PublishedOperationalEvidence) => Promise<T | null>,
 ) {

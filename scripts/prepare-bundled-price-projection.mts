@@ -21,7 +21,7 @@ assert.equal(receipt.run_id, admission.runId);
 assert.equal(receipt.run_attempt, admission.attempt);
 assert.equal(receipt.published_sha, admission.revision);
 assert.equal(receipt.provenance_sha256, admission.provenanceSha256);
-const provenance = await checkedBundledSource("lib/statistical-levels");
+const provenance = await checkedBundledSource();
 assert.ok(provenance);
 assert.equal(provenance.snapshots.length, 81);
 process.env.STAT_LEVELS_LIVE_DATA = "false";

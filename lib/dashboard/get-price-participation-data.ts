@@ -1,7 +1,7 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
 import { readBundledPriceProjection } from "./read-bundled-price-projection";
-import { loadPublishedPage, sourceForSnapshot } from "../statistical-levels/published-data";
+import { loadPublishedPageOrProjection, sourceForSnapshot } from "../statistical-levels/published-data";
 import {
   loadPriceParticipationPublication, pricePublicationAt, PriceParticipationSourceError,
   type PriceParticipationPublication,
@@ -14,7 +14,7 @@ export const PRICE_PARTICIPATION_CACHE_TAG = "dashboard-price-participation-publ
 // there is no fabricated seed or alternate provider to substitute.
 const readPriceParticipationPublication = unstable_cache(
   () => loadPriceParticipationPublication({
-    loadPublishedPage: selection => loadPublishedPage(selection, readBundledPriceProjection), sourceForSnapshot,
+    loadPublishedPage: selection => loadPublishedPageOrProjection(selection, readBundledPriceProjection), sourceForSnapshot,
   }),
   [PRICE_PARTICIPATION_CACHE_TAG],
   { revalidate: 3600, tags: [PRICE_PARTICIPATION_CACHE_TAG] },

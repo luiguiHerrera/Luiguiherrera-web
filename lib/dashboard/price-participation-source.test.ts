@@ -227,7 +227,8 @@ function getterHarness() {
     if (name === "next/cache") return { unstable_cache: (read: () => Promise<unknown>, _keys: string[], options: unknown) => {
       callback = read; cacheOptions = options; return read;
     } };
-    if (name.endsWith("/published-data")) return { loadPublishedPage: () => {}, sourceForSnapshot: () => {} };
+    if (name.endsWith("/published-data")) return { loadPublishedPageOrProjection: () => {}, sourceForSnapshot: () => {} };
+    if (name === "./read-bundled-price-projection") return { readBundledPriceProjection: () => null };
     if (name === "./price-participation-source") return { PriceParticipationSourceError,
       pricePublicationAt: (data: Awaited<ReturnType<typeof loadPriceParticipationPublication>>) => pricePublicationAt(data, "2026-11-24T13:00:00Z"),
       loadPriceParticipationPublication: async () => { if (failure) throw failure; return candidate; } };

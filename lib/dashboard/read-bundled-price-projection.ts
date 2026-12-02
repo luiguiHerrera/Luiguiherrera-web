@@ -22,8 +22,9 @@ export type BundledPriceProjection = {
 
 type Provenance = { BASELINE_ID: string; snapshots: { FILE: string; SNAPSHOT_SHA256: string }[] };
 
-export async function checkedBundledSource(root: string) {
-  const bytes = await readFile(path.join(root, "generated-provenance.json"));
+export async function checkedBundledSource() {
+  const generated = path.join(process.cwd(), "lib/statistical-levels/generated");
+  const bytes = await readFile(path.join(process.cwd(), "lib/statistical-levels/generated-provenance.json"));
   // The admitted provenance commits to the complete 81-file source inventory.
   // New editions always go through normal Statistical Levels resolution.
   const provenance = JSON.parse(bytes.toString()) as Provenance;
@@ -32,7 +33,7 @@ export async function checkedBundledSource(root: string) {
     return null;
   }
   for (const { FILE, SNAPSHOT_SHA256 } of provenance.snapshots) {
-    if (priceBytesDigest(await readFile(path.join(root, "generated", FILE))) !== SNAPSHOT_SHA256) {
+    if (priceBytesDigest(await readFile(path.join(generated, FILE))) !== SNAPSHOT_SHA256) {
       throw new PriceParticipationSourceError("Changed immutable price source");
     }
   }
@@ -40,8 +41,7 @@ export async function checkedBundledSource(root: string) {
 }
 
 async function verifyBundledProjection() {
-  const root = path.join(process.cwd(), "lib/statistical-levels");
-  const provenance = await checkedBundledSource(root);
+  const provenance = await checkedBundledSource();
   if (!provenance) return null;
   let bytes: Buffer;
   try { bytes = await readFile(path.join(process.cwd(), "lib/dashboard/bundled-price-projection.json")); }
