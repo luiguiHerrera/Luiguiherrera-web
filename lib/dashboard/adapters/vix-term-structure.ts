@@ -366,7 +366,14 @@ export async function getVixTermStructureData(): Promise<VixTermStructureData> {
   const store = privateVxStore(environment);
   const known = lastVerified.get(environment);
   let current;
-  try { current = await readVerifiedVx(store); }
+  try {
+    if (environment === "production") {
+      const {readPublishedVx} = await import("../read-published-vx");
+      current = await readPublishedVx();
+    } else {
+      current = await readVerifiedVx(store);
+    }
+  }
   catch (error) { if (!store.unavailable(error)) throw error; }
   const curve = current?.curve;
   if (current && curve && (!known || curve.settlementDate! > known.settlementDate! ||

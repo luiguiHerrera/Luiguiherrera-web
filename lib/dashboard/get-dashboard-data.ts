@@ -13,16 +13,23 @@ import type { DashboardData } from "@/lib/dashboard/types";
 import { getMcClellanData } from "./get-mcclellan-data";
 import { getPublishedCapitalFlows } from "./get-published-capital-flows";
 
+async function readPublishedInputs() {
+  const [vixTermStructure, breadth, publishedFlows] = await Promise.all([
+    getVixTermStructureData(), getMcClellanData(), getPublishedCapitalFlows(),
+  ]);
+  return {vixTermStructure, breadth, publishedFlows};
+}
+
+const usePublishedEditions = process.env.VERCEL_ENV === "production";
+
 async function loadCommonDashboardSnapshot() {
-  const [btcEtfFlows, vixData, vixTermStructure, gldFlowPressure, breadth, publishedFlows] = await Promise.all([
+  const [btcEtfFlows, vixData, gldFlowPressure, inputs] = await Promise.all([
     getBtcEtfFlowsData(),
     getVixData(),
-    getVixTermStructureData(),
     getGldFlowPressure(),
-    getMcClellanData(),
-    getPublishedCapitalFlows(),
+    usePublishedEditions ? null : readPublishedInputs(),
   ]);
-  return {btcEtfFlows,vixData,vixTermStructure,gldFlowPressure,breadth,publishedFlows,capturedAt:new Date().toISOString()};
+  return {btcEtfFlows, vixData, gldFlowPressure, inputs, capturedAt:new Date().toISOString()};
 }
 
 const captureLifetimeSeconds = 300;
@@ -41,7 +48,7 @@ function captureMarketSources() {
 }
 
 const readSharedCapture = unstable_cache(captureMarketSources.bind(undefined),
-  ['dashboard-shared-market-snapshot-v8-capture-age'], {
+  ['dashboard-shared-market-snapshot-v9', process.env.VERCEL_ENV ?? 'local'], {
     revalidate: captureLifetimeSeconds, tags: ['dashboard-shared-market-snapshot'],
   });
 
@@ -59,8 +66,15 @@ async function getSharedDashboardSnapshot() {
 }
 
 export const getDashboardData=cache(async():Promise<DashboardData>=>{
-  const [common,sectorEtfs]=await Promise.all([getSharedDashboardSnapshot(),getSectorEtfsData()]);
-  const {btcEtfFlows,vixData,vixTermStructure,gldFlowPressure,breadth,publishedFlows,capturedAt}=common;
+  // Next bypasses a nested unstable_cache. Read the editions at request scope
+  // so home and dashboard reuse each producer's tagged, verified publication.
+  const [common, sectorEtfs, inputs] = await Promise.all([
+    getSharedDashboardSnapshot(), getSectorEtfsData(), usePublishedEditions ? readPublishedInputs() : null,
+  ]);
+  const published = inputs ?? common.inputs;
+  if (!published) throw new Error("Missing dashboard publication inputs");
+  const {vixTermStructure, breadth, publishedFlows} = published;
+  const {btcEtfFlows, vixData, gldFlowPressure, capturedAt} = common;
   const regimeSummary=buildRegimeSummary({btcEtfFlows,sectorRotation:sectorEtfs.rotation,vix:vixData});
   const data:DashboardData={
     dashboardModules:[sectorEtfs.module,vixData.module,btcEtfFlows.module],
