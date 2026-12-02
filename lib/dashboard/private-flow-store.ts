@@ -2,9 +2,10 @@ import 'server-only';
 import {get,put,BlobPreconditionFailedError,BlobError} from '@vercel/blob';
 import type {DurableFlowArchive,DurableFlowStore} from './durable-flow-publication.mjs';
 
-export function privateFlowStore(id:'eth'|'ewj'):DurableFlowStore {
+export function privateFlowStore(id:'eth'|'ewj'|'btc'|'gold'|'sp500'):DurableFlowStore {
   // Preview builds can exercise persistence without mutating the production file.
-  const environment=process.env.VERCEL_ENV==='preview'?'preview':'production';
+  const environment=process.env.VERCEL_ENV === 'production' ? 'production'
+    : process.env.VERCEL_ENV === 'preview' ? 'preview' : 'development';
   const pathname=`dashboard-flows/${environment}/${id}-history-v1.json`;
   return {
     async read() {

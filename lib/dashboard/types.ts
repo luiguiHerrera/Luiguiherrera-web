@@ -159,6 +159,7 @@ export type LegacyVixTermStructureData = DashboardDataSource & {
 };
 
 export type VixTermStructureData = {
+  refreshStatus?: "retained";
   settlementDate?: string | null;
   retrievedAt?: string | null;
   source: string;

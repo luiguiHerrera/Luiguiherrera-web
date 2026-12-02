@@ -1,3 +1,4 @@
+import { sessionDates } from "../../research/mcclellan-core.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -7,8 +8,7 @@ import { SECTOR_ETFS } from "./sector-data-core.ts";
 function providerPayload(symbol: string) {
   return {
     "Meta Data": { "2. Symbol": symbol },
-    "Time Series (Daily)": Object.fromEntries(Array.from({ length: 100 }, (_, index) => {
-      const date = new Date(Date.UTC(2026, 7, 28 - index)).toISOString().slice(0, 10);
+    "Time Series (Daily)": Object.fromEntries(sessionDates("2026-03-01", "2026-08-28").slice(-100).reverse().map((date: string, index: number) => {
       return [date, { "4. close": String(200 + SECTOR_ETFS.findIndex((etf) => etf.symbol === symbol) * 5 - index * 0.4) }];
     })),
   };
@@ -98,5 +98,27 @@ test("production adapter contains no synthetic sector-history generator", () => 
   const manual = readFileSync(new URL("../manual-data.ts", import.meta.url), "utf8");
   for (const source of [adapter, core, manual]) {
     assert.doesNotMatch(source, /demo252d|Math\.sin\(day \/ 9\)|XLU \+1\.2%/);
+  }
+});
+
+test("binds symbol, price field and each closed session before admitting a sector basket", async () => {
+  for (const defect of ["wrong symbol", "gap", "late", "intraday", "unexpected adjusted field"]) {
+    const now = Date.parse("2026-08-31T14:30:00Z");
+    const result = await loadSectorEtfsData({ apiKey:"test", now, sleep:async () => {}, fetcher:async input => {
+      const symbol = new URL(String(input)).searchParams.get("symbol")!;
+      const body = providerPayload(symbol);
+      if (symbol === "XLK") {
+        if (defect === "wrong symbol") body["Meta Data"]["2. Symbol"] = "XLF";
+        if (defect === "gap") delete body["Time Series (Daily)"]["2026-08-26"];
+        if (defect === "late") delete body["Time Series (Daily)"]["2026-08-28"];
+        if (defect === "intraday") body["Time Series (Daily)"]["2026-08-31"] = {"4. close":"1500"};
+        if (defect === "unexpected adjusted field") Object.assign(body["Time Series (Daily)"]["2026-08-28"], {"5. adjusted close":"1500"});
+      }
+      return Response.json(body);
+    }});
+    if (defect === "intraday" || defect === "unexpected adjusted field") {
+      const xlk = result.rotation?.sectors.find(s => s.etfTicker === "XLK");
+      assert.equal(xlk?.lastUpdated, "2026-08-28"); assert.equal(xlk?.latestClose, 200);
+    } else assert.equal(result.rotation, null, defect);
   }
 });

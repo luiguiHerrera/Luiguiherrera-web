@@ -1,3 +1,4 @@
+import { latestRiskSession, riskSessionDates } from "../risk-history-source.ts";
 import { unstable_cache } from "next/cache.js";
 import {createPrivateSectorPublication} from "../private-sector-publication.ts";
 import publishedRisk from "../sector-risk-published.json";
@@ -9,7 +10,6 @@ import {
   parseAlphaVantagePrices,
   sanitizeProviderMessage,
   SECTOR_ETFS,
-  SECTOR_STALE_AFTER_MS,
   type AlphaVantageDailyResponse,
   type SectorEtfsResult,
   type SectorHistory,
@@ -53,6 +53,7 @@ async function fetchSectorHistory(
   symbol: (typeof SECTOR_ETFS)[number]["symbol"],
   apiKey: string,
   fetcher: SectorFetch,
+  cutoff: string,
 ): Promise<SectorHistory> {
   const meta = SECTOR_ETFS.find((etf) => etf.symbol === symbol);
   if (!meta) throw new Error(`unknown sector symbol: ${symbol}`);
@@ -97,7 +98,7 @@ async function fetchSectorHistory(
         (/^\d{4}-\d{2}-\d{2}$/.test(date) && !Number.isFinite(Date.parse(`${date}T00:00:00Z`)))))) {
     throw new SectorDataUnavailableError(`Alpha Vantage ${symbol} invalid daily series`);
   }
-  const prices = parseAlphaVantagePrices(payload);
+  const prices = parseAlphaVantagePrices(payload).filter(point => point.date <= cutoff);
   const message = sanitizeProviderMessage(providerMessage(payload));
   if (message || prices.length < MIN_SECTOR_HISTORY) {
     logSourceIssue(symbol, message ? "provider_message" : "insufficient_history", {
@@ -108,6 +109,14 @@ async function fetchSectorHistory(
     throw new SectorDataUnavailableError(message ? `Alpha Vantage ${symbol} provider response` : `Alpha Vantage ${symbol} returned ${prices.length} sessions`);
   }
 
+  if (payload["Meta Data"]?.["2. Symbol"] !== symbol) {
+    throw new SectorDataUnavailableError(`Alpha Vantage ${symbol} identity mismatch`);
+  }
+  if (prices[0].date < "2020-01-01") throw new SectorDataUnavailableError(`Alpha Vantage ${symbol} outside the supported calendar`);
+  const expected = riskSessionDates(prices[0].date, cutoff);
+  if (expected.length !== prices.length || expected.some((date, index) => date !== prices[index].date)) {
+    throw new SectorDataUnavailableError(`Alpha Vantage ${symbol} incomplete daily sessions through ${cutoff}`);
+  }
   return {
     symbol,
     name: meta.name,
@@ -126,13 +135,15 @@ export async function loadSectorEtfsData(options: SectorLoadOptions = {}): Promi
   const sleep = options.sleep ?? ((milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds)));
 
   try {
+    const now = options.now ?? Date.now();
+    const cutoff = latestRiskSession(new Date(now).toISOString());
     const histories: SectorHistory[] = [];
     for (const etf of SECTOR_ETFS) {
-      histories.push(await fetchSectorHistory(etf.symbol, apiKey, fetcher));
+      histories.push(await fetchSectorHistory(etf.symbol, apiKey, fetcher, cutoff));
       if (histories.length < SECTOR_ETFS.length) await sleep(ALPHA_VANTAGE_REQUEST_DELAY_MS);
     }
     try {
-      return buildSectorResult(histories, options.now ?? Date.now());
+      return buildSectorResult(histories, now);
     } catch (error) {
       // These are the existing core's explicit source-history validation failures.
       if (error instanceof Error && error.constructor === Error && !("digest" in error) &&
@@ -172,7 +183,7 @@ export function assertUsableSectorRotation(rotation: SectorEtfsResult["rotation"
       actual.size !== expected.size || [...actual].some(symbol => !expected.has(symbol)) ||
       dates.size !== 1 || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(end) ||
       new Date(end).toISOString().slice(0, 10) !== date ||
-      end - now > 86_400_000 || !allowStale && now - end > SECTOR_STALE_AFTER_MS) {
+      date > latestRiskSession(new Date(now).toISOString()) || !allowStale && date !== latestRiskSession(new Date(now).toISOString())) {
     throw new SectorDataUnavailableError("Sector snapshot lacks complete, dated, fresh coverage; cache not updated");
   }
 }

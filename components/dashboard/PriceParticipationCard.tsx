@@ -42,7 +42,12 @@ function WindowTable({ view, locale }: { view: PriceParticipationView; locale: P
   const download = () => {
     const blob = new Blob(["\uFEFF", exportPriceParticipationCsv(view)], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
-    const link = document.createElement("a"); link.href = url; link.download = `price-participation-${view.comparisonDate ?? "data"}-${view.cutoffDate ?? "data"}-${view.sessions}s.csv`; link.click();
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `price-participation-${view.comparisonDate ?? "data"}-${view.cutoffDate ?? "data"}-${view.sessions}s.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   return <details className={styles.dataDetails}><summary>{copy.table}</summary><div className={styles.tableHeading}><div><h3>{copy.tableTitle}</h3><p>{copy.tableNote}</p></div><button type="button" className={styles.download} onClick={download}>{copy.download} <span aria-hidden="true">↓</span></button></div>
@@ -129,6 +134,8 @@ export default function PriceParticipationCard({ input, locale = "es", asOf }: {
     </div>
     {!view ? <p className={styles.notice} role="status">{copy.noData}</p> : null}
     {view?.refreshStatus === "retained" ? <p className={styles.notice} role="status">{copy.retained}</p> : null}
+    {view && (view.refreshStatus === "delayed" || view.refreshStatus === "pending" || view.refreshStatus === "unassessed") &&
+      <p className={styles.notice} role="status">{copy[view.refreshStatus]} · {date(view.priceAvailableThrough, locale)}.</p>}
     {lagged ? <p className={styles.notice}>{copy.lag} <span>{copy.priceThrough}: {date(view?.priceAvailableThrough, locale)} · {copy.breadthThrough}: {date(view?.breadthAvailableThrough, locale)}.</span></p> : null}
     {view?.breadth?.stale && !lagged ? <p className={styles.notice}>{copy.breadthPending}</p> : null}
     <details data-detail-disclosure data-dashboard-section="price-participation">

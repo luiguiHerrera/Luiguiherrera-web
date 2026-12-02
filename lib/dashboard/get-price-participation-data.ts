@@ -2,7 +2,7 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { loadPublishedPage, sourceForSnapshot } from "../statistical-levels/published-data";
 import {
-  loadPriceParticipationPublication, PriceParticipationSourceError,
+  loadPriceParticipationPublication, pricePublicationAt, PriceParticipationSourceError,
   type PriceParticipationPublication,
 } from "./price-participation-source";
 
@@ -18,7 +18,10 @@ const readPriceParticipationPublication = unstable_cache(
 );
 
 export async function getPriceParticipationData(): Promise<PriceParticipationPublication | null> {
-  try { return await readPriceParticipationPublication(); }
+  try {
+    const publication = pricePublicationAt(await readPriceParticipationPublication(), new Date().toISOString());
+    return publication.refreshStatus === "unavailable" ? null : publication;
+  }
   catch (error) {
     if (!(error instanceof PriceParticipationSourceError)) throw error;
     console.warn("[dashboard:price-participation] Verified prices unavailable; no fabricated fallback");

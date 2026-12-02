@@ -16,12 +16,12 @@ type VixModuleProps = { data: VixDashboardData | null };
 type Locale = "es" | "en";
 
 function formatNumber(value: number | null, locale: Locale, digits = 1) {
-  return value === null || !Number.isFinite(value) ? locale === "en" ? "Unavailable" : "No disponible" : value.toFixed(digits);
+  return value === null || !Number.isFinite(value) ? locale === "en" ? "Unavailable" : "No disponible" : new Intl.NumberFormat(locale, {minimumFractionDigits: digits, maximumFractionDigits: digits}).format(value);
 }
 
 function formatChange(value: number | null, locale: Locale) {
   if (value === null || !Number.isFinite(value)) return locale === "en" ? "Unavailable" : "No disponible";
-  return `${value > 0 ? "+" : ""}${value.toFixed(1)} pp`;
+  return `${value > 0 ? "+" : ""}${formatNumber(value, locale, 1)} pp`;
 }
 
 function formatSessionDate(value: string, locale: Locale) {
@@ -99,7 +99,7 @@ function VixLineChart({ history, locale }: { history: VixHistoryPoint[]; locale:
               <button
                 key={point.date}
                 type="button"
-                aria-label={`${formatSessionDate(point.date, locale)} · VIX ${point.value.toFixed(2)}`}
+                aria-label={`${formatSessionDate(point.date, locale)} · VIX ${formatNumber(point.value, locale, 2)}`}
                 className={`absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#47604f] outline-none transition-transform focus-visible:ring-2 focus-visible:ring-brass focus-visible:ring-offset-2 ${activeIndex === index ? "scale-125 bg-[#47604f]" : "bg-panel hover:scale-110"}`}
                 style={{ left: `${x}%`, top: `${y}%` }}
                 onMouseEnter={() => setActiveIndex(index)}
@@ -115,7 +115,7 @@ function VixLineChart({ history, locale }: { history: VixHistoryPoint[]; locale:
                 style={{ ...(active.x >= 14 && active.x <= 86 ? { left: `${active.x}%` } : {}), "--point-y": `${active.y}%` } as CSSProperties}
               >
                 <p className="font-semibold text-ink">{formatSessionDate(active.point.date, locale)}</p>
-                <p className="mt-1 tabular-nums text-muted">VIX <strong className="text-ink">{active.point.value.toFixed(2)}</strong></p>
+                <p className="mt-1 tabular-nums text-muted">VIX <strong className="text-ink">{formatNumber(active.point.value, locale, 2)}</strong></p>
               </div>
             ) : null}
           </div>

@@ -3,21 +3,25 @@ import { unstable_cache } from 'next/cache';
 import snapshot from './capital-flows-published.json';
 import ewjSnapshot from './ewj-etf-flows-published.json';
 import type { CapitalFlowAssetPreview } from './capital-flows-preview-types';
-import { CAPITAL_FLOW_IDS, CapitalFlowSourceError, fetchCapitalFlowSource, latestClosedFlowSession } from './capital-flows-source.mjs';
+import { CAPITAL_FLOW_IDS, CapitalFlowSourceError, btcFlowRefreshStatus, latestClosedFlowSession } from './capital-flows-source.mjs';
 import {getEthAutomaticModel} from './get-eth-capital-flows';
 import {getEwjAutomaticModel} from './get-ewj-capital-flows';
-import {getSpyAutomaticModel} from './get-spy-capital-flows';
+import {getRollingAutomaticModel, rollingFlowFallback} from './get-rolling-capital-flows';
 import {expectedEthFlowSession} from './eth-capital-flows-source.mjs';
 import {createDevelopmentSourceCache} from './development-source-cache.mjs';
 
 export const CAPITAL_FLOWS_CACHE_TAG = 'dashboard-capital-flows-automatic-v3-magnitude';
 export const PUBLISHED_CAPITAL_FLOW_IDS = [...CAPITAL_FLOW_IDS, 'eth', 'ewj'];
-export const fetchUncachedCapitalFlow = (id:string) => id==='sp500' ? getSpyAutomaticModel(true) : id==='eth' ? getEthAutomaticModel(true)
-  : id==='ewj' ? getEwjAutomaticModel(true) : fetchCapitalFlowSource(id);
+function rollingFlow(id: string, force = false) {
+  if (id !== 'gold' && id !== 'btc' && id !== 'sp500') throw new CapitalFlowSourceError('Unknown rolling flow asset');
+  return getRollingAutomaticModel(id, force);
+}
+export const fetchUncachedCapitalFlow = (id:string) => id==='eth' ? getEthAutomaticModel(true)
+  : id==='ewj' ? getEwjAutomaticModel(true) : rollingFlow(id, true);
 // Separate entries: failure of one provider cannot prevent the other assets refreshing.
-const getCachedLegacyCapitalFlow = unstable_cache(
-  (id: string) => fetchCapitalFlowSource(id),
-  [CAPITAL_FLOWS_CACHE_TAG],
+const getCachedRollingCapitalFlow = unstable_cache(
+  (id: string) => rollingFlow(id),
+  ['dashboard-rolling-flow-archive-v1'],
   { revalidate: process.env.NODE_ENV === 'development' ? false : 3600, tags: [CAPITAL_FLOWS_CACHE_TAG] },
 );
 const getCachedEthCapitalFlow = unstable_cache(
@@ -30,8 +34,8 @@ const getCachedEwjCapitalFlow = unstable_cache(
   ['dashboard-ewj-capital-flows-durable-v2'],
   {revalidate:process.env.NODE_ENV === 'development' ? false : 86400,tags:[CAPITAL_FLOWS_CACHE_TAG]},
 );
-const readPersistentCapitalFlow = (id:string) => id==='sp500' ? getSpyAutomaticModel() : id==='eth' ? getCachedEthCapitalFlow()
-  : id==='ewj' ? getCachedEwjCapitalFlow() : getCachedLegacyCapitalFlow(id);
+const readPersistentCapitalFlow = (id:string) => id==='sp500' ? rollingFlow(id) : id==='eth' ? getCachedEthCapitalFlow()
+  : id==='ewj' ? getCachedEwjCapitalFlow() : getCachedRollingCapitalFlow(id);
 const getDevelopmentCapitalFlow = createDevelopmentSourceCache({
   load: fetchUncachedCapitalFlow,
   readPrevious: readPersistentCapitalFlow,
@@ -47,11 +51,13 @@ export async function getPublishedCapitalFlows(): Promise<CapitalFlowAssetPrevie
     try {
       const model = await getCachedCapitalFlow(id);
       return { ...model, refreshStatus: model.lastRefreshError ? 'unavailable' as const
+        : id==='btc' ? btcFlowRefreshStatus(model.cutoffDate)
         : model.cutoffDate && model.cutoffDate >= expected ? 'current' as const : 'delayed' as const };
     } catch (error) {
       if (!(error instanceof CapitalFlowSourceError)) throw error;
       console.warn('[dashboard:capital-flows] Retained bundled validated cut', { asset: id, reason: error.message });
       const fallback = id === 'ewj' ? ewjSnapshot as CapitalFlowAssetPreview
+        : id === 'sp500' || id === 'gold' || id === 'btc' ? await rollingFlowFallback(id)
         : (snapshot as CapitalFlowAssetPreview[]).find(model => model.id === id)!;
       return { ...fallback, refreshMode: 'automatic' as const, refreshStatus: 'unavailable' as const, lastRefreshError: error.message };
     }

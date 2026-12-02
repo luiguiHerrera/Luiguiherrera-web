@@ -59,14 +59,14 @@ export function QuantRiskPanel({ data, locale = "es" }: QuantRiskPanelProps) {
           >
             <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted sm:text-[11px]">{metric.label}</p>
             <p className={`mt-1.5 break-words text-sm font-semibold tabular-nums sm:text-base ${metric.available ? "text-ink" : "text-muted"}`}>{metric.value}</p>
-            {metric.note ? <p className="mt-1 text-[11px] font-medium text-brass">{metric.note}</p> : null}
+            {metric.note ? <p className="mt-1 text-[11px] font-medium text-[#795c2d]">{metric.note}</p> : null}
           </div>
         ))}
       </div>
 
       <div className="mt-5 grid gap-6 border-t border-line pt-5 sm:grid-cols-[1fr_0.65fr]" data-quant-analysis>
             <section>
-              <h4 className="text-xs font-semibold uppercase tracking-[0.14em] text-brass">{copy.dispersion}</h4>
+              <h4 className="text-xs font-semibold uppercase tracking-[0.14em] text-[#795c2d]">{copy.dispersion}</h4>
               <div className="mt-3 grid grid-cols-2 border-y border-line" data-quant-dispersion>
                 {presentation.dispersion.map((metric, index) => (
                   <div key={metric.label} className={`min-w-0 px-3 py-3 ${index === 0 ? "pl-0" : "border-l border-line"}`}>

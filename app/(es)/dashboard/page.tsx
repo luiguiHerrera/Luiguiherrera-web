@@ -129,7 +129,8 @@ export async function DashboardContent({ locale = "es", previewMcClellan = false
         title={copy.title}
     >
 
-      <div className="mt-6 md:mt-8" data-market-snapshot={dashboardData.marketContext?.id} data-market-captured-at={dashboardData.marketContext?.capturedAt}>
+      <div className="mt-6 md:mt-8" data-market-snapshot={dashboardData.marketContext?.id} data-market-captured-at={dashboardData.marketContext?.capturedAt}
+      data-ofr-source-hash={financialEnvironment?.sourceHash} data-ofr-refresh-status={financialEnvironment?.refreshStatus}>
         {financialEnvironment !== undefined ? <FinancialEnvironmentCard locale={locale} snapshot={financialEnvironment} /> : (
         <IntegratedRegimeModule
           data={regimeSummary}

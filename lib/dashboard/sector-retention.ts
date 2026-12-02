@@ -1,5 +1,6 @@
+import {latestRiskSession} from "./risk-history-source.ts";
 import {createHash} from 'node:crypto';
-import {buildUnavailableSectorResult,SECTOR_STALE_AFTER_MS} from './adapters/sector-data-core.ts';
+import {buildUnavailableSectorResult} from './adapters/sector-data-core.ts';
 import type {DashboardDataSource} from "./types.ts";
 import type {SectorEtfsResult} from './adapters/sector-data-core.ts';
 
@@ -13,10 +14,10 @@ const dateOf=(snapshot:SectorEtfsResult)=>typeof snapshot?.quantRisk?.lastUpdate
 
 export function presentSectorPublication(record:SectorPublication,now=Date.now()):SectorEtfsResult {
   const retained=record.kind==='published-risk'||record.state==='refreshing'||!!record.lastRefreshError
-    ||now-Date.parse(record.cutoffDate+'T23:59:59Z')>SECTOR_STALE_AFTER_MS;
+    ||record.cutoffDate!==latestRiskSession(new Date(now).toISOString());
   const annotate=<T extends DashboardDataSource>(source:T):T=>({...source,
     dataStatus:retained?'delayed':'automated',refreshStatus:retained?'retained':'current',
-    lastRefreshError:record.lastRefreshError,retrievedAt:record.capturedAt,
+    lastRefreshError:record.lastRefreshError,retrievedAt:record.kind === "published-risk" ? undefined : record.capturedAt,
     reliabilityNote:source.reliabilityNote+(retained?' '+SECTOR_RETAINED_NOTE:''),
   });
   return {module:record.snapshot.rotation?annotate(record.snapshot.module):record.snapshot.module,

@@ -201,3 +201,39 @@ test('the actual adapter uses the dated publication rather than probing CSVs wit
   assert.equal(model.settlementDate,'2026-11-25');assert.ok(model.retrievedAt);
   assert.equal(calls.length,1);assert.equal(calls[0],'https://www.cboe.com/markets/us/futures/market-statistics/settlement/futures/daily/');
 });
+
+test("a timeout, partial curve and backwards publication preserve the authenticated last good curve", async () => {
+  const {keepVerifiedVx} = await import('../vx-publication.ts');
+  type Stored = import('../vx-publication.ts').VxRecord;
+  let current: Stored | null = null, writes = 0;
+  const store = {read:async () => current ? {value:current, etag:'t'} : null,
+    write:async (record: Stored) => {writes++;current=record;}, conflict:()=>false, unavailable:()=>false};
+  const day = '2026-11-25';
+  const good = buildDataFromContracts(monthlyRows.slice(3,6),day,day+'T23:00:00Z');
+  const bad = {...good,sourceStatus:'unavailable' as const,points:[]};
+  const read = (curve:typeof good) => keepVerifiedVx(async()=>curve,store);
+  assert.equal((await read(bad)).sourceStatus, 'unavailable'); assert.equal(writes,0);
+  await read(good); assert.equal(writes,1);
+  for(const candidate of [bad,{...good,points:good.points.slice(0,2)},{...good,settlementDate:'2026-11-24'}]) {
+    const kept=await read(candidate);assert.equal(kept.refreshStatus,'retained');assert.equal(kept.settlementDate,day);assert.deepEqual(kept.points,good.points);
+  }
+  assert.equal(writes,1);
+  const recovered=await read({...good,settlementDate:'2026-11-27',retrievedAt:'2026-11-27T23:00:00Z'});
+  assert.equal(writes,2);assert.equal(recovered.refreshStatus,undefined);
+});
+
+test('a concurrent newer official revision wins over an earlier read of the same settlement day', async () => {
+  const {keepVerifiedVx} = await import('../vx-publication.ts');
+  type Stored = import('../vx-publication.ts').VxRecord;
+  const day = '2026-11-25';
+  const contracts = monthlyRows.slice(3,6);
+  const old = buildDataFromContracts(contracts,day,day+'T22:00:00Z');
+  const revision = buildDataFromContracts(contracts.map(p=>({...p,price:p.price!+1})),day,day+'T22:05:00Z');
+  let file:Stored|null=null, writeCount=0;
+  const conflict=new Error('Conditional write failed');
+  const store={read:async()=>file?{value:file,etag:'v2'}:null,write:async(record:Stored)=>{file=record;writeCount++;},unavailable:()=>false,conflict:(err:unknown)=>err===conflict};
+  await keepVerifiedVx(async()=>revision,store);
+  let reads=0;
+  const result=await keepVerifiedVx(async()=>old,{...store,read:async()=>++reads===1?null:store.read(),write:async()=>{throw conflict;}});
+  assert.equal(writeCount,1);assert.deepEqual(result.points,revision.points);assert.equal(result.retrievedAt,revision.retrievedAt);
+});

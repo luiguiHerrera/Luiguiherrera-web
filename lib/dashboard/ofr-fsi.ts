@@ -23,6 +23,7 @@ export interface OfrFsiSnapshot {
   sourceHash: string;
   refreshStatus: "current" | "retained" | "unavailable";
   lastRefreshError?: string;
+  changes?: { previousHash: string; added: number; revised: number; redated: number };
 }
 export type OfrContribution = { key: OfrContributionKey; value: number | null; delta20: number | null };
 export type OfrReconciliation = {
@@ -235,8 +236,12 @@ export function exportOfrFsiCsv(dataset: OfrFsiDataset, observations: readonly O
     const comparison = index >= 20 ? dataset.observations[index - 20] : null;
     return [row.date, ...keys.map(key => row[key]), comparison?.date ?? "", ...keys.map(key => {
       const delta = getOfrDelta20(dataset, index, key);
-      // CSV is presentation too: keep the published precision, not floating-point noise.
-      return delta === null ? null : delta.toFixed(dataset.decimalPlaces);
+      if (delta === null || !comparison) return null;
+      // OFR publishes some historical vintages at higher precision (2022–23).
+      // Keep binary noise out of three-decimal rows and preserve finer inputs.
+      const usesPublishedRounding = [row[key]!, comparison[key]!].every(value =>
+        Number(value.toFixed(dataset.decimalPlaces)) === value);
+      return usesPublishedRounding ? delta.toFixed(dataset.decimalPlaces) : delta;
     })];
   });
   return [header, ...rows].map(row => row.map(csvCell).join(",")).join("\r\n") + "\r\n";

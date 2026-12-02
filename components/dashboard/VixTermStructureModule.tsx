@@ -30,18 +30,20 @@ const sourceStatusLabelsEn: Record<VixTermStructureSourceStatus, string> = {
   unavailable: "Unavailable",
 };
 
+const decimal = (n: number, locale: Locale, digits: number) => new Intl.NumberFormat(locale, {minimumFractionDigits:digits, maximumFractionDigits:digits}).format(n);
+
 function formatPointValue(value: number | null, locale: Locale = "es") {
-  return value === null ? locale === "en" ? "Pending" : "Pendiente" : value.toFixed(2);
+  return value === null ? locale === "en" ? "Pending" : "Pendiente" : decimal(value, locale, 2);
 }
 
 function formatSpread(value: number | null, locale: Locale = "es") {
   if (value === null) return locale === "en" ? "Pending" : "Pendiente";
-  return `${value > 0 ? "+" : ""}${value.toFixed(2)} pts`;
+  return `${value > 0 ? "+" : ""}${decimal(value, locale, 2)} pts`;
 }
 
 function formatSlope(value: number | null, locale: Locale = "es") {
   if (value === null) return locale === "en" ? "Pending" : "Pendiente";
-  return `${value > 0 ? "+" : ""}${value.toFixed(1)}%`;
+  return `${value > 0 ? "+" : ""}${decimal(value, locale, 1)}%`;
 }
 
 function classificationClass(classification: VixTermStructureData["classification"]) {
@@ -327,7 +329,7 @@ export function VixTermStructureModule({ data }: VixTermStructureModuleProps) {
         <p className={dashboardModuleEyebrowClassName}>{locale === "en" ? "VIX term structure" : "Estructura temporal VIX"}</p>
         <span className="inline-flex items-center gap-2 text-[11px] font-normal text-muted/80" data-vix-status>
           <span className="h-1 w-1 rounded-full bg-[#6f8f7b]/70" aria-hidden="true" />
-          {statusLabel}
+          {data.refreshStatus === "retained" ? (locale === "en" ? "Retained snapshot" : "Corte conservado") : statusLabel}
         </span>
       </div>
 

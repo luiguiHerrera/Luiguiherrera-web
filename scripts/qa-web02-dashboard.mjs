@@ -37,14 +37,18 @@ async function capture(page, file) {
 async function openDisclosure(scope, selector) {
   const details = scope.locator(selector);
   if (!await details.evaluate(el => el.open)) await details.locator(':scope > summary').press('Enter');
-  assert.equal(await details.evaluate(el=>el.open),true);
+  await details.evaluate(el => new Promise((resolve,reject) => {
+    if(el.open) return resolve();
+    const timer=setTimeout(()=>reject(new Error('Disclosure failed to open')),3000);
+    el.addEventListener('toggle',()=>{clearTimeout(timer);if(el.open) resolve();else reject(new Error('Disclosure stayed shut'));},{once:true});
+  }));
   return details;
 }
 
 async function selectRadio(scope, value) {
   const input = scope.locator(`input[type="radio"][value="${value}"]`);
   await input.locator('..').click();
-  assert.equal(await input.isChecked(),true);
+  await scope.locator(`input[type="radio"][value="${value}"]:checked`).waitFor({state:'attached'});
 }
 
 async function inspectOfr(section, language) {
@@ -98,9 +102,7 @@ async function inspectPrices(page, section, language) {
     await slider.press('ArrowLeft');
     assert.equal(await slider.getAttribute('data-selected-date'),await table.locator('tbody tr').nth(1).locator('time').getAttribute('datetime'));
     const tableBox = table.locator('xpath=ancestor::details[1]');
-    const downloadPromise=page.waitForEvent('download');
-    await tableBox.locator('button').first().click();
-    const download=await downloadPromise;
+    const [download]=await Promise.all([page.waitForEvent('download',{timeout:20000}),tableBox.locator('button').first().press('Enter')]);
     assert.ok(download.suggestedFilename().endsWith('.csv'));
     const csv=await readFile(await download.path(),'utf8');
     // The exported date and numeric fields precede all free-text provenance.
@@ -142,17 +144,32 @@ async function inspectFlows(page, language) {
     const choices=card.locator('[role="group"] button[aria-pressed]');
     const labels=await choices.allTextContents();
     assert.ok(labels.length>=3,`Missing flow selectors for ${asset}`);
+    const calendarSelectors=await card.locator('[data-flow-window][aria-pressed]').evaluateAll(els=>els.map(el=>el.dataset.flowWindow));
+    if(scope!=='public') assert.deepEqual(calendarSelectors.filter(id=>['1m','3m','6m','1y'].includes(id)).sort(),['1m','1y','3m','6m'],`Calendar windows missing for ${asset}`);
     const observationDate=await card.locator('[data-flow-observation] time').getAttribute('datetime');
     const windowCounts=[];
     for(let i=0;i<labels.length;i++) {
       await choices.nth(i).click();
-      assert.equal(await choices.nth(i).getAttribute('aria-pressed'),'true');
+      await card.locator('[role="group"] button[aria-pressed="true"]').filter({hasText:labels[i]}).waitFor({state:'visible'});
+      assert.equal(await choices.nth(i).getAttribute('aria-pressed'),'true',`Selected ${asset} ${labels[i]}`);
       assert.equal(await card.locator('[role="group"] button[aria-pressed="true"]').count(),1);
       const points=card.locator('[data-flow-chart-point]');
       const dates=await points.evaluateAll(els=>els.map(el=>el.dataset.flowChartPoint));
       assert.ok(dates.every((d,i)=>!i || dates[i-1]<d));
       assert.ok(dates.every(d=>/^\d{4}-\d{2}-\d{2}$/.test(d) && ![0,6].includes(new Date(d+'T12:00:00Z').getUTCDay())),`Weekend ETF session on ${asset}`);
-      windowCounts.push({label:labels[i],observations:dates.length,first:dates[0],last:dates.at(-1)});
+      const calendar=await choices.nth(i).getAttribute('data-flow-window');
+      let coverage=null;
+      if(['1m','3m','6m','1y'].includes(calendar)) {
+        const summary=card.locator('[data-flow-window-coverage]');
+        const {valid,expected,complete}=await summary.evaluate(el=>({...el.dataset}));
+        assert.match(valid,/^\d+$/);
+        assert.equal(await points.locator(':scope > span[aria-hidden]').count(),Number(valid),'Chart observations match the coverage count');
+        const expectedCount=expected===''?null:Number(expected);
+        if(expectedCount!==null) { assert.match(expected,/^\d+$/); assert.ok(Number(valid)<=expectedCount); }
+        assert.equal(complete==='true',expectedCount!==null && Number(valid)===expectedCount && expectedCount>0);
+        coverage={valid:Number(valid),expected:expectedCount,complete};
+      }
+      windowCounts.push({label:labels[i],observations:dates.length,first:dates[0],last:dates.at(-1),coverage});
     }
     const points=card.locator('[data-flow-chart-point]');
     if(await points.count()) {
@@ -162,7 +179,9 @@ async function inspectFlows(page, language) {
       assert.equal(await rows.count(),await points.count());
       const last=rows.first();
       await points.last().focus();
+      await page.waitForFunction(()=>document.activeElement?.matches('[data-flow-chart-point][aria-describedby]'),null,{timeout:5000});
       const tip=card.getByRole('tooltip');
+      assert.equal(await points.last().getAttribute('aria-describedby'),await tip.getAttribute('id'),`Correct tooltip binding on ${asset}`);
       const cell=await last.locator('td').first().innerText();
       assert.ok((await tip.innerText()).includes(cell),'Table amount equals focused chart point');
       assert.ok((await tip.innerText()).includes(await last.locator('th').innerText()),'Tooltip date equals table date');
@@ -174,10 +193,23 @@ async function inspectFlows(page, language) {
   return results;
 }
 
-async function inspectRisk(page) {
+async function inspectRisk(page,language) {
   await openDisclosure(page,'details[data-dashboard-section="vix"]');
   const metrics=await page.locator('[data-quant-primary-metric]').evaluateAll(els=>els.map(el=>({id:el.dataset.quantPrimaryMetric,value:el.querySelector('p:nth-child(2)')?.textContent,available:el.dataset.available})));
   assert.ok(metrics.some(m=>m.id==='ewma') && metrics.some(m=>m.id==='garch'));
+  const modelList=page.locator('[data-overview-item="ewma-garch"] dd[data-overview-available]');
+  for(const [index,id] of ['ewma','garch'].entries()) {
+    const metric=metrics.find(m=>m.id===id);
+    if(metric.available==='true') assert.equal(number(metric.value,language),number(await modelList.nth(index).innerText(),language),`Model detail and overview agree for ${id}`);
+  }
+  const spot=page.locator('[data-vix-spot-chart]');
+  const lastSpot=spot.locator('button').last();
+  if(await lastSpot.count()) {
+    await lastSpot.focus();
+    const tip=number(await spot.getByRole('tooltip').locator('strong').innerText(),language);
+    const latest=number(await spot.locator('span > strong').first().innerText(),language);
+    assert.equal(tip,latest,'VIX chart tooltip and latest close');
+  }
   const curve=page.locator('[data-vix-module]');
   const chartPoints=curve.locator('[data-vix-point]');
   const curvePoints=await chartPoints.count();
@@ -200,6 +232,22 @@ async function moneyAndDates(page) {
   })));
 }
 
+async function readSources(page) {
+  const versions=await page.locator('[data-market-snapshot]').first().evaluate(el=>({
+    market:el.dataset.marketSnapshot, capturedAt:el.dataset.marketCapturedAt,
+    ofr:el.dataset.ofrSourceHash??null, ofrStatus:el.dataset.ofrRefreshStatus??null
+  }));
+  assert.match(versions.market,/^[a-f0-9]{64}$/); assert.ok(Number.isFinite(Date.parse(versions.capturedAt)));
+  if(scope!=='public' || versions.ofr!==null) {
+    assert.match(versions.ofr,/^[0-9a-f]{64}$/); assert.ok(['current','retained'].includes(versions.ofrStatus));
+  }
+  return versions;
+}
+function compareVersions(a,b) {
+  const status=(x,y)=>x==null||y==null?'unidentified':x===y?'matched':'transition';
+  return {market:status(a.market,b.market),ofr:status(a.ofr,b.ofr),ofrRefresh:status(a.ofrStatus,b.ofrStatus)};
+}
+
 async function scenario(language,width){
   const ctx=await browser.newContext({locale:language==='es'?'es-ES':'en-US',timezoneId:'Europe/Madrid',viewport:{width,height:width===390?844:940},reducedMotion:'reduce'});
   const page=await ctx.newPage();
@@ -212,6 +260,7 @@ async function scenario(language,width){
     const response=await page.goto(origin+home,{waitUntil:'load',timeout:120000});
     assert.equal(response.status(),200);assert.equal(await page.locator('html').getAttribute('lang'),language);
     const preview=page.locator('[data-home-dashboard-preview]');
+    report.homeSources=await readSources(page);
     report.home=await moneyAndDates(page);
     report.homeFsi=number(await preview.locator('[data-home-ofr-value]').innerText(),language);
     report.homeDelta=number(await preview.locator('[data-home-ofr-change]').innerText(),language);
@@ -223,6 +272,8 @@ async function scenario(language,width){
     await Promise.all([page.waitForURL(u=>u.pathname===dash,{timeout:120000}),link.click({timeout:15000,noWaitAfter:true})]);
     const financial=page.locator('[data-financial-environment]');
     await financial.waitFor({timeout:90000});
+    report.dashboardSources=await readSources(page);
+    report.comparison=compareVersions(report.homeSources,report.dashboardSources);
     assert.equal(await page.locator('html').getAttribute('lang'),language);
     await page.evaluate(()=>window.scrollTo(0,0)); await capture(page,`${language}-${width}-dashboard.png`);
     await step('dashboard-layout',async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'Document overflows viewport'));
@@ -231,14 +282,24 @@ async function scenario(language,width){
       const values=await financial.locator('h3').evaluateAll(els=>els.slice(0,2).map(el=>el.parentElement.nextElementSibling.textContent));
       const fsi=number(values[0],language),delta=number(values[1],language);
       const date=await financial.locator('time').first().getAttribute('datetime');
-      assert.equal(report.homeFsi,fsi); assert.equal(report.homeDelta,delta);
-      assert.equal(report.home[0].date,date);
+      if(scope!=='public' && report.comparison.ofr==='matched' && report.comparison.ofrRefresh==='matched') {
+        const retained=report.dashboardSources.ofrStatus==='retained';
+        const expectedText=language==='en'?'Retained snapshot':'Corte conservado';
+        assert.equal(report.home[0].text.includes(expectedText),retained,'OFR home retained status');
+        assert.equal(await financial.locator(':scope > [role="status"]').count()>0,retained,'OFR dashboard retained status');
+      }
+      if(report.comparison.ofr==='matched') {
+        assert.equal(report.homeFsi,fsi); assert.equal(report.homeDelta,delta); assert.equal(report.home[0].date,date);
+      }
       const sp=page.locator('[data-flow-preview="sp500"]');
       const spDate=await sp.locator('[data-flow-observation] time').getAttribute('datetime');
       const spValue=number(await sp.locator('[data-comparison-window="1"] strong').textContent(),language);
-      assert.equal(report.homeFlow,spValue);if(spValue!==null)assert.equal(report.home[1].date,spDate);
+
       const vix=number(await page.locator('[data-overview-item="vix"] dd').first().innerText(),language);
-      assert.equal(number(report.home[2].title,language),vix);
+      if(report.comparison.market==='matched') {
+        assert.equal(report.homeFlow,spValue); if(spValue!==null) assert.equal(report.home[1].date,spDate);
+        assert.equal(number(report.home[2].title,language),vix);
+      }
       report.aligned={fsi,delta,date,spValue,spDate,vix};
     });
     report.ofr=await step('ofr-table-chart-dates',()=>inspectOfr(financial,language));
@@ -248,7 +309,7 @@ async function scenario(language,width){
       await target.press('End');
       await target.locator('xpath=ancestor::section[1]').screenshot({path:path.join(output,`${language}-${width}-price-chart.png`),animations:'disabled'});
     }
-    report.risk=await step('risk-values-and-curve',()=>inspectRisk(page));
+    report.risk=await step('risk-values-and-curve',()=>inspectRisk(page,language));
     report.flows=await step('flow-windows-tables-tooltips',()=>inspectFlows(page,language));
     if(report.flows && (width===1440 || width===390)) {
       const chart=page.locator('[data-capital-flow-chart=sp500]');
@@ -256,6 +317,14 @@ async function scenario(language,width){
       await chart.screenshot({path:path.join(output,`${language}-${width}-flow-chart.png`),animations:'disabled'});
     }
     if(scope!=='public') await step('expanded-accessibility',()=>checkAxe(page,'main','dashboard-expanded',report));
+    await step('switch-dashboard-language',async()=>{
+      const other=language==='es'?'en':'es';
+      const target=other==='en'?'/en/dashboard':'/dashboard';
+      const switcher=page.locator(`header a[href="${target}"]:visible`).filter({hasText:new RegExp(`^${other}$`,'i')}).first();
+      await Promise.all([page.waitForURL(u=>u.pathname===target,{timeout:120000}),switcher.press('Enter')]);
+      await page.locator(`html[lang="${other}"] [data-financial-environment]`).waitFor({timeout:90000});
+      report.languageSwitch=other;
+    });
     report.pageErrors=[...runtimeErrors];
   }catch(err){report.errors.push({step:'navigation',error:String(err.message).slice(0,1700)})}
   finally{await ctx.close();report.finishedAt=new Date().toISOString()}
@@ -268,8 +337,10 @@ try {
     if(language==='en') {
       const es=reports.find(r=>r.width===width && r.language==='es');
       try {
-        assert.deepEqual(row.aligned,es.aligned,'ES/EN source dates and numeric summaries');
-        if(row.flows && es.flows) {
+        row.bilingual=compareVersions(row.dashboardSources,es.dashboardSources);
+        if(row.bilingual.ofr==='matched') for(const key of ['fsi','delta','date']) assert.equal(row.aligned[key],es.aligned[key],`ES/EN OFR ${key}`);
+        if(row.bilingual.market==='matched') for(const key of ['vix','spValue','spDate']) assert.equal(row.aligned[key],es.aligned[key],`ES/EN market ${key}`);
+        if(row.bilingual.market==='matched' && row.flows && es.flows) {
           const numericFlow=asset=>[asset.asset,asset.observationDate,asset.day];
           assert.deepEqual(row.flows.map(numericFlow),es.flows.map(numericFlow),'ES/EN per-asset dates and daily flows');
         }
@@ -282,4 +353,8 @@ try {
 // The live baseline records known defects in the published site; candidate admission is independent.
 const failed = scope==='public' ? reports.some(r=>r.errors.some(e=>e.step==='navigation'))
   : reports.some(r=>r.errors.length || r.pageErrors.length || r.axe.some(a=>a.violations.length));
-if(failed) process.exitCode=1;
+const unchecked=scope!=='public' && ['market','ofr'].some(source=>
+  !reports.some(row=>row.bilingual?.[source]==='matched') ||
+  ['es','en'].some(language=>!reports.some(row=>row.language===language && row.comparison?.[source]==='matched')));
+if(unchecked) console.error('Insufficient matching source identities to verify bilingual or home/dashboard equivalence');
+if(failed || unchecked) process.exitCode=1;

@@ -1,3 +1,5 @@
+import { keepVerifiedVx } from "../vx-publication.ts";
+import { privateVxStore } from "../private-vx-publication.ts";
 import { readObservedResponse } from "@/lib/regime-engine-v2/operations/pipeline-capture";
 import type { VixTermStructureClassification, VixTermStructureData, VixTermStructurePoint } from "@/lib/dashboard/types";
 
@@ -297,7 +299,7 @@ export function buildDataFromContracts(contracts: CboeSettlementRow[], settlemen
   };
 }
 
-export async function getVixTermStructureData(): Promise<VixTermStructureData> {
+async function fetchCboeCurve(): Promise<VixTermStructureData> {
   try {
     const response = await fetch(CBOE_SETTLEMENT_SOURCE_URL, {
       headers: {Accept:"text/html", "User-Agent":"LuiguiHerreraDashboard/1.0 (market context dashboard)"},
@@ -320,4 +322,11 @@ export async function getVixTermStructureData(): Promise<VixTermStructureData> {
       message:error instanceof Error?error.message:"Unknown error",sourceStatus:"unavailable"});
     return buildFallbackData("unavailable", "request_or_parse_failed");
   }
+}
+
+
+export async function getVixTermStructureData(): Promise<VixTermStructureData> {
+  const environment = process.env.VERCEL_ENV;
+  if (environment !== "production" && environment !== "preview") return fetchCboeCurve();
+  return keepVerifiedVx(fetchCboeCurve, privateVxStore(environment));
 }

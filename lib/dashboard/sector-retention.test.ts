@@ -67,7 +67,7 @@ test('incomplete coverage, null models and backwards dates never replace a compl
  h.advance();await h.reader(async()=>broken)();assert.deepEqual(h.record().value.snapshot,original);
  const invalid=structuredClone(original);invalid.quantRisk.garchVolForecast=null;
  h.advance();await h.reader(async()=>invalid)();assert.deepEqual(h.record().value.snapshot,original);
- h.advance();await h.reader(async()=>complete('2026-11-24',initial+3*day))();assert.deepEqual(h.record().value.snapshot,original);
+ h.advance();await h.reader(async()=>complete('2026-11-24',Date.parse('2026-11-25T09:00:00Z')))();assert.deepEqual(h.record().value.snapshot,original);
 });
 test('a dated complete result remains visible after seven days and a recovered source replaces it',async()=>{
  const h=harness();const original=complete();await h.reader(async()=>original)();
@@ -83,6 +83,7 @@ test('the initial published model survives a quota response without inventing se
  assert.equal(value.quantRisk.ewmaVolAnnualized,seed.quantRisk.ewmaVolAnnualized);
  assert.equal(value.quantRisk.refreshStatus,'retained');assert.equal(value.rotation,null);
  assert.equal(h.record().value.kind,'published-risk');
+ assert.equal(value.quantRisk.retrievedAt,undefined, 'recovery time is not a provider acquisition');
 });
 test('only the absence of every valid backup yields unavailable; storage failure preserves a known backup',async()=>{
  const empty=harness();empty.offline();
