@@ -10,7 +10,8 @@ const colors = Array.from({length:256}, (_, n) => {
 function luminance([r,g,b]) { return .2126 * colors[r] + .7152 * colors[g] + .0722 * colors[b]; }
 
 export function textGeometry(targets) {
-  return targets.map(({selector, original}) => {
+  return targets.map(target => {
+    const {selector, original} = typeof target === "string" ? {selector:target} : target;
     const el = document.querySelector(selector);
     if (!el) throw Error(`Missing contrast target ${selector}`);
     const changes = [];
@@ -83,7 +84,7 @@ async function rgb(image) { return sharp(image).removeAlpha().toColourspace('srg
 // A sticky header can overlap other text on a full-page exposure. Isolate any
 // inconclusive or failing target so only its own glyphs can change between shots.
 async function inspectIsolated(page, descriptor) {
-  const {selector} = descriptor;
+  const selector = typeof descriptor === 'string' ? descriptor : descriptor.selector;
   const target = page.locator(selector);
   await target.scrollIntoViewIfNeeded();
   const [inkGeometry] = await page.evaluate(textGeometry, [descriptor]);
@@ -125,8 +126,9 @@ async function inspectIsolated(page, descriptor) {
   return {...totals.get(selector),method:'isolated-glyphs',originalMismatch:inkGeometry.originalMismatch};
 }
 
-export async function inspectPendingContrast(page, targets) {
-  if (!targets.length) return [];
+export async function inspectPendingContrast(page, descriptors) {
+  if (!descriptors.length) return [];
+  const targets = descriptors.map(target => typeof target === 'string' ? {selector:target} : target);
   const mismatches = new Set();
   const origin = await page.evaluate(()=>[scrollX,scrollY]);
   const totals = new Map();
