@@ -42,6 +42,6 @@ done
 cmp "$stage/baseline/qa-ofr-private/oracle.json" "$stage/candidate/qa-ofr-private/oracle.json"
 cp "$stage/baseline/qa-ofr-private/oracle.json" "$evidence/ofr-oracle.json"
 status=0
-node --experimental-strip-types scripts/qa-dashboard-parity.mjs "$engine" "$evidence/$engine-parity.json" "$evidence/ofr-oracle.json" || status=1
+node --experimental-strip-types scripts/qa-dashboard-parity.mjs "$engine" "$evidence/$engine-parity.json" "$evidence/ofr-oracle.json" "$stage/baseline" || status=1
 node scripts/qa-web02-dashboard.mjs http://127.0.0.1:31902 "$evidence" "$engine" || status=1
 exit "$status"

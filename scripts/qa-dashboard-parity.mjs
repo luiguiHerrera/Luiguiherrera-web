@@ -3,11 +3,14 @@ import {createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {readFile, writeFile} from 'node:fs/promises';
 import path from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {inspectPendingContrast} from './qa-dashboard-contrast.mjs';
 import {launchLoopbackBrowser} from './qa-dashboard-loopback.mjs';
 import {readVisibilityMarker} from '../lib/operations/supervisor-visible.ts';
 
 const baseline = '30ff623875c0e557b92f6ff99a0318bf3f85bba0';
-const [engine, output, oraclePath] = process.argv.slice(2);
+const [engine, output, oraclePath,baselineTree] = process.argv.slice(2);
+const {readVisibilityMarker:readFrozenMarker} = await import(pathToFileURL(path.resolve(baselineTree,'lib/operations/supervisor-visible.ts')).href);
 assert.ok(['chromium','firefox','webkit'].includes(engine));
 assert.match(process.env.GITHUB_SHA, /^[a-f0-9]{40}$/);
 const qa = createRequire(path.join(process.env.WEB02_TOOLS, 'package.json'));
@@ -24,12 +27,14 @@ async function accessibility(page, scope) {
       runOnly:{type:'tag', values:['wcag2a','wcag2aa','wcag21a','wcag21aa']},
     });
     const ids = items => items.map(r => ({rule:r.id,nodes:r.nodes.length,targets:r.nodes.slice(0,6).map(n=>n.target)}));
-    return {violations:ids(violations), incomplete:ids(incomplete), inapplicable:inapplicable.map(r=>r.id),
+    return {pendingContrast: incomplete.filter(r=>r.id==='color-contrast').flatMap(r=>r.nodes.map(n=>n.target[0])), violations:ids(violations), incomplete:ids(incomplete), inapplicable:inapplicable.map(r=>r.id),
       passCount:passes.length,version:window.axe.version};
   }, scope);
   const location = new URL(page.url());
-  axeReceipts.push({port:location.port,path:location.pathname,scope,...result});
-  return result;
+  const {pendingContrast,...summary}=result;
+  const contrast=location.port==='31902' ? await inspectPendingContrast(page,pendingContrast) : [];
+  axeReceipts.push({port:location.port,path:location.pathname,scope,...summary,contrast});
+  return summary;
 }
 
 async function capture(page, route, sha) {
@@ -39,11 +44,17 @@ async function capture(page, route, sha) {
   const numberTokens = text => text.match(/[+−-]?[0-9][0-9.,:%  ]*/g) ?? [];
   const visible = numberTokens(await page.locator('main').innerText());
   assert.ok(visible.length);
-  const result = {visibleCount:visible.length, visibleHash:sha256(JSON.stringify(visible)), axe:await accessibility(page,'main')};
+  const result = {visibleCount:visible.length, visibleHash:sha256(JSON.stringify(visible)), axe:await accessibility(page,'html')};
   if (!route.endsWith('/dashboard')) return result;
 
   const encoded = await page.locator('[data-operations-observations]').getAttribute('data-operations-observations');
-  result.observations = readVisibilityMarker('<div data-operations-observations="' + encoded + '">', locale, sha);
+  const decode = sha===baseline ? readFrozenMarker : readVisibilityMarker;
+  result.observations = decode('<div data-operations-observations="' + encoded + '">', locale, sha);
+  if (sha!==baseline) {
+    assert.deepEqual(result.observations['cboe-vx'],{date:null,hash:null,values:[null,null]},'Offline preview has no signed market publication for VX');
+    const metrics=page.locator('[data-vix-metrics] > div > p:last-child');
+    for (const index of [1,3]) assert.equal(await metrics.nth(index).textContent(),locale==='es'?'Pendiente':'Pending');
+  }
   const scopes = page.locator('details[data-dashboard-section]');
   result.modules = {};
   for (const section of await scopes.all()) {
@@ -119,7 +130,7 @@ try {
       const row = {variant,route,sha};
       receipts.push(row);
       const context = await browser.newContext({locale:route.startsWith('/en')?'en-US':'es-ES',
-        serviceWorkers:'block',timezoneId:'Europe/Madrid',viewport:{width:1440,height:940}});
+        serviceWorkers:'block',reducedMotion:'reduce',timezoneId:'Europe/Madrid',viewport:{width:1440,height:940}});
       try {
         const page = await context.newPage();
         const errors = [];
@@ -139,14 +150,34 @@ try {
       try { transitions.push(...await cycle(context,variant,port,locale)); } finally { await context.close(); }
     }
   }
+  assert.deepEqual(axeReceipts.flatMap(row=>row.contrast.filter(n=>!n.pass || n.pixels<2).map(n=>({path:row.path,...n}))),[], 'Every incomplete contrast target needs a rendered measurement');
   assert.deepEqual(axeReceipts.filter(row=>!row.passCount || row.violations.length).map(row=>[row.path,row.scope,row.violations]),[]);
   assert.deepEqual(transitions.filter(r => r.error).map(r=>[r.variant,r.locale,r.phase,r.error]),[]);
   for (const t of transitions.filter(r=>r.variant==='candidate')) {
-    assert.deepEqual(t.result,transitions.find(r=>r.variant==='baseline' && r.locale===t.locale && r.phase===t.phase).result);
+    const {axe:currentAudit,...current}=t.result;
+    const {axe:frozenAudit,...frozen}=transitions.find(r=>r.variant==='baseline' && r.locale===t.locale && r.phase===t.phase).result;
+    assert.ok(currentAudit.passCount && frozenAudit.passCount);
+    assert.deepEqual(current,frozen); 
   }
   assert.deepEqual(receipts.filter(r => r.error).map(r => [r.variant,r.route,r.error]), []);
   for (const row of receipts.filter(r => r.variant === 'candidate')) {
-    assert.deepEqual(row.result, receipts.find(r => r.variant === 'baseline' && r.route === row.route).result, row.route);
+    const old=receipts.find(r => r.variant === 'baseline' && r.route === row.route).result;
+    function financial(result) {
+      const {axe,ofr,observations,...numbers}=result;
+      assert.ok(axe.passCount);
+      if (!ofr) return numbers;
+      const {axe:expandedAudit,...details}=ofr;
+      assert.ok(expandedAudit.passCount);
+      return {...numbers,ofr:details,observations};
+    }
+    const current=financial(row.result), frozen=financial(old);
+    if (row.route.endsWith('/dashboard')) {
+      const {'cboe-vx':vx,...common}=current.observations;
+      assert.equal(Object.hasOwn(frozen.observations,'cboe-vx'),false);
+      assert.ok(vx);
+      current.observations=common;
+    }
+    assert.deepEqual(current,frozen,row.route);
   }
   for (const variant of ['baseline','candidate']) {
     const dashboards = receipts.filter(row=>row.variant === variant && row.route.endsWith('/dashboard'));

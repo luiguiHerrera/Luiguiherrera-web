@@ -125,7 +125,7 @@ export default async function EnglishHomePage() {
             {homePathways.map((pathway) => (
               <Link key={pathway.href} href={pathway.href} className="estate-card group flex min-h-[11rem] flex-col rounded-[6px] border border-line p-5 transition hover:border-petrol focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-petrol">
                 <p className="text-xs font-semibold uppercase tracking-[0.18em] text-petrol">{pathway.label}</p>
-                <p className="mt-4 text-xs font-semibold uppercase tracking-[0.18em] text-brass">{pathway.domain}</p>
+                <p className="mt-4 text-xs font-semibold uppercase tracking-[0.18em] text-[#795c2d]">{pathway.domain}</p>
                 <h3 className="mt-2 text-2xl font-semibold leading-tight text-ink">{pathway.title}</h3>
                 <p className="mt-3 text-sm leading-6 text-muted">{pathway.description}</p>
                 <span className="mt-auto pt-5 text-sm font-semibold text-petrol transition group-hover:translate-x-0.5">Explore <span aria-hidden="true">→</span></span>
