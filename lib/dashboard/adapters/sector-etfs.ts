@@ -10,6 +10,9 @@ import {
   isSectorDate,
   parseAlphaVantagePrices,
   sanitizeProviderMessage,
+  sectorObservationDate,
+  SectorDataUnavailableError,
+  SectorObservationDateError,
   SECTOR_ETFS,
   type AlphaVantageDailyResponse,
   type SectorEtfsResult,
@@ -31,7 +34,7 @@ type SectorLoadOptions = {
   now?: number;
 };
 
-export class SectorDataUnavailableError extends Error {}
+export { SectorDataUnavailableError };
 
 function isSourceTransportError(error: unknown) {
   if (!(error instanceof Error) || "digest" in error) return false;
@@ -206,6 +209,10 @@ export function requireCompleteSectorSnapshot(result: SectorEtfsResult, now = Da
     q.defensiveGrowthCorrelation21d,q.sectorDispersion1w,q.sectorDispersion1m].every(value=>typeof value==='number'&&Number.isFinite(value))
     ||q.ewmaVolAnnualized!<0||q.garchVolForecast!<0||q.modelStatus!=="estimated"){
     throw new SectorDataUnavailableError("Sector model output is incomplete; cache not updated");
+  }
+  const cut = rows[0].lastUpdated;
+  if ([result.module, result.rotation!, q].some(part => sectorObservationDate(part.lastUpdated) !== cut)) {
+    throw new SectorObservationDateError("Sector model, module and rotation dates must match all eleven closes");
   }
   return result;
 }

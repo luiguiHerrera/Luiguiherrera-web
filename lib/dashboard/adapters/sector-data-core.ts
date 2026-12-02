@@ -66,6 +66,15 @@ export function isSectorDate(value: string) {
   return Number.isFinite(timestamp) && new Date(timestamp).toISOString().slice(0, 10) === value;
 }
 
+export class SectorDataUnavailableError extends Error {}
+export class SectorObservationDateError extends SectorDataUnavailableError {}
+
+// Stored publications can carry a localized label around the economic date.
+export function sectorObservationDate(label: unknown): string | undefined {
+  const dates = typeof label === "string" ? label.match(/\b\d{4}-\d{2}-\d{2}\b/g) : null;
+  return dates?.length === 1 && isSectorDate(dates[0]) ? dates[0] : undefined;
+}
+
 export function sanitizeProviderMessage(value: string | undefined) {
   if (!value) return undefined;
   return value

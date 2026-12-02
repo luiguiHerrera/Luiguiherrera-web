@@ -209,7 +209,7 @@ test("a timeout, partial curve and backwards publication preserve the authentica
   const store = {read:async () => current ? {value:current, etag:'t'} : null,
     write:async (record: Stored) => {writes++;current=record;}, conflict:()=>false, unavailable:()=>false};
   const day = '2026-11-25';
-  const good = buildDataFromContracts(monthlyRows.slice(3,6),day,day+'T23:00:00Z');
+  const good = buildDataFromContracts(monthlyRows.slice(3,12),day,day+'T23:00:00Z');
   const bad = {...good,sourceStatus:'unavailable' as const,points:[]};
   const read = (curve:typeof good) => keepVerifiedVx(async()=>curve,store);
   assert.equal((await read(bad)).sourceStatus, 'unavailable'); assert.equal(writes,0);
@@ -226,7 +226,7 @@ test('a concurrent newer official revision wins over an earlier read of the same
   const {keepVerifiedVx} = await import('../vx-publication.ts');
   type Stored = import('../vx-publication.ts').VxRecord;
   const day = '2026-11-25';
-  const contracts = monthlyRows.slice(3,6);
+  const contracts = monthlyRows.slice(3,12);
   const old = buildDataFromContracts(contracts,day,day+'T22:00:00Z');
   const revision = buildDataFromContracts(contracts.map(p=>({...p,price:p.price!+1})),day,day+'T22:05:00Z');
   let file:Stored|null=null, writeCount=0;
@@ -236,4 +236,180 @@ test('a concurrent newer official revision wins over an earlier read of the same
   let reads=0;
   const result=await keepVerifiedVx(async()=>old,{...store,read:async()=>++reads===1?null:store.read(),write:async()=>{throw conflict;}});
   assert.equal(writeCount,1);assert.deepEqual(result.points,revision.points);assert.equal(result.retrievedAt,revision.retrievedAt);
+});
+
+function datedCurve(rows: CboeSettlementRow[], date: string) {
+  return buildDataFromContracts(rows,date,date+'T23:00:00Z');
+}
+
+function memoryStore() {
+  let record: import('../vx-publication.ts').VxRecord | null = null;
+  let writes = 0;
+  return { get writes() {return writes;}, read:async () => record ? {value:record,etag:'saved'} : null,
+    write:async (next: import('../vx-publication.ts').VxRecord) => {record=next;writes++;},
+    conflict:()=>false, unavailable:()=>false };
+}
+
+test('absent front, middle or third row leaves that economic slot empty and cannot shift either slope', () => {
+  const full = datedCurve(monthlyRows,'2026-08-28');
+  for (const gap of [0,1,2]) {
+    const model = datedCurve(monthlyRows.filter((_,i)=>i!==gap),'2026-08-28');
+    for (let i=0;i<9;i++) {
+      assert.equal(model.points[i].label,`VX${i+1}`);
+      assert.equal(model.points[i].symbol,i===gap?null:monthlyRows[i].symbol);
+    }
+    assert.equal(model.m1m2SlopePct,gap===2?full.m1m2SlopePct:null);
+    assert.equal(model.m1m3SlopePct,gap===1?full.m1m3SlopePct:null);
+    assert.equal(model.m1m2Spread,gap===2?full.m1m2Spread:null);
+    assert.equal(model.m1m3Spread,gap===1?full.m1m3Spread:null);
+  }
+});
+
+test('later truncated, malformed, contradictory and missing-price curves preserve all surviving contracts',async()=>{
+  const {keepVerifiedVx}=await import('../vx-publication.ts');
+  const store=memoryStore(),before='2026-11-25',after='2026-11-27';
+  const nine=monthlyRows.slice(3);
+  const old=datedCurve(nine,before);
+  await keepVerifiedVx(async()=>old,store);
+  const cases=[
+    nine.slice(1),nine.filter((_,i)=>i!==1),nine.filter((_,i)=>i!==2),nine.slice(0,8),nine.slice(0,2),
+    nine.map((p,i)=>i===1?{...p,price:null}:p),
+    nine.map((p,i)=>i===0?{...p,symbol:'VX/Z7'}:p),
+    nine.map((p,i)=>i===2?{...p,expirationDate:'2027-02-16'}:p),
+    [...nine,{...nine[2],price:99}],
+  ];
+  for (const rows of cases) {
+    const result=await keepVerifiedVx(async()=>datedCurve(rows,after),store);
+    assert.equal(result.refreshStatus,'retained');
+    assert.equal(result.settlementDate,before);
+    assert.deepEqual(result.points,old.points);
+    assert.equal(result.m1m2SlopePct,old.m1m2SlopePct);
+    assert.equal(store.writes,1);
+  }
+  const recovered=await keepVerifiedVx(async()=>datedCurve(nine,after),store);
+  assert.equal(recovered.settlementDate,after);
+  assert.equal(store.writes,2);
+});
+
+test('a roll can publish eight surviving monthlies; a second missing live contract cannot disappear',async()=>{
+  const {keepVerifiedVx,coldVxPublication}=await import('../vx-publication.ts');
+  const nine=monthlyRows.slice(2,11),old=datedCurve(nine,'2026-11-17'),roll=datedCurve(nine,'2026-11-18');
+  assert.equal(old.points[0].symbol,'VX/X6');assert.equal(roll.points.length,8);
+  assert.deepEqual(roll.points.slice(0,3).map(p=>p.symbol),['VX/Z6','VX/F7','VX/G7']);
+  // Nine actual listings, including the expiring standard November contract.
+  assert.deepEqual(coldVxPublication(roll),roll);
+  const store=memoryStore();await keepVerifiedVx(async()=>old,store);
+  const withoutProof=datedCurve(nine.slice(1),'2026-11-18');
+  assert.equal(coldVxPublication(withoutProof).sourceStatus,'pending');
+  assert.deepEqual(await keepVerifiedVx(async()=>withoutProof,store),withoutProof);
+  const later=await keepVerifiedVx(async()=>datedCurve(nine.slice(1,8),'2026-11-19'),store);
+  assert.equal(later.settlementDate,'2026-11-18');assert.equal(later.refreshStatus,'retained');
+  assert.equal(store.writes,2);
+  assert.equal((await keepVerifiedVx(async()=>datedCurve(monthlyRows,'2026-11-19'),store)).points.length,9);
+});
+
+test('a short cold curve stays pending, including when private storage is unavailable',async()=>{
+  const {keepVerifiedVx}=await import('../vx-publication.ts');
+  const partial=datedCurve(monthlyRows.slice(3,5),'2026-11-25');
+  const missing=memoryStore();
+  const unavailable={...missing,read:async()=>{throw new Error('archive offline');},unavailable:()=>true};
+  for (const store of [missing,unavailable]) {
+    const result=await keepVerifiedVx(async()=>partial,store);
+    assert.equal(result.sourceStatus,'pending');
+    assert.deepEqual(result.points,[]);
+    assert.equal(result.m1m2SlopePct,null);assert.equal(result.m1m3SlopePct,null);
+  }
+  assert.equal(missing.writes,0);
+  assert.equal((await keepVerifiedVx(async()=>datedCurve(monthlyRows,'2026-11-25'),unavailable)).points.length,9);
+});
+
+test('a hash-valid legacy archive that relabelled its second contract cannot be served or block a valid repair',async()=>{
+  const {createHash}=await import('node:crypto');
+  const {keepVerifiedVx}=await import('../vx-publication.ts');
+  const nine=monthlyRows.slice(3),good=datedCurve(nine,'2026-11-25');
+  const forged={...good,points:good.points.filter((_,i)=>i!==1).map((p,i)=>({...p,label:good.points[i].label}))};
+  const store=memoryStore();
+  await store.write({schema:1,curve:forged,sha256:createHash('sha256').update(JSON.stringify(forged)).digest('hex')});
+  const short=await keepVerifiedVx(async()=>datedCurve(nine.slice(0,3),'2026-11-27'),store);
+  assert.equal(short.sourceStatus,'pending');assert.equal(short.m1m2SlopePct,null);assert.equal(store.writes,1);
+  const fresh=datedCurve(nine,'2026-11-27');
+  assert.deepEqual(await keepVerifiedVx(async()=>fresh,store),fresh);
+  assert.equal(store.writes,2);assert.equal((await store.read())?.value.schema,2);
+});
+
+test('CFE adjusted May expiry rolls on the Tuesday before the June 2027 observed holiday',()=>{
+  const before=datedCurve(monthlyRows,'2027-05-17');
+  const expired=datedCurve(monthlyRows,'2027-05-18');
+  assert.equal(before.points[0].symbol,'VX/K7');assert.equal(before.points[1].symbol,'VX/M7');
+  assert.equal(expired.points[0].symbol,'VX/M7');assert.equal(expired.points[1].symbol,'VX/N7');
+});
+
+test('wrong contract month, wrong year digit and non-numeric settlement suffix cannot provide a VX quote',()=>{
+  const invalid=parseCboeSettlements('Product,Symbol,Expiration Date,Price\nVX,VX/Z6,2026-12-16,19.5 pending\nVX,VX/Z7,2027-01-20,20\nVX,VX/G6,2027-02-17,21');
+  const model=datedCurve(invalid,'2026-12-01');
+  assert.deepEqual(model.points.map(p=>p.value),[null]);
+  assert.equal(model.m1m2SlopePct,null);
+});
+
+test('overlap after a long interruption and consecutive rolls cannot shrink the last good roster',async()=>{
+  const {keepVerifiedVx}=await import('../vx-publication.ts');
+  const store=memoryStore();
+  const nine=monthlyRows.slice(2,11),old=datedCurve(nine,'2026-11-17');
+  await keepVerifiedVx(async()=>old,store);
+  const oldSurvivors=nine.filter(row=>row.expirationDate>'2027-04-22');
+  assert.equal(oldSurvivors.length,3);
+  assert.equal((await keepVerifiedVx(async()=>datedCurve(oldSurvivors,'2027-04-22'),store)).settlementDate,'2026-11-17');
+  const roll=await keepVerifiedVx(async()=>datedCurve(nine,'2026-11-18'),store);
+  assert.equal(roll.points.length,8);
+  for (const date of ['2026-11-19','2026-12-16']) {
+    assert.equal((await keepVerifiedVx(async()=>datedCurve(nine.slice(1),date),store)).settlementDate,'2026-11-18');
+  }
+  assert.equal(store.writes,2);
+});
+
+test('an unchecked future options calendar leaves the economic front and slopes unavailable',()=>{
+  const rows=monthlyRows.map(p=>({...p,expirationDate:p.expirationDate.replace('2026','2036').replace('2027','2037')}));
+  const curve=datedCurve(rows,'2036-11-28');
+  assert.deepEqual(curve.points,[]);assert.equal(curve.m1m2SlopePct,null);
+});
+
+test('the dated HTML and exact CSV roster jointly admit eight real maturities and detect a missing newly listed ninth',async t=>{
+  const heading='https://www.cboe.com/markets/us/futures/market-statistics/settlement/futures/daily/';
+  const download='https://www-api.cboe.com/us/futures/market_statistics/settlement/csv?dt=';
+  const nine=monthlyRows.slice(3,12);
+  const eight=nine.slice(0,8);
+  let date='2026-11-20', linkDate=date, attachment=date, csvRows=eight, fail=false;
+  const calls:string[]=[];
+  t.mock.method(globalThis,'fetch',async(input: string|URL|Request)=>{
+    const url=String(input);calls.push(url);
+    if(url===heading) return new Response(`<h3>Settlement Prices for ${date}</h3>
+      <a href="${download}${linkDate}">Download this as CSV</a>
+      <h4>VX - Cboe Volatility Index (VX) Futures</h4>
+      <table>${eight.map(p=>`<tr><td>${p.symbol} - ${p.expirationDate}</td><td>${p.price}</td></tr>`).join('')}</table>`);
+    assert.equal(url,download+date);
+    if(fail)return new Response('unavailable',{status:503});
+    return new Response(['Product,Symbol,Expiration Date,Price',...csvRows.map(p=>[p.product,p.symbol,p.expirationDate,p.price].join(','))].join('\n'),
+      {headers:{'Content-Disposition':`attachment; filename="FuturesSettlements_${attachment}.csv"`}});
+  });
+  const friday=await getVixTermStructureData();
+  assert.equal(friday.sourceStatus,'automated');assert.equal(friday.points.length,8);
+  assert.equal(friday.rosterConfirmation?.settlementDate,date);
+  assert.match(friday.rosterConfirmation!.csvSha256,/^[a-f0-9]{64}$/);
+  assert.deepEqual(calls.splice(0),[heading,download+date]);
+  const {keepVerifiedVx}=await import('../vx-publication.ts');
+  const store=memoryStore();await keepVerifiedVx(async()=>friday,store);
+  // On Monday August entered the series. Friday's eight prices would be
+  // individually valid in a shortened Monday table; Cboe CSV lists all nine.
+  date='2026-11-23';linkDate=date;attachment=date;csvRows=nine;
+  const monday=await getVixTermStructureData();
+  assert.equal(monday.sourceStatus,'pending');assert.equal(monday.m1m2SlopePct,null);
+  assert.equal((await keepVerifiedVx(async()=>monday,store)).settlementDate,'2026-11-20');assert.equal(store.writes,1);
+  csvRows=eight.map((p,i)=>i===0?{...p,price:p.price!+1}:p);
+  assert.equal((await getVixTermStructureData()).sourceStatus,'pending');
+  csvRows=eight;attachment='2026-11-20';
+  assert.equal((await getVixTermStructureData()).sourceStatus,'pending');
+  attachment=date;fail=true;
+  assert.equal((await getVixTermStructureData()).sourceStatus,'pending');
+  calls.length=0;fail=false;linkDate='2026-11-20';
+  assert.equal((await getVixTermStructureData()).sourceStatus,'pending');assert.deepEqual(calls,[heading]);
 });

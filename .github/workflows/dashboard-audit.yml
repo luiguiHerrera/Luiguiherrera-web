@@ -30,6 +30,9 @@ jobs:
           npm install --prefix "$tools" --no-save --ignore-scripts --no-fund --no-audit playwright@1.62.1 axe-core@4.12.1
           "$tools/node_modules/.bin/playwright" install --with-deps '${{ matrix.engine }}'
           echo "WEB02_TOOLS=$tools" >> "$GITHUB_ENV"
+      - name: Verify the current VIX observation in both languages
+        if: matrix.engine == 'chromium'
+        run: node --import ./scripts/trends-test-register.mjs --experimental-test-module-mocks --experimental-strip-types --test lib/dashboard/vix-observation-view.test.mjs
       - name: Build candidate and exercise the four routes
         run: |
           set -euo pipefail

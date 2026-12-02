@@ -166,6 +166,8 @@ export type VixTermStructureData = {
   sourceUrl?: string;
   sourceStatus: VixTermStructureSourceStatus;
   lastUpdated: string | null;
+  expiringMonthly?: { symbol: string; expirationDate: string };
+  rosterConfirmation?: { settlementDate: string; csvSha256: string; contractsSha256: string };
   points: VixTermStructurePoint[];
   m1m2Spread: number | null;
   m1m2SlopePct: number | null;
