@@ -120,6 +120,19 @@ async function captureOfr(page,date) {
   await page.mouse.move(0, 0);
   await surface.press('Escape');
   await tip.waitFor({state:'detached'});
+  if (new URL(page.url()).port === '31902') {
+    const clearance = await surface.evaluate(el => {
+      const dates = el.nextElementSibling;
+      const style = getComputedStyle(el);
+      return {
+        focused: document.activeElement === el,
+        gap: dates.getBoundingClientRect().top - el.getBoundingClientRect().bottom,
+        outline: parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth),
+      };
+    });
+    assert.ok(clearance.focused && clearance.outline > 0 && clearance.gap > clearance.outline,
+      'The axis dates must clear the keyboard focus outline');
+  }
   const audit = await accessibility(page,'[data-financial-environment]');
   await surface.click();
   await tip.waitFor({state:'visible'});
