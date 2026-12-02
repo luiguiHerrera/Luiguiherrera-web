@@ -14,7 +14,7 @@ import zipfile
 REPO = "luiguiHerrera/Luiguiherrera-web"
 WORKFLOW = "dashboard-operations-watch.yml"
 ORIGIN = "https://www.luiguiherrera.com/api/operations/status"
-PROCESS = {"mcclellan", "ofr-fsi", "historical-risk", "capital-flows", "sector-models", "statistical-levels"}
+PROCESS = {"mcclellan", "ofr-fsi", "historical-risk", "capital-flows", "sector-models", "cboe-vx", "statistical-levels"}
 INCIDENT = {"RETAINED", "PARTIAL", "FAILED", "MISSED", "UNAVAILABLE", "VERIFICATION_FAILED"}
 HEALTHY = {"PUBLISHED", "UNCHANGED"}
 STATUS = INCIDENT | HEALTHY | {"PENDING_SOURCE", "RUNNING"}

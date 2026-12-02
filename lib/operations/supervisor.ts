@@ -12,7 +12,7 @@ const minute = 60_000;
 // Vercel may start a daily invocation anywhere within an hour. Runtime is bounded to five minutes.
 const invocationWindow = 60 * minute, maximumRuntime = 5 * minute;
 const slotTimes: Record<ProcessId,string> = {
-  'mcclellan':'23:00', 'ofr-fsi':'17:15', 'capital-flows':'07:00', 'historical-risk':'23:15', 'sector-models':'23:15',
+  'mcclellan':'23:00', 'ofr-fsi':'17:15', 'capital-flows':'07:00', 'historical-risk':'23:15', 'sector-models':'23:15', 'cboe-vx':'23:15',
 };
 export type ReaderEvidence = { es: PublicObservations | null; en: PublicObservations | null };
 export type CheckResult = {

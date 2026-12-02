@@ -4,10 +4,10 @@ import type { CapitalFlowAssetPreview } from '../dashboard/capital-flows-preview
 import type { McClellanPreviewData } from '../dashboard/mcclellan-preview-types.ts';
 import type { OfrFsiSnapshot } from '../dashboard/ofr-fsi.ts';
 import type { HistoricalRiskMetrics } from '../dashboard/risk-metric-types.ts';
-import type { QuantRiskData } from '../dashboard/types.ts';
+import type { QuantRiskData, VixTermStructureData } from '../dashboard/types.ts';
 
 export const flowKeys = ['sp500', 'gold', 'btc', 'eth', 'ewj'] as const;
-export type ObservationKey = 'ofr-fsi' | 'mcclellan' | 'historical-risk' | 'sector-models' | typeof flowKeys[number];
+export type ObservationKey = 'ofr-fsi' | 'mcclellan' | 'historical-risk' | 'sector-models' | 'cboe-vx' | typeof flowKeys[number];
 export type PublicPoint = { date: string | null; hash: string | null; values: (number | null)[] };
 export type PublicObservations = Record<ObservationKey, PublicPoint>;
 export type Locale = 'es' | 'en';
@@ -24,7 +24,7 @@ const hashOnly = (h: unknown) => typeof h === 'string' && /^[a-f0-9]{64}$/.test(
 /** Marker contains only dated public observations already supplied to the rendered modules. */
 export function visibilityMarker(locale: Locale, commit: string | undefined, ofr: OfrFsiSnapshot | null | undefined,
   breadth: McClellanPreviewData | null | undefined, flows: CapitalFlowAssetPreview[],
-  risk: HistoricalRiskMetrics, sector: QuantRiskData) {
+  risk: HistoricalRiskMetrics, sector: QuantRiskData, vx?: VixTermStructureData | null) {
   const last = ofr?.dataset.observations.at(-1), point = breadth?.points.at(-1);
   const individual = Object.fromEntries(flowKeys.map(key => {
     const item = flows.find(f => f.id === key);
@@ -39,6 +39,8 @@ export function visibilityMarker(locale: Locale, commit: string | undefined, ofr
       values:[value(point?.oscillator,2),value(point?.summation,2)]},
     'historical-risk':{date:risk.spy.lastUpdated === risk.absorption.lastUpdated ? dateOnly(risk.spy.lastUpdated) : null,
       hash:hashOnly(risk.publicationHash), values:[value(risk.spy.var95,4),value(risk.spy.es95,4),value(risk.absorption.ratio,4)]},
+    'cboe-vx':{date:dateOnly(vx?.settlementDate),hash:hashOnly(vx?.publicationHash),
+      values:[value(vx?.m1m2SlopePct,4),value(vx?.m1m3SlopePct,4)]},
     'sector-models':{date:sectorObservationDate(sector.lastUpdated) ?? null, hash:hashOnly(sector.sectorPublicationHash),
       values:[value(sector.ewmaVolAnnualized,2),value(sector.garchVolForecast,2)]},
   }};
@@ -50,7 +52,7 @@ export function readVisibilityMarker(html: string, locale: Locale, commit: strin
   if (matches.length !== 1) throw Error('VISIBILITY_MARKER');
   const marker = JSON.parse(Buffer.from(matches[0][1], 'base64url').toString('utf8')) as Projection;
   if (marker.locale !== locale || marker.commit !== commit) throw Error('VISIBILITY_IDENTITY');
-  const lengths = {'ofr-fsi':1, mcclellan:2, 'historical-risk':3, 'sector-models':2, sp500:1, gold:1, btc:1, eth:1, ewj:1};
+  const lengths = {'ofr-fsi':1, mcclellan:2, 'historical-risk':3, 'sector-models':2, 'cboe-vx':2, sp500:1, gold:1, btc:1, eth:1, ewj:1};
   for (const [k,length] of Object.entries(lengths)) {
     const p = marker.observations[k as ObservationKey];
     if (!p || (p.date !== null && !validDate(p.date)) || (p.hash !== null && !hashOnly(p.hash))

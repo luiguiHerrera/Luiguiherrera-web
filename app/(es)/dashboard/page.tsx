@@ -136,7 +136,7 @@ export async function DashboardContent({ locale = "es", previewMcClellan = false
     >
 
       <div className="mt-6 md:mt-8" data-market-snapshot={dashboardData.marketContext?.id} data-market-captured-at={dashboardData.marketContext?.capturedAt}
-      data-operations-observations={visibilityMarker(locale, process.env.VERCEL_GIT_COMMIT_SHA, financialEnvironment, mcclellanData, flowModels, historicalRisk, quantRisk)}
+      data-operations-observations={visibilityMarker(locale, process.env.VERCEL_GIT_COMMIT_SHA, financialEnvironment, mcclellanData, flowModels, historicalRisk, quantRisk, vixTermStructure)}
       data-ofr-source-hash={financialEnvironment?.sourceHash} data-ofr-refresh-status={financialEnvironment?.refreshStatus}>
         {financialEnvironment !== undefined ? <PackedFinancialEnvironmentCard locale={locale} snapshot={packOfr(financialEnvironment)} /> : (
         <IntegratedRegimeModule

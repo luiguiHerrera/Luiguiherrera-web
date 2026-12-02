@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto';
 
 /** Operational evidence for dashboard producers. The underlying financial publication remains authoritative. */
-export const operationProcesses = ['ofr-fsi', 'mcclellan', 'capital-flows', 'historical-risk', 'sector-models'] as const;
+export const operationProcesses = ['ofr-fsi', 'mcclellan', 'capital-flows', 'historical-risk', 'sector-models', 'cboe-vx'] as const;
 export type ProcessId = typeof operationProcesses[number];
 export const operationStatuses = ['PUBLISHED', 'UNCHANGED', 'PENDING_SOURCE', 'RETAINED', 'PARTIAL', 'FAILED',
   'MISSED', 'RUNNING', 'UNAVAILABLE', 'VERIFICATION_FAILED'] as const;
@@ -68,7 +68,7 @@ export interface OperationJournal {
 }
 const sourceNames: Record<ProcessId, string> = {
   'ofr-fsi': 'OFR', mcclellan: 'DeanFI', 'capital-flows': 'ETF flow sources by vehicle',
-  'historical-risk': 'Yahoo adjusted prices', 'sector-models': 'Alpha Vantage unadjusted daily close',
+  'historical-risk': 'Yahoo adjusted prices', 'sector-models': 'Alpha Vantage unadjusted daily close', 'cboe-vx':'Cboe CFE VX settlements',
 };
 export const processSources = Object.freeze(sourceNames);
 export function validDate(value: unknown): value is string {
@@ -136,7 +136,7 @@ export function recordedOutcome(v: OperationalOutcome, process: ProcessId, retri
 }
 // Minutes of the existing Vercel cron expressions, UTC. Sector models run within the risk slot.
 const nominalMinute: Record<ProcessId, number> = {
-  'ofr-fsi':17*60+15, mcclellan:23*60, 'capital-flows':7*60, 'historical-risk':23*60+15, 'sector-models':23*60+15,
+  'ofr-fsi':17*60+15, mcclellan:23*60, 'capital-flows':7*60, 'historical-risk':23*60+15, 'sector-models':23*60+15, 'cboe-vx':23*60+15,
 };
 /** Hobby can invoke at any minute in the named hour, including before the scheduled minute. */
 export function scheduledDateFor(process: ProcessId, started: Date): string {

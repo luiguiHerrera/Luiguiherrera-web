@@ -14,19 +14,14 @@ export async function GET(request: Request) {
   if (denied) return denied;
   const asOf = new Date().toISOString(), target = latestRiskSession(asOf);
   // Separate receipts and data stores. One failure cannot certify or suppress the other task.
-  // Share the durable historical-risk claim. A duplicate request must not launch another VX acquisition.
-  const auxiliary: {vx?: Awaited<ReturnType<typeof runScheduledVx>>} = {};
-  const [adjusted, sector] = await Promise.all([
+  const [adjusted, sector, vx] = await Promise.all([
     executeHostedProcess("historical-risk",target,request,async () => {
-      const [result] = await Promise.all([runScheduledAdjustedRisk(target,asOf),
-        runScheduledVx(target).then(outcome => { auxiliary.vx = outcome; })]);
+      const result = await runScheduledAdjustedRisk(target,asOf);
       return invalidatePublishedModel("historical-risk",result);
     }),
     executeHostedProcess("sector-models",target,request,() => runScheduledSectorRefresh()),
+    executeHostedProcess("cboe-vx",target,request,() => runScheduledVx(target)),
   ]);
-  const vx = auxiliary.vx ?? null;
-  const status = Math.max(statusHttpCode(adjusted.status), statusHttpCode(sector.status),
-    vx && vx.status !== "VERIFIED" ? 503 : 200);
-  return Response.json({adjusted,sector,vx},{status,
+  return Response.json({adjusted,sector,vx},{status:Math.max(...[adjusted,sector,vx].map(r=>statusHttpCode(r.status))),
     headers:{"Cache-Control":"no-store"}});
 }

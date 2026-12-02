@@ -11,7 +11,7 @@ const event = {
   deployment_status:{creator:{login:'vercel[bot]'},state:'success',
     environment_url:'https://luiguiherrera-d2ulac2wi-luigui-herrera-s-projects.vercel.app'},
 };
-const lengths = {sp500:1, gold:1, btc:1, eth:1, ewj:1, 'ofr-fsi':1, mcclellan:2, 'historical-risk':3, 'sector-models':2};
+const lengths = {sp500:1, gold:1, btc:1, eth:1, ewj:1, 'ofr-fsi':1, mcclellan:2, 'historical-risk':3, 'sector-models':2, 'cboe-vx':2};
 const observations = Object.fromEntries(Object.entries(lengths).map(([name,n]) =>
   [name,{date:'2026-11-25', hash:market, values:Array(n).fill(name === 'eth' ? null : 1.25)}]));
 function html(locale, dashboard, commit = sha, version = market) {

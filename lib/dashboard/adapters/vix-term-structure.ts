@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { firstVxMonth, isVxDate, vxContractSlot, VX_DEPTH } from "../vx-monthlies.ts";
 import { coldVxPublication, keepVerifiedVx, readVerifiedVx, vxContractsDigest } from "../vx-publication.ts";
+import type { OperationalOutcome } from "../../operations/receipts.ts";
 import { latestRiskSession } from "../risk-history-source.ts";
 import { privateVxStore } from "../private-vx-publication.ts";
 import { readObservedResponse } from "@/lib/regime-engine-v2/operations/pipeline-capture";
@@ -357,37 +358,63 @@ async function fetchCboeCurve(scheduled = false): Promise<VixTermStructureData> 
 }
 
 
-let lastVerified: VixTermStructureData | null = null;
+const lastVerified = new Map<string,VixTermStructureData>();
 
 export async function getVixTermStructureData(): Promise<VixTermStructureData> {
   const environment = process.env.VERCEL_ENV;
-  if (environment === "preview") return keepVerifiedVx(fetchCboeCurve, privateVxStore(environment), false);
-  if (environment !== "production") return coldVxPublication(await fetchCboeCurve());
+  if (environment !== "production" && environment !== "preview") return coldVxPublication(await fetchCboeCurve());
   const store = privateVxStore(environment);
+  const known = lastVerified.get(environment);
   let current;
   try { current = await readVerifiedVx(store); }
   catch (error) { if (!store.unavailable(error)) throw error; }
   const curve = current?.curve;
-  if (curve && (!lastVerified || curve.settlementDate! > lastVerified.settlementDate! ||
-      curve.settlementDate === lastVerified.settlementDate && curve.retrievedAt! >= lastVerified.retrievedAt!)) {
-    lastVerified = curve;
-    return curve.settlementDate! >= latestRiskSession() ? curve : {...curve,refreshStatus:"retained"};
+  if (current && curve && (!known || curve.settlementDate! > known.settlementDate! ||
+      curve.settlementDate === known.settlementDate && curve.retrievedAt! >= known.retrievedAt!)) {
+    const view = {...curve,publicationHash:current.sha256};
+    lastVerified.set(environment,view);
+    let verified = false;
+    if (environment === "production") {
+      const {publishedOperationState} = await import("../public-operation-status");
+      verified = await publishedOperationState("cboe-vx",curve.settlementDate!,current.sha256) === "verified";
+    }
+    return verified && curve.settlementDate! >= latestRiskSession() ? view : {...view,refreshStatus:"retained"};
   }
-  return lastVerified ? {...lastVerified,refreshStatus:"retained"}
+  return known ? {...known,refreshStatus:"retained"}
     : buildFallbackData("pending","no_verified_scheduled_cboe_publication");
 }
 
-export async function runScheduledVx(target: string) {
+export async function runScheduledVx(target: string): Promise<OperationalOutcome> {
   const store = privateVxStore("production");
+  const stages = {sourceChecked:false,acquired:false,validated:false,persisted:false,published:false,readBack:false};
+  let previousDate: string | null = null;
   try {
-    const curve = await keepVerifiedVx(() => fetchCboeCurve(true), store);
+    const previous = await readVerifiedVx(store);
+    previousDate = previous?.curve.settlementDate ?? null;
+    const curve = await keepVerifiedVx(async () => {
+      stages.sourceChecked = true;
+      const fresh = await fetchCboeCurve(true);
+      stages.acquired = fresh.sourceStatus === "automated";
+      return fresh;
+    }, {...store, async write(record, etag) {
+      await store.write(record,etag);
+      stages.persisted = true;
+    }});
     const record = await readVerifiedVx(store);
-    if (!record) return {status:"UNVERIFIED",settlementDate:null,sha256:null} as const;
-    const matches = curve.sourceStatus === "automated" && curve.refreshStatus !== "retained" &&
-      JSON.stringify(curve) === JSON.stringify(record.curve);
-    return {status:matches && record.curve.settlementDate! >= target ? "VERIFIED" : "RETAINED",
-      settlementDate:record.curve.settlementDate,sha256:record.sha256} as const;
+    if (!record) return {status:"VERIFICATION_FAILED",previousDate,stages,error:"READER"};
+    const facts = {previousDate, effectiveDate:record.curve.settlementDate, dataHash:record.sha256,
+      sourceRevision:vxContractsDigest(record.curve),stages};
+    stages.readBack = true;
+    if (!stages.acquired) return {...facts,status:"RETAINED",error:"TRANSPORT"};
+    if (curve.refreshStatus === "retained" || JSON.stringify(curve) !== JSON.stringify(record.curve)) {
+      return {...facts,status:"RETAINED",error:"INVALID_DATA"};
+    }
+    stages.validated = true;
+    if (record.curve.settlementDate! < target) return {...facts,status:"RETAINED",error:"STALE"};
+    if (!stages.persisted && record.sha256 !== previous?.sha256) return {...facts,status:"VERIFICATION_FAILED",error:"CONFLICT"};
+    stages.published = stages.persisted;
+    return {...facts,status:stages.published ? "PUBLISHED" : "UNCHANGED"};
   } catch {
-    return {status:"UNVERIFIED",settlementDate:null,sha256:null} as const;
+    return {status:"VERIFICATION_FAILED",previousDate,stages,error:"STORAGE"};
   }
 }

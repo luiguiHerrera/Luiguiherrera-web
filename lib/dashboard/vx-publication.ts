@@ -68,7 +68,7 @@ export function coldVxPublication(curve: Curve): Curve {
 
 const retained = (curve: Curve): Curve => ({...curve, refreshStatus:'retained'});
 
-export async function keepVerifiedVx(load: () => Promise<Curve>, store: Store, persist = true): Promise<Curve> {
+export async function keepVerifiedVx(load: () => Promise<Curve>, store: Store): Promise<Curve> {
   const fresh = await load();
   const cold = coldVxPublication(fresh);
   let archived;
@@ -93,7 +93,6 @@ export async function keepVerifiedVx(load: () => Promise<Curve>, store: Store, p
         if (Date.parse(fresh.retrievedAt!) <= Date.parse(old.retrievedAt!)) return retained(old);
       }
     } else if (!fullRoster(fresh)) return cold;
-    if (!persist) return fresh;
     try {
       await store.write({schema:2,curve:fresh,...(witness ? {rollWitness:witness} : {}),sha256:digest(fresh,witness)}, archived?.etag);
       return fresh;
