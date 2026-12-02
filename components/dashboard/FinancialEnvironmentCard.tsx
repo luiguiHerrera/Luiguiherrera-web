@@ -4,6 +4,7 @@ import { useId, useMemo, useState } from "react";
 import { DashboardDisclosureButton, DashboardModuleHeading } from "./DashboardPrimitives";
 import { buildOfrFsiSummary, exportOfrFsiCsv, getOfrDelta20 } from "@/lib/dashboard/ofr-fsi";
 import type { OfrContribution, OfrFsiDataset, OfrFsiSnapshot, OfrObservation, OfrSeriesKey } from "@/lib/dashboard/ofr-fsi";
+import { unpackOfr, type WireSnapshot } from "@/lib/dashboard/ofr-fsi-wire";
 import { ofrFsiCopy } from "@/lib/dashboard/ofr-fsi-copy";
 import type { OfrLocale } from "@/lib/dashboard/ofr-fsi-copy";
 import styles from "./financial-environment.module.css";
@@ -163,4 +164,10 @@ export default function FinancialEnvironmentCard({ snapshot, locale = "es" }: { 
       <div id={`${id}-context`} hidden={!contextOpen} className={styles.methodology}><p>{copy.methodologyText}</p><p>{copy.calculation}</p><p>{copy.lag} {copy.limitations}</p><p>{copy.underlying}</p><nav aria-label={copy.source}><a href={SOURCE} target="_blank" rel="noreferrer">{copy.source} ↗</a><a href={CSV} target="_blank" rel="noreferrer">{copy.rawData} ↗</a><a href={INDICATORS} target="_blank" rel="noreferrer">{copy.indicators} ↗</a></nav></div>
     </div>
   </section>;
+}
+
+
+export function PackedFinancialEnvironmentCard({ snapshot, locale }: { snapshot: WireSnapshot | null; locale: OfrLocale }) {
+  const fullSnapshot = useMemo(() => unpackOfr(snapshot), [snapshot]);
+  return <FinancialEnvironmentCard snapshot={fullSnapshot} locale={locale} />;
 }
