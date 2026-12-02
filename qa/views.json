@@ -150,8 +150,8 @@
       "diffSha256": "d3082789d0e776e0b8761aa611e00a7747398a9dbf72d577d9cb1d8cdac4aec5"
     },
     "candidate": {
-      "commit": "14c42fef1d56dab5ae1d5082177017b1eee0450e",
-      "tree": "e40b42df141298f734d46c0247dbe1b28a47af3b",
+      "commit": "b1a802eaaad7a2a51b6428bab63b30c8b66a3507",
+      "tree": "14355c74fe715cbddabc766522712229b0a4fbef",
       "changed": {
         ".github/workflows/dashboard-audit.yml": [
           "100644",
@@ -199,7 +199,7 @@
         ],
         "components/dashboard/financial-environment.module.css": [
           "100644",
-          "ee75419e4f7148c29aa8e06373d872a901fca1e7"
+          "1b8203c772690310e371bb1dfe9bb8cf51dc2373"
         ],
         "components/home/HomeDashboardPreview.tsx": [
           "100644",
@@ -495,7 +495,7 @@
         ],
         "scripts/qa-dashboard-parity.mjs": [
           "100644",
-          "c41b6789de8cd071f7519042b733ebfffb513949"
+          "f10e52582950d2835c13f305e4e74175f5d55280"
         ],
         "scripts/qa-dashboard-release.mjs": [
           "100644",
@@ -561,7 +561,7 @@
         "scripts/test-dashboard-operations-watch.py",
         "scripts/validate-editorial.mts"
       ],
-      "diffSha256": "7713ba1ea92200f74a5757d4f29c8dbb3916dc3597e7da4b9cdec74a22e4c95d"
+      "diffSha256": "992fa5ec4347dcb7306f731d9f3789a3616563b3fabcf1873bc8ebc3328f2788"
     }
   },
   "projection": "lib/dashboard/bundled-price-projection.json"

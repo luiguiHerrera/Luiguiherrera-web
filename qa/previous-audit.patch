@@ -84,7 +84,7 @@ index a0092664..40b52ca1 100644
 +  return [...totals.values()];
  }
 diff --git a/scripts/qa-dashboard-parity.mjs b/scripts/qa-dashboard-parity.mjs
-index c41b6789..40ac1c7a 100644
+index f10e5258..40ac1c7a 100644
 --- a/scripts/qa-dashboard-parity.mjs
 +++ b/scripts/qa-dashboard-parity.mjs
 @@ -22,44 +22,18 @@ const axeReceipts = [];
@@ -149,7 +149,7 @@ index c41b6789..40ac1c7a 100644
    await card.locator('input[value="all"]:checked').waitFor({state:'attached'});
    const table = card.locator('details').filter({has:page.locator('table')}).first();
    if (!await table.evaluate(el => el.open)) await table.locator('summary').press('Enter');
-@@ -111,31 +85,10 @@ async function captureOfr(page,date) {
+@@ -111,44 +85,10 @@ async function captureOfr(page,date) {
    assert.match(lines.at(-1), new RegExp('^' + date + ','));
    assert.ok(lines.length > 2);
    assert.ok(summary.replace(/\D/g,'').includes(String(lines.length - 1)));
@@ -162,6 +162,19 @@ index c41b6789..40ac1c7a 100644
 -  await page.mouse.move(0, 0);
 -  await surface.press('Escape');
 -  await tip.waitFor({state:'detached'});
+-  if (new URL(page.url()).port === '31902') {
+-    const clearance = await surface.evaluate(el => {
+-      const dates = el.nextElementSibling;
+-      const style = getComputedStyle(el);
+-      return {
+-        focused: document.activeElement === el,
+-        gap: dates.getBoundingClientRect().top - el.getBoundingClientRect().bottom,
+-        outline: parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth),
+-      };
+-    });
+-    assert.ok(clearance.focused && clearance.outline > 0 && clearance.gap > clearance.outline,
+-      'The axis dates must clear the keyboard focus outline');
+-  }
 -  const audit = await accessibility(page,'[data-financial-environment]');
 -  await surface.click();
 -  await tip.waitFor({state:'visible'});

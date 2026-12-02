@@ -197,7 +197,7 @@ index 8839ac28..5af6f984 100644
  .page [data-dashboard-section][data-detail-disclosure] > summary:hover { color:#8a6329; }
  .page [data-detail-disclosure] [data-dashboard-section-indicator] { width:16px; font-size:19px; }
 diff --git a/components/dashboard/financial-environment.module.css b/components/dashboard/financial-environment.module.css
-index e673ff3f..ee75419e 100644
+index e673ff3f..1b8203c7 100644
 --- a/components/dashboard/financial-environment.module.css
 +++ b/components/dashboard/financial-environment.module.css
 @@ -22,5 +22,5 @@
@@ -207,6 +207,13 @@ index e673ff3f..ee75419e 100644
 +.eyebrow { margin: 0; color: #fff4d8; font-size: 10px; font-weight: 600; letter-spacing: 0.17em; text-transform: uppercase; }
  .sourceMark { color: #d7dfd0; font-size: 11px; text-decoration: none; }
  .sourceMark:hover { color: #fff6d8; text-decoration: underline; text-underline-offset: 4px; }
+@@ -95,5 +95,5 @@
+ .cursorPoint { fill: var(--ofr-gold); stroke: #fffdf9; stroke-width: 1; }
+ .zeroLabel { position: absolute; left: 18px; padding: 1px 5px; transform: translateY(-120%); background: #fcfaf4; color: var(--ofr-muted); font-size: 10px; pointer-events: none; }
+-.chartDates { display: flex; justify-content: space-between; gap: 16px; color: var(--ofr-muted); font-size: 10px; }
++.chartDates { display: flex; justify-content: space-between; gap: 16px; margin-top: 9px; color: var(--ofr-muted); font-size: 10px; }
+ .scrubber { display: flex; align-items: center; gap: 20px; margin: 18px 0 8px; color: var(--ofr-muted); font-size: 11px; }
+ .scrubber span { flex-shrink: 0; }
 diff --git a/components/home/HomeDashboardPreview.tsx b/components/home/HomeDashboardPreview.tsx
 index 509ebf06..cd884a90 100644
 --- a/components/home/HomeDashboardPreview.tsx
@@ -2060,10 +2067,10 @@ index 00000000..0eea4ffe
 +console.log(JSON.stringify({fixture:'OFR real producer, controlled source',phases:Object.keys(oracle),packed}));
 diff --git a/scripts/qa-dashboard-parity.mjs b/scripts/qa-dashboard-parity.mjs
 new file mode 100644
-index 00000000..c41b6789
+index 00000000..f10e5258
 --- /dev/null
 +++ b/scripts/qa-dashboard-parity.mjs
-@@ -0,0 +1,237 @@
+@@ -0,0 +1,250 @@
 +import assert from 'node:assert/strict';
 +import {createHash} from 'node:crypto';
 +import {createRequire} from 'node:module';
@@ -2186,6 +2193,19 @@ index 00000000..c41b6789
 +  await page.mouse.move(0, 0);
 +  await surface.press('Escape');
 +  await tip.waitFor({state:'detached'});
++  if (new URL(page.url()).port === '31902') {
++    const clearance = await surface.evaluate(el => {
++      const dates = el.nextElementSibling;
++      const style = getComputedStyle(el);
++      return {
++        focused: document.activeElement === el,
++        gap: dates.getBoundingClientRect().top - el.getBoundingClientRect().bottom,
++        outline: parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth),
++      };
++    });
++    assert.ok(clearance.focused && clearance.outline > 0 && clearance.gap > clearance.outline,
++      'The axis dates must clear the keyboard focus outline');
++  }
 +  const audit = await accessibility(page,'[data-financial-environment]');
 +  await surface.click();
 +  await tip.waitFor({state:'visible'});
