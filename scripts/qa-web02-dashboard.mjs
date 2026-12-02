@@ -1,5 +1,6 @@
 // Exercise the installed application through public DOM and downloads only.
 import assert from 'node:assert/strict';
+import { inspectTextContrast } from './qa-web02-contrast.mjs';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -73,6 +74,10 @@ async function inspectOfr(page, section, language, report) {
   for(const window of ['all','1y','3m']) {
     await selectRadio(section,window);
     counts.push(Number(await slider.getAttribute('aria-valuemax'))+1);
+    if(scope!=='public' && engine==='chromium' && window==='all') {
+      const zeroLabel=slider.locator('span[class*="zeroLabel"]');
+      report.measuredContrast.push(await inspectTextContrast(page,zeroLabel,'ofr-zero-all'));
+    }
   }
   assert.ok(counts[0]>counts[1] && counts[1]>counts[2] && counts[2]>20, 'OFR history window coverage');
   await selectRadio(section,'regions');
@@ -314,7 +319,7 @@ async function scenario(language,width){
   const ctx=await browser.newContext({locale:language==='es'?'es-ES':'en-US',timezoneId:'Europe/Madrid',viewport:{width,height:width===390?844:940},reducedMotion:'reduce'});
   const page=await ctx.newPage();
   page.setDefaultTimeout(10000);
-  const report={engine,language,width,source:origin,startedAt:new Date().toISOString(),axe:[],errors:[],pageErrors:[]};reports.push(report);
+  const report={engine,language,width,source:origin,startedAt:new Date().toISOString(),axe:[],errors:[],pageErrors:[],measuredContrast:[]};reports.push(report);
   const runtimeErrors=new Set();page.on('pageerror',err=>runtimeErrors.add(err.message));
   const home=language==='en'?'/en':'/'; const dash=language==='en'?'/en/dashboard':'/dashboard';
   const step=async(name,fn)=>{
@@ -337,6 +342,11 @@ async function scenario(language,width){
     await preview.scrollIntoViewIfNeeded();
     await capture(page,`${language}-${width}-home.png`);
     await step('home-accessibility',()=>checkAxe(page,'[data-home-dashboard-preview]','home',report));
+    if(scope!=='public' && engine==='chromium') await step('home-rendered-contrast',async()=>{
+      const cards=preview.locator('[data-home-product-composition] article');
+      assert.equal(await cards.count(),4);
+      for(let index=0;index<4;index++) report.measuredContrast.push(await inspectTextContrast(page,cards.nth(index).locator('p').first(),`home-card-${index+1}`));
+    });
     const link=preview.locator(`a[href="${dash}"]`).first();assert.ok(await link.isVisible());
     await Promise.all([page.waitForURL(u=>u.pathname===dash,{timeout:120000}),link.click({timeout:15000,noWaitAfter:true})]);
     const financial=page.locator('[data-financial-environment]');
@@ -387,6 +397,10 @@ async function scenario(language,width){
     }
     if(scope!=='public') await step('expanded-accessibility',async()=>{
       await checkAxe(page,'main','dashboard-expanded',report);
+      if(engine==='chromium') {
+        const families={'price-reference-60':'[data-price-participation-chart] span[class*="chartReferenceLabel"]','overview-date':'[data-overview-item="vix"] dd[class*="_date"]','flow-samples':'[data-flow-preview="sp500"] [data-comparison-window] small','flow-observation':'[data-flow-preview="sp500"] [data-flow-observation] p','flow-coverage':'[data-flow-preview="sp500"] [data-flow-window-coverage]','vix-spot-caption':'[data-vix-spot-chart] p.uppercase','vx-caption':'[data-vix-chart] p.uppercase'};
+        for(const [label,selector] of Object.entries(families)) report.measuredContrast.push(await inspectTextContrast(page,page.locator(selector).first(),label));
+      }
       const overflow=await page.evaluate(()=>{
         const width=document.documentElement.scrollWidth;
         if(width<=innerWidth+1) return null;

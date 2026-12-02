@@ -160,7 +160,7 @@ function TermStructureChart({
 
   return (
     <div className="min-w-0 bg-panelSoft px-3 py-4 sm:px-5 md:px-6 md:py-5" data-vix-chart data-vix-classification={data.classification}>
-      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brass">
+      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#795c2d]">
         {locale === "en" ? "Near curve" : "Curva cercana"}
       </p>
 
@@ -211,7 +211,7 @@ function TermStructureChart({
             } as CSSProperties}
             data-vix-tooltip
           >
-            <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-brass">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#795c2d]">
               {formatFullExpiration(activePoint.point.expirationDate, locale)}
             </p>
             <p className="mt-1 text-sm font-semibold text-ink">
@@ -415,7 +415,7 @@ export function VixTermStructureModule({ data }: VixTermStructureModuleProps) {
           </div>
           <div className="flex flex-wrap gap-x-8 gap-y-3 border-t border-line pt-3 text-xs lg:col-span-2">
             <div>
-              <span className="font-semibold uppercase tracking-[0.12em] text-brass">{locale === "en" ? "Source" : "Fuente"}</span>
+              <span className="font-semibold uppercase tracking-[0.12em] text-[#795c2d]">{locale === "en" ? "Source" : "Fuente"}</span>
               {data.sourceUrl ? (
                 <a href={data.sourceUrl} className="ml-2 font-medium text-ink underline-offset-4 hover:underline" target="_blank" rel="noreferrer">
                   {t(data.source)}
@@ -425,7 +425,7 @@ export function VixTermStructureModule({ data }: VixTermStructureModuleProps) {
               )}
             </div>
             <div>
-              <span className="font-semibold uppercase tracking-[0.12em] text-brass">{locale === "en" ? "Updated" : "Actualización"}</span>
+              <span className="font-semibold uppercase tracking-[0.12em] text-[#795c2d]">{locale === "en" ? "Updated" : "Actualización"}</span>
               <span className="ml-2 font-medium text-ink">{formatLastUpdated(data.lastUpdated, locale)}</span>
             </div>
           </div>

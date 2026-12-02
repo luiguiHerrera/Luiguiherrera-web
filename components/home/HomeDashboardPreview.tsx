@@ -222,7 +222,7 @@ export function HomeDashboardPreview({
             <article className="ml-auto max-w-2xl rounded-[6px] border border-petrol/25 bg-white/90 p-5 shadow-[0_22px_52px_rgba(11,52,54,0.09)] transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_26px_58px_rgba(11,52,54,0.12)] md:p-6 lg:ml-10">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="min-w-0">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-brass">{t.environment}</p>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#795c2d]">{t.environment}</p>
                   <p className="mt-3 text-xs text-muted">{t.observed}</p>
                   <h3 className="mt-1 text-3xl font-semibold leading-tight tabular-nums text-ink md:text-4xl" data-home-ofr-value>
                     {indexAvailable ? formatHomePreviewNumber(indexValue, locale, 3) : t.unavailable}
@@ -247,7 +247,7 @@ export function HomeDashboardPreview({
             <div className="relative z-10 mt-3 grid gap-3 md:grid-cols-2 lg:-mt-1 lg:mr-5">
               <article className="rounded-[6px] border border-line bg-white/95 p-4 shadow-[0_14px_34px_rgba(11,52,54,0.065)] transition duration-200 hover:-translate-y-0.5 md:p-5">
                 <div className="flex items-start justify-between gap-3">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brass">{t.flows}</p>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#795c2d]">{t.flows}</p>
                   <span className="shrink-0 text-[10px] font-semibold text-muted">{t.oneSession}</span>
                 </div>
                 <h3 className="mt-2 text-xl font-semibold tabular-nums text-ink" data-home-sp500-flow>
@@ -261,7 +261,7 @@ export function HomeDashboardPreview({
               <article className="rounded-[6px] border border-line bg-white/95 p-4 shadow-[0_14px_34px_rgba(11,52,54,0.065)] transition duration-200 hover:-translate-y-0.5 md:p-5">
                 <div className="flex items-start justify-between gap-4">
                   <div>
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brass">{t.volatility}</p>
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#795c2d]">{t.volatility}</p>
                     <h3 className="mt-2 text-xl font-semibold tabular-nums text-ink">
                       {spot ? formatHomePreviewNumber(spot.latestVix, locale, 2) : t.unavailable}
                       <span className="ml-2 text-sm font-medium text-muted">VIX</span>
@@ -280,7 +280,7 @@ export function HomeDashboardPreview({
             <article className="relative z-20 mt-3 rounded-[6px] border border-petrol/15 bg-panel/95 p-4 shadow-[0_16px_38px_rgba(11,52,54,0.07)] md:p-5 lg:mx-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brass">{t.termStructure}</p>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#795c2d]">{t.termStructure}</p>
                   <h3 className="mt-1.5 text-sm font-semibold text-ink">{t.curve}</h3>
                 </div>
                 <span className="text-xs font-semibold text-petrol">{curveState}</span>
