@@ -150,8 +150,8 @@
       "diffSha256": "d3082789d0e776e0b8761aa611e00a7747398a9dbf72d577d9cb1d8cdac4aec5"
     },
     "candidate": {
-      "commit": "e9f5bdc90f4cde1c2a34cd058f58f3f312adbc23",
-      "tree": "c68597045e6fa18e9a0786df845d69e385a87509",
+      "commit": "4269ad5cb93205ab2866973f87bbc1d78fd24399",
+      "tree": "63c93ce8212f04b26e80402a59f9cff2bcec64b6",
       "changed": {
         ".github/workflows/dashboard-audit.yml": [
           "100644",
@@ -443,7 +443,7 @@
         ],
         "scripts/qa-dashboard-contrast.mjs": [
           "100644",
-          "40b52ca1424f812c0691721c797c5c5fde7f142a"
+          "7eede65e2e737b7b0bf073972c712a81f36b374a"
         ],
         "scripts/qa-dashboard-historical.py": [
           "100644",
@@ -495,7 +495,7 @@
         ],
         "scripts/qa-dashboard-parity.mjs": [
           "100644",
-          "40ac1c7a5b29fceb08e3b6342e42c404356cb10f"
+          "bd142111cd674302f1e16fd9a76166e16c6ceffd"
         ],
         "scripts/qa-dashboard-release.mjs": [
           "100644",
@@ -561,7 +561,7 @@
         "scripts/test-dashboard-operations-watch.py",
         "scripts/validate-editorial.mts"
       ],
-      "diffSha256": "dc4d5b0d1abaace950725bc3a07d5908ba6379153686f52c94ac2e520bcc86eb"
+      "diffSha256": "81733897f47c57f7f6ea0fb3ae9e446407a335c7ef21a573ae341ff0fcc51e27"
     }
   },
   "projection": "lib/dashboard/bundled-price-projection.json"

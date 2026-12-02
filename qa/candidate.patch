@@ -1700,10 +1700,10 @@ index 00000000..fc13469b
 +}
 diff --git a/scripts/qa-dashboard-contrast.mjs b/scripts/qa-dashboard-contrast.mjs
 new file mode 100644
-index 00000000..40b52ca1
+index 00000000..7eede65e
 --- /dev/null
 +++ b/scripts/qa-dashboard-contrast.mjs
-@@ -0,0 +1,167 @@
+@@ -0,0 +1,173 @@
 +import assert from 'node:assert/strict';
 +import sharp from 'sharp';
 +
@@ -1715,8 +1715,9 @@ index 00000000..40b52ca1
 +});
 +function luminance([r,g,b]) { return .2126 * colors[r] + .7152 * colors[g] + .0722 * colors[b]; }
 +
-+export function textGeometry(selectors) {
-+  return selectors.map(selector => {
++export function textGeometry(targets) {
++  return targets.map(target => {
++    const {selector, original} = typeof target === "string" ? {selector:target} : target;
 +    const el = document.querySelector(selector);
 +    if (!el) throw Error(`Missing contrast target ${selector}`);
 +    const changes = [];
@@ -1759,7 +1760,7 @@ index 00000000..40b52ca1
 +        if (x2 > x1 && y2 > y1) changes.push({ink,required,box:[x1,y1,x2,y2]});
 +      }
 +    }
-+    return {selector,changes};
++    return {selector,changes,originalMismatch: original !== undefined && document.querySelector(original) !== el};
 +  });
 +}
 +
@@ -1788,10 +1789,11 @@ index 00000000..40b52ca1
 +
 +// A sticky header can overlap other text on a full-page exposure. Isolate any
 +// inconclusive or failing target so only its own glyphs can change between shots.
-+async function inspectIsolated(page, selector) {
++async function inspectIsolated(page, descriptor) {
++  const selector = typeof descriptor === 'string' ? descriptor : descriptor.selector;
 +  const target = page.locator(selector);
 +  await target.scrollIntoViewIfNeeded();
-+  const [inkGeometry] = await page.evaluate(textGeometry, [selector]);
++  const [inkGeometry] = await page.evaluate(textGeometry, [descriptor]);
 +  const origin = await target.evaluate(el => {
 +    const rect = el.getBoundingClientRect();
 +    return [Math.floor(rect.left + scrollX), Math.floor(rect.top + scrollY)];
@@ -1827,11 +1829,13 @@ index 00000000..40b52ca1
 +  assert.deepEqual(dark.info,bare.info);
 +  const totals=new Map();
 +  collectContrasts([{selector,changes}],dark.data,light.data,bare.data,bare.info.width,bare.info.height,totals);
-+  return {...totals.get(selector),method:'isolated-glyphs'};
++  return {...totals.get(selector),method:'isolated-glyphs',originalMismatch:inkGeometry.originalMismatch};
 +}
 +
-+export async function inspectPendingContrast(page, selectors) {
-+  if (!selectors.length) return [];
++export async function inspectPendingContrast(page, descriptors) {
++  if (!descriptors.length) return [];
++  const targets = descriptors.map(target => typeof target === 'string' ? {selector:target} : target);
++  const mismatches = new Set();
 +  const origin = await page.evaluate(()=>[scrollX,scrollY]);
 +  const totals = new Map();
 +  await page.evaluate(()=>scrollTo({left:0,top:0,behavior:'instant'}));
@@ -1844,7 +1848,8 @@ index 00000000..40b52ca1
 +      await page.evaluate(step=>{
 +        for (const el of document.querySelectorAll('*')) if (el.clientWidth && el.scrollWidth-el.clientWidth>1 && /^(auto|scroll)$/.test(getComputedStyle(el).overflowX)) el.scrollLeft=step*el.clientWidth;
 +      },offset);
-+      const geometry=await page.evaluate(textGeometry,selectors);
++      const geometry=await page.evaluate(textGeometry,targets);
++      for (const row of geometry) if (row.originalMismatch) mismatches.add(row.selector);
 +      const options={fullPage:true,animations:'disabled',scale:'css'};
 +      const mask=await page.addStyleTag({content:'*, *::before, *::after { -webkit-text-fill-color:var(--qa-text-ink) !important; text-shadow:none !important; }'});
 +      const shots=[];
@@ -1863,13 +1868,14 @@ index 00000000..40b52ca1
 +      assert.equal(bare.info.channels,3);
 +      collectContrasts(geometry,dark.data,light.data,bare.data,bare.info.width,bare.info.height,totals);
 +    }
-+    for (const [selector,row] of totals) {
-+      if (row.pixels<2 || !row.pass) totals.set(selector,await inspectIsolated(page,selector));
++    for (const target of targets) {
++      const row = totals.get(target.selector);
++      if (row.pixels<2 || !row.pass) totals.set(target.selector,await inspectIsolated(page,target));
 +    }
 +  } finally {
 +    await page.evaluate(([x,y])=>{for(const el of document.querySelectorAll('*')) if(el.scrollLeft)el.scrollLeft=0; scrollTo({left:x,top:y,behavior:'instant'});},origin);
 +  }
-+  return [...totals.values()];
++  return [...totals.values()].map(row => ({...row, originalMismatch:row.originalMismatch || mismatches.has(row.selector)}));
 +}
 diff --git a/scripts/qa-dashboard-local.sh b/scripts/qa-dashboard-local.sh
 new file mode 100644
@@ -2054,10 +2060,10 @@ index 00000000..0eea4ffe
 +console.log(JSON.stringify({fixture:'OFR real producer, controlled source',phases:Object.keys(oracle),packed}));
 diff --git a/scripts/qa-dashboard-parity.mjs b/scripts/qa-dashboard-parity.mjs
 new file mode 100644
-index 00000000..40ac1c7a
+index 00000000..bd142111
 --- /dev/null
 +++ b/scripts/qa-dashboard-parity.mjs
-@@ -0,0 +1,190 @@
+@@ -0,0 +1,216 @@
 +import assert from 'node:assert/strict';
 +import {createHash} from 'node:crypto';
 +import {createRequire} from 'node:module';
@@ -2082,18 +2088,44 @@ index 00000000..40ac1c7a
 +const oracle = JSON.parse(await readFile(oraclePath,'utf8'));
 +
 +async function accessibility(page, scope) {
-+  const result = await page.evaluate(async selector => {
-+    const {violations, passes, incomplete, inapplicable} = await window.axe.run(document.querySelector(selector), {
-+      runOnly:{type:'tag', values:['wcag2a','wcag2aa','wcag21a','wcag21aa']},
++  const candidate = new URL(page.url()).port === '31902';
++  const {pending, ...summary} = await page.evaluate(async ({scope, candidate}) => {
++    const container = document.querySelector(scope);
++    const {violations, passes, incomplete, inapplicable} = await window.axe.run(container, {
++      elementRef: candidate, runOnly:{type:'tag', values:['wcag2a','wcag2aa','wcag21a','wcag21aa']},
 +    });
 +    const ids = items => items.map(r => ({rule:r.id,nodes:r.nodes.length,targets:r.nodes.slice(0,6).map(n=>n.target)}));
-+    return {pendingContrast: incomplete.filter(r=>r.id==='color-contrast').flatMap(r=>r.nodes.map(n=>n.target[0])), violations:ids(violations), incomplete:ids(incomplete), inapplicable:inapplicable.map(r=>r.id),
++    const nodes = incomplete.find(r => r.id === 'color-contrast')?.nodes ?? [];
++    const attribute = 'data-qa-contrast-node';
++    if (document.querySelector('[' + attribute + ']')) throw Error('Contrast audit identity collision');
++    const pending = candidate ? nodes.map((node, index) => {
++      const element = node.element;
++      if (!element?.isConnected || !container.contains(element) || element.getRootNode() !== document)
++        throw Error('Contrast target outside the audited DOM');
++      if (element.hasAttribute(attribute)) throw Error('Duplicate contrast target');
++      const original = node.target[0];
++      const matchesOriginal = typeof original === 'string' && document.querySelector(original) === element;
++      element.setAttribute(attribute, String(index));
++      return {selector:'[' + attribute + '="' + index + '"]', original, matchesOriginal};
++    }) : [];
++    return {pending, violations:ids(violations), incomplete:ids(incomplete), inapplicable:inapplicable.map(r=>r.id),
 +      passCount:passes.length,version:window.axe.version};
-+  }, scope);
++  }, {scope, candidate});
 +  const location = new URL(page.url());
-+  const {pendingContrast,...summary}=result;
-+  const contrast=location.port==='31902' ? await inspectPendingContrast(page,pendingContrast) : [];
-+  axeReceipts.push({port:location.port,path:location.pathname,scope,...summary,contrast});
++  try {
++    const contrast = await inspectPendingContrast(page, pending);
++    assert.equal(contrast.length, pending.length, 'Every axe target needs its own measurement');
++    const originalMismatches = pending.filter((n,index) => !n.matchesOriginal || contrast[index].originalMismatch).length;
++    axeReceipts.push({port:location.port,path:location.pathname,scope,...summary,originalMismatches,
++      contrast:contrast.map((row,index) => {
++        assert.equal(row.selector, pending[index].selector);
++        return {...row, selector:pending[index].original};
++      })});
++  } finally {
++    if (pending.length) await page.evaluate(() => {
++      for (const element of document.querySelectorAll('[data-qa-contrast-node]')) element.removeAttribute('data-qa-contrast-node');
++    });
++  }
 +  return summary;
 +}
 +

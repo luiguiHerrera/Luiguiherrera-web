@@ -14,6 +14,10 @@ jobs:
       fail-fast: false
       matrix:
         engine: [firefox, chromium, webkit]
+        repeat: [1, 2]
+        exclude:
+          - {engine: firefox, repeat: 2}
+          - {engine: chromium, repeat: 2}
     env:
       ENGINE: ${{ matrix.engine }}
       NEXT_TELEMETRY_DISABLED: '1'
@@ -52,13 +56,13 @@ jobs:
       - name: Run dashboard in a loopback-only network namespace
         working-directory: product
         run: |
-          export GITHUB_SHA=e9f5bdc90f4cde1c2a34cd058f58f3f312adbc23
-          bash ../recipe/qa/isolate.sh bash ../recipe/qa/run-browser.sh "$ENGINE" > "$RUNNER_TEMP/private-browser.log" 2>&1
+          export GITHUB_SHA=4269ad5cb93205ab2866973f87bbc1d78fd24399
+          bash ../recipe/qa/isolate.sh bash ../recipe/qa/run-browser.sh "$ENGINE" "${{ matrix.repeat }}" > "$RUNNER_TEMP/private-browser.log" 2>&1
       - name: Exercise the independent web surface on loopback
         if: success() || failure()
         working-directory: product
         run: |
-          export GITHUB_SHA=e9f5bdc90f4cde1c2a34cd058f58f3f312adbc23
+          export GITHUB_SHA=4269ad5cb93205ab2866973f87bbc1d78fd24399
           qa="$GITHUB_WORKSPACE/recipe/qa"
           cd "$RUNNER_TEMP/qa-views/candidate"
           mkdir -p scripts/statistical-levels-release/qa-dependencies

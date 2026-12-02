@@ -57,6 +57,16 @@ if legacy:
     result['journeyDiagnostics'] = [{'step':e['step'], 'types':diagnose(e.get('error','')),
         'previousContrast': [x.get('label') for x in r.get('measuredContrast',[])]}
         for r in legacy[0].get('reports',[]) for e in r.get('errors',[])]
+def failures(report):
+    return [{'route':r.get('route'), 'phase':r.get('phase'), 'locale':r.get('locale'), 'types':diagnose(r.get('error',''))}
+            for r in report['receipts']+report['transitions'] if 'error' in r]
+if parity:
+    result['allDiagnostics']=failures(parity[0])
+    result['selectorResolution']=[{'route':r['path'],'scope':r['scope'],'mismatches':r.get('originalMismatches',0)}
+        for r in parity[0]['axeReceipts'] if r['port']=='31902']
+previous=safe_load(evidence/'previous-parity.json')
+if previous:
+    result['previousAudit']={'sha256':previous[1],'failures':failures(previous[0])}
 web=pathlib.Path(os.environ['RUNNER_TEMP'])/'web01'
 web_oper=safe_load(web/('samples-'+engine+'.json'))
 if web_oper:
