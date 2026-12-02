@@ -196,6 +196,17 @@ index 8839ac28..5af6f984 100644
 +.page [data-dashboard-section][data-detail-disclosure] > summary { min-height:38px; padding:0 2px 8px; justify-content:flex-end; gap:12px; color:#596156; font-size:12px; }
  .page [data-dashboard-section][data-detail-disclosure] > summary:hover { color:#8a6329; }
  .page [data-detail-disclosure] [data-dashboard-section-indicator] { width:16px; font-size:19px; }
+diff --git a/components/dashboard/financial-environment.module.css b/components/dashboard/financial-environment.module.css
+index e673ff3f..ee75419e 100644
+--- a/components/dashboard/financial-environment.module.css
++++ b/components/dashboard/financial-environment.module.css
+@@ -22,5 +22,5 @@
+ .heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+ .heading h2 { margin: 9px 0 0; color: #faf5e8; font-family: var(--dashboard-serif, Georgia, serif); font-size: clamp(25px, 2.55vw, 35px); font-weight: 500; line-height: 1.2; letter-spacing: -0.025em; }
+-.eyebrow { margin: 0; color: #d3b778; font-size: 10px; font-weight: 600; letter-spacing: 0.17em; text-transform: uppercase; }
++.eyebrow { margin: 0; color: #fff4d8; font-size: 10px; font-weight: 600; letter-spacing: 0.17em; text-transform: uppercase; }
+ .sourceMark { color: #d7dfd0; font-size: 11px; text-decoration: none; }
+ .sourceMark:hover { color: #fff6d8; text-decoration: underline; text-underline-offset: 4px; }
 diff --git a/components/home/HomeDashboardPreview.tsx b/components/home/HomeDashboardPreview.tsx
 index 509ebf06..cd884a90 100644
 --- a/components/home/HomeDashboardPreview.tsx
@@ -2238,7 +2249,7 @@ index 00000000..40ac1c7a
 +  await browser.close();
 +}
 diff --git a/scripts/qa-web02-dashboard.mjs b/scripts/qa-web02-dashboard.mjs
-index e6f85244..53d3e06a 100644
+index e6f85244..0691ed29 100644
 --- a/scripts/qa-web02-dashboard.mjs
 +++ b/scripts/qa-web02-dashboard.mjs
 @@ -1,4 +1,5 @@
@@ -2334,21 +2345,42 @@ index e6f85244..53d3e06a 100644
 +      if (axis.status === 'observed') {
          assert.equal(axis.points.length, axis.axisCount, 'One tick per admitted VX contract');
          for (const point of axis.points) {
-@@ -458,5 +456,5 @@ async function scenario(language,width){
+@@ -458,8 +456,25 @@ async function scenario(language,width){
        await chart.screenshot({path:path.join(output,`${language}-${width}-flow-chart.png`),animations:'disabled'});
      }
 -    if(scope!=='public') await step('expanded-accessibility',async()=>{
 +    await step('expanded-accessibility',async()=>{
        await checkAxe(page,'main','dashboard-expanded',report);
        if(engine==='chromium') {
-@@ -492,5 +490,5 @@ async function scenario(language,width){
+-        const families={'price-reference-60':'[data-price-participation-chart] span[class*="chartReferenceLabel"]','overview-date':'[data-overview-item="vix"] dd[class*="_date"]','flow-samples':'[data-flow-preview="sp500"] [data-comparison-window] small','flow-observation':'[data-flow-preview="sp500"] [data-flow-observation] p','flow-coverage':'[data-flow-preview="sp500"] [data-flow-window-coverage]','vix-spot-caption':'[data-vix-spot-chart] p.uppercase','vx-caption':'[data-vix-chart] p.uppercase'};
++        const vixItem = '[data-overview-item="vix"]';
++        const available = await page.locator(vixItem + ' dd[data-overview-available]').first().getAttribute('data-overview-available');
++        assert.ok(['true', 'false'].includes(available), 'Spot availability must be explicit');
++        const dateSelector = 'dd[class*="_date"]';
++        const vixDate = vixItem + ' ' + dateSelector;
++        assert.equal(await page.locator(vixDate).count(), available === 'true' ? 1 : 0, 'Only an observed VIX close has a date');
++        const overviewDate = available === 'true' ? vixDate
++          : '[data-overview-item="ewma-garch"]:has(dd[data-overview-available="true"]) ' + dateSelector;
++        assert.match(await page.locator(overviewDate).innerText(), /\d/, 'The displayed risk date must include a day');
++        const families = {
++          'price-reference-60': '[data-price-participation-chart] span[class*="chartReferenceLabel"]',
++          'overview-date': overviewDate,
++          'flow-samples': '[data-flow-preview="sp500"] [data-comparison-window] small',
++          'flow-observation': '[data-flow-preview="sp500"] [data-flow-observation] p',
++          'flow-coverage': '[data-flow-preview="sp500"] [data-flow-window-coverage]',
++          'vix-spot-caption': '[data-vix-spot-chart] p.uppercase',
++          'vx-caption': '[data-vix-chart] p.uppercase',
++        };
+         for(const [label,selector] of Object.entries(families)) report.measuredContrast.push(await inspectTextContrast(page,page.locator(selector).first(),label));
+       }
+@@ -492,5 +507,5 @@ async function scenario(language,width){
  
  try {
 -  for(const width of (scope==='public'?[1440]:[1440,768,390])) for(const language of ['es','en']) {
 +  for(const width of [1440,768,390]) for(const language of ['es','en']) {
      await scenario(language,width);
      const row=reports.at(-1);
-@@ -508,11 +506,9 @@ try {
+@@ -508,11 +523,9 @@ try {
      }
      console.log(JSON.stringify({language,width,errors:row.errors,pageErrors:row.pageErrors,axe:row.axe.map(v=>[v.stage,v.violations.map(r=>r.id)])}));
 -    await writeFile(path.join(output,`${engine}.json`),JSON.stringify({commit:process.env.GITHUB_SHA,commitRole:scope==='public'?'audit runner only':'site build and audit runner',browserVersion:browser.version(),runtimeData:scope==='public'?'public production at request time':'local built candidate, checked-in price publication and source adapters with their runtime fallbacks',reports},null,2));
