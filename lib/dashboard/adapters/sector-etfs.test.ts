@@ -143,3 +143,19 @@ test("malformed calendar dates and null close rows do not throw or masquerade as
   }});
   assert.equal(badFirst.module.dataStatus,"unavailable");
 });
+
+test("diagnostic source distinguishes classified transport errors from defects and Next control signals", async () => {
+  const reset = new TypeError("fetch failed", {cause: {code: "ECONNRESET"}});
+  const options = {apiKey: "test-key", now: Date.UTC(2026, 7, 31), sleep: async () => {}};
+  const unavailable = await loadSectorEtfsData({...options, fetcher: async () => {throw reset;}});
+  assert.equal(unavailable.rotation, null);
+  assert.equal(unavailable.module.dataStatus, "unavailable");
+  for (const error of [
+    new TypeError("bad argument"),
+    new TypeError("fetch failed", {cause: {code: "UNKNOWN_TEST_ERROR"}}),
+    Object.assign(new Error("redirect"), {digest: "NEXT_REDIRECT;replace;/offline;307;"}),
+    Object.assign(new Error("timeout"), {name: "TimeoutError", digest: "DYNAMIC_SERVER_USAGE"}),
+  ]) {
+    await assert.rejects(loadSectorEtfsData({...options, fetcher: async () => {throw error;}}), actual => actual === error);
+  }
+});
