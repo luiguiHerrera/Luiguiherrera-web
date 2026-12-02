@@ -1,0 +1,11 @@
+{
+  "runId": 46048459391,
+  "attempt": 1,
+  "artifactId": 15223900928,
+  "artifactSha256": "e3e83f10ed357bae054538f06843aab45943ddf81aab348dd8172c0a09b1e742",
+  "receiptSha256": "cc1725be173eb2fb55afb7bcf754ba53b588c05987c0aad40ddaaffd21447434",
+  "revision": "7cc81633a7c27aae7d97151248982ce81d9265e5",
+  "provenanceSha256": "fb8968840106ef06b25316984bd9a2787f10cb96cde505a3ec9198c54bf9d74a",
+  "projectionSha256": "e76c2fb429bf42c4ddc245dc69a83495ba3cb1ac645e9159301c722f13218f7c",
+  "baseline": "20261127T181903408Z-e3f8d4ee-a1e6-4c49-963e-1ce660806f4e"
+}

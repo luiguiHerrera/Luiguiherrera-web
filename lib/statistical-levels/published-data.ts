@@ -271,7 +271,10 @@ async function bundledSource() {
   return { source, snapshot };
 }
 
-export async function loadPublishedPage(selection: Selection) {
+export async function loadPublishedPage<T = never>(
+  selection: Selection,
+  readBundledProjection?: (evidence: PublishedOperationalEvidence) => Promise<T | null>,
+) {
   // The approved archive replay can include a fuller explorer at the same cutoff.
   // Keep that immutable dataset until a genuinely newer producer release exists.
   const bundledCutoff = Date.parse((await bundledStatisticalLevels.getManifest()).baseline?.cutoff ?? '');
@@ -331,8 +334,15 @@ export async function loadPublishedPage(selection: Selection) {
       console.error("Statistical Levels archive unavailable. Using bundled snapshot.", publishedReadFailure(error));
     }
   }
+  const publication = evidence(null, null, null);
+  // A dashboard projection may serve only this already-selected bundled fallback.
+  // Hosted discovery, signed-receipt checks and checkpoint priority precede it.
+  if (readBundledProjection) {
+    const projection = await readBundledProjection(publication);
+    if (projection !== null) return projection;
+  }
   const { source, snapshot } = await bundledSource();
-  return { data: await getStatisticalLevelsPageData(selection, source), snapshot, publication: evidence(null, null, null) };
+  return { data: await getStatisticalLevelsPageData(selection, source), snapshot, publication };
 }
 
 export async function sourceForSnapshot(id: string, revision: string | null) {
