@@ -50,6 +50,16 @@ if log.is_file():
     patterns=['Operation not permitted','command not found','ENOENT','EACCES','ECONNREFUSED','Target page, context or browser has been closed','TimeoutError','AssertionError','npm error','Invalid hook call','MODULE_NOT_FOUND','ERR_MODULE_NOT_FOUND','Failed to compile','ENOSPC','Killed','Connection reset','Segmentation fault','Playwright Host validation warning']
     result['diagnostics']={k:text.count(k) for k in patterns if k in text}
     result['privateLogSHA256']=hashlib.sha256(log.read_bytes()).hexdigest()
+# Restrict public diagnostics to known error classes and build stages.
+for name in ('dashboard-candidate-server.log','dashboard-baseline-server.log','private-web01.log','private-web01-server.log'):
+    source = pathlib.Path(os.environ['RUNNER_TEMP']) / name
+    if source.is_file():
+        value = source.read_text(errors='replace')
+        markers = ['Compiled successfully', 'Starting TypeScript', 'Running TypeScript', 'Finished TypeScript',
+                   'Generating static pages', 'Ready in', 'Failed to compile', 'Build error occurred',
+                   'Cannot find module', 'Module not found', 'AssertionError', 'TimeoutError', 'ENOENT', 'ENOSPC',
+                   'Permission denied', 'Operation not permitted', 'Target page, context or browser has been closed']
+        result.setdefault('stages',{})[name] = {m:value.count(m) for m in markers if m in value}
 dest = pathlib.Path(os.environ['RUNNER_TEMP'])/'public-qa'
 dest.mkdir(exist_ok=True)
 (dest/(engine+'.json')).write_text(json.dumps(result,indent=2)+'\n')
