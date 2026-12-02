@@ -157,7 +157,7 @@ try {
     const {axe:currentAudit,...current}=t.result;
     const {axe:frozenAudit,...frozen}=transitions.find(r=>r.variant==='baseline' && r.locale===t.locale && r.phase===t.phase).result;
     assert.ok(currentAudit.passCount && frozenAudit.passCount);
-    assert.deepEqual(current,frozen); 
+    assert.deepEqual(current,frozen);
   }
   assert.deepEqual(receipts.filter(r => r.error).map(r => [r.variant,r.route,r.error]), []);
   for (const row of receipts.filter(r => r.variant === 'candidate')) {
