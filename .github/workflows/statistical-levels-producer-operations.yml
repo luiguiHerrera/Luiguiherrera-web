@@ -17,6 +17,9 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+          # Read the two pinned publication manifests and their immutable sidecars.
+          fetch-depth: 0
+          filter: blob:none
       - uses: actions/setup-node@v6
         with:
           node-version: '22.23.2'

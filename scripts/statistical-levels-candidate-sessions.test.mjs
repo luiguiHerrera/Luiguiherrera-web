@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import {statisticalAssetUniverse} from '../lib/statistical-levels/asset-universe.ts';
 import {verifyCompletedSessions, verifyPreparedSessions} from './statistical-levels-candidate-sessions.mjs';
 
@@ -71,16 +73,46 @@ test('the bound prepared manifest and its original validator result are required
   assert.throws(() => verifyPreparedSessions(dir), /PREPARE_REQUIRED/);
 });
 
-test('the verified default-branch publication meets all 40 session floors', () => {
-  const root = new URL('../lib/statistical-levels/', import.meta.url);
-  const bytes = fs.readFileSync(new URL('generated/manifest.json', root));
+// These are immutable data publications. The current checkout can legitimately
+// inherit a previously published lagging lot while preparing its next update.
+function archivedPublication(revision, expectedProvenanceSha256) {
+  const root = fileURLToPath(new URL('../', import.meta.url));
+  const read = file => execFileSync('git', ['show', `${revision}:lib/statistical-levels/${file}`], {
+    cwd: root, maxBuffer: 8 * 1024 * 1024,
+  });
+  const sidecarBytes = read('generated-provenance.json');
+  assert.equal(createHash('sha256').update(sidecarBytes).digest('hex'), expectedProvenanceSha256);
+  const sidecar = JSON.parse(sidecarBytes);
+  const bytes = read('generated/manifest.json');
   const manifest = JSON.parse(bytes);
-  const sidecar = JSON.parse(fs.readFileSync(new URL('generated-provenance.json', root), 'utf8'));
   const entry = sidecar.snapshots.find(row => row.FILE === 'manifest.json');
   assert.equal(createHash('sha256').update(bytes).digest('hex'), entry.SNAPSHOT_SHA256);
   assert.equal(manifest.baseline.cutoff, sidecar.CONFIG.SNAPSHOT_CUTOFF);
-  const result = verifyCompletedSessions(manifest.baseline.cutoff, manifest.summaries, entry.INPUTS);
-  assert.equal(result.verifiedInstruments, 40);
+  return {cutoff: manifest.baseline.cutoff, summaries: manifest.summaries, inputs: entry.INPUTS};
+}
+
+test('the November 28 archive meets all 40 session floors', () => {
+  const {cutoff, summaries, inputs} = archivedPublication('d5aab59a96b45805fa2a8f9239886ea2992c6fd7',
+    'df004eba57b1425a38d7ee382fd212dae6b83415c23a6f5157636717e97da2b8');
+  assert.equal(verifyCompletedSessions(cutoff, summaries, inputs).verifiedInstruments, 40);
+});
+
+test('the December 2 published lot is rejected for both lagging spot closes despite 38 current ETF closes', () => {
+  const {cutoff, summaries, inputs} = archivedPublication('a45c80056d9a138f320216cf9bdac7ebed6b7ae6',
+    '4e4df464eca84813b5ccb04326bae68ac954e1c8cc40dfa3785af62f58556fab');
+  assert.equal(cutoff, '2026-12-02T06:02:46.315Z');
+  const etfs = summaries.filter(row => !spot.has(row.ticker));
+  assert.equal(etfs.length, 38);
+  assert.ok(etfs.every(row => row.historicalThroughDate === '2026-12-01'));
+  for (const ticker of spot) {
+    const row = summaries.find(asset => asset.ticker === ticker);
+    assert.equal(row.lastDate, '2026-12-02');
+    assert.equal(row.historicalThroughDate, '2026-11-30');
+  }
+  const missing = [...spot].map(ticker => ({ticker, observed:'2026-11-30', minimum:'2026-12-01', latestClosed:'2026-12-01'}));
+  assert.throws(() => verifyCompletedSessions(cutoff, summaries, inputs), {
+    message: 'OPERATIONAL_COMPLETED_SESSIONS_REJECTED ' + JSON.stringify(missing),
+  });
 });
 
 test('both delivery slots share admission, session checks and serial publication', () => {
