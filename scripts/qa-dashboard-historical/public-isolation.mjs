@@ -72,13 +72,13 @@ function loadRoute(relative, bindings) {
   const js = ts.transpileModule(input, {fileName: relative, compilerOptions: {
     module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022,
   }}).outputText;
-  const module = {exports: {}};
+  const routeModule = {exports: {}};
   new Function('require', 'module', 'exports', js)(id => {
     if (id in bindings) return bindings[id];
     if (id.startsWith('@/')) assert.fail('Unexpected route dependency: '+id);
     return require(id);
-  }, module, module.exports);
-  return module.exports;
+  }, routeModule, routeModule.exports);
+  return routeModule.exports;
 }
 const legacy = loadRoute('app/(es)/informe-semanal/page.tsx', {});
 assert.throws(legacy.default, error => error.digest === 'NEXT_REDIRECT;replace;/analisisyperpectivas;307;');
