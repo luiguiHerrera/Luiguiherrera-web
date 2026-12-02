@@ -1,7 +1,8 @@
 name: Dashboard browser audit
 on:
+  workflow_dispatch:
   push:
-    branches: ['codex/web02-dashboard-audit-*']
+    branches: ['codex/web02-dashboard-audit-*', 'codex/web031-*']
 permissions:
   contents: read
 jobs:
@@ -11,13 +12,14 @@ jobs:
       matrix:
         engine: [chromium, firefox, webkit]
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 50
     env:
       NEXT_TELEMETRY_DISABLED: '1'
       STAT_LEVELS_LIVE_DATA: 'false'
     steps:
       - uses: actions/checkout@v6
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:
@@ -30,6 +32,9 @@ jobs:
           npm install --prefix "$tools" --no-save --ignore-scripts --no-fund --no-audit playwright@1.62.1 axe-core@4.12.1
           "$tools/node_modules/.bin/playwright" install --with-deps '${{ matrix.engine }}'
           echo "WEB02_TOOLS=$tools" >> "$GITHUB_ENV"
+      - name: Verify offline dispatch and release receipt contracts
+        if: matrix.engine == 'chromium'
+        run: node --experimental-strip-types --test scripts/qa-dashboard-release.test.mjs
       - name: Verify the current VIX observation in both languages
         if: matrix.engine == 'chromium'
         run: node --import ./scripts/trends-test-register.mjs --experimental-test-module-mocks --experimental-strip-types --test lib/dashboard/vix-observation-view.test.mjs
@@ -37,20 +42,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          evidence="$RUNNER_TEMP/dashboard-audit"
-          mkdir -p "$evidence"
-          npm run build
-          npm run start -- --hostname 127.0.0.1 --port 31902 > "$RUNNER_TEMP/dashboard-server.log" 2>&1 &
-          server_pid=$!
-          trap 'kill "$server_pid" || true' EXIT
-          for i in {1..60}; do
-            if curl -sf --max-time 5 http://127.0.0.1:31902/robots.txt >/dev/null; then break; fi
-            sleep 1
-          done
-          node scripts/qa-web02-dashboard.mjs http://127.0.0.1:31902 "$evidence" '${{ matrix.engine }}'
-      - name: Capture the deployed dashboard independently
-        if: always() && matrix.engine == 'chromium'
-        run: node scripts/qa-web02-dashboard.mjs https://www.luiguiherrera.com "$RUNNER_TEMP/dashboard-audit/published" chromium public
+          bash scripts/qa-dashboard-isolate.sh bash scripts/qa-dashboard-local.sh '${{ matrix.engine }}'
       - name: Retain data, screenshots and accessibility results
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a

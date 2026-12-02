@@ -1,16 +1,18 @@
 // Exercise the installed application through public DOM and downloads only.
 import assert from 'node:assert/strict';
+import {launchLoopbackBrowser} from './qa-dashboard-loopback.mjs';
 import { inspectTextContrast } from './qa-web02-contrast.mjs';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-const [origin, output, engine, scope] = process.argv.slice(2);
-assert.ok(['http://127.0.0.1:31902', 'https://www.luiguiherrera.com'].includes(origin));
+const [origin, output, engine, ...extra] = process.argv.slice(2);
+assert.deepEqual(extra, [], 'The intensive suite takes only origin, output and engine.');
+assert.equal(origin, 'http://127.0.0.1:31902', 'The intensive suite requires loopback.');
 assert.ok(['chromium', 'firefox', 'webkit'].includes(engine));
 const requireTool = createRequire(path.join(process.env.WEB02_TOOLS, 'package.json'));
-const browser = await requireTool('playwright')[engine].launch();
+const browser = await launchLoopbackBrowser(requireTool('playwright')[engine]);
 const axe = requireTool('axe-core');
 const allSectors = 'XLB XLC XLE XLF XLI XLK XLP XLRE XLU XLV XLY'.split(' ').sort();
 const reports = [];
@@ -74,7 +76,7 @@ async function inspectOfr(page, section, language, report) {
   for(const window of ['all','1y','3m']) {
     await selectRadio(section,window);
     counts.push(Number(await slider.getAttribute('aria-valuemax'))+1);
-    if(scope!=='public' && engine==='chromium' && window==='all') {
+    if(engine==='chromium' && window==='all') {
       const zeroLabel=slider.locator('span[class*="zeroLabel"]');
       report.measuredContrast.push(await inspectTextContrast(page,zeroLabel,'ofr-zero-all'));
     }
@@ -94,7 +96,7 @@ async function inspectOfr(page, section, language, report) {
   assert.equal(await slider.getAttribute('data-selected-date'),await table.locator('tbody tr').nth(1).locator('time').getAttribute('datetime'));
   await slider.press('Home');
   assert.equal(await slider.getAttribute('aria-valuenow'),'0');
-  if(scope!=='public') await checkAxe(page,'[data-financial-environment]','ofr-expanded',report);
+  await checkAxe(page,'[data-financial-environment]','ofr-expanded',report);
   await openButton.click();
   return {date,value,observations:counts};
 }
@@ -192,7 +194,7 @@ async function inspectFlows(page, language) {
     const labels=await choices.allTextContents();
     assert.ok(labels.length>=3,`Missing flow selectors for ${asset}`);
     const calendarSelectors=await card.locator('[data-flow-window][aria-pressed]').evaluateAll(els=>els.map(el=>el.dataset.flowWindow));
-    if(scope!=='public') assert.deepEqual(calendarSelectors.filter(id=>['1m','3m','6m','1y'].includes(id)).sort(),['1m','1y','3m','6m'],`Calendar windows missing for ${asset}`);
+    assert.deepEqual(calendarSelectors.filter(id=>['1m','3m','6m','1y'].includes(id)).sort(),['1m','1y','3m','6m'],`Calendar windows missing for ${asset}`);
     const observationDate=await card.locator('[data-flow-observation] time').getAttribute('datetime');
     const windowCounts=[];
     const pointerChecks=[];
@@ -244,12 +246,10 @@ async function inspectFlows(page, language) {
       }
       await trigger.press('Enter');
     }
-    if(scope!=='public') {
-      await card.locator('[data-flow-window="5"]').press('Enter');
-      await card.locator('[data-flow-window="5"][aria-pressed=true]').waitFor({state:'attached'});
-      await card.locator('button[aria-controls$="-sessions"]').press('Enter');
-      if(asset==='eth') await card.locator('button[aria-controls$="-context"]').press('Enter');
-    }
+    await card.locator('[data-flow-window="5"]').press('Enter');
+    await card.locator('[data-flow-window="5"][aria-pressed=true]').waitFor({state:'attached'});
+    await card.locator('button[aria-controls$="-sessions"]').press('Enter');
+    if(asset==='eth') await card.locator('button[aria-controls$="-context"]').press('Enter');
     const cmp=await card.locator('[data-comparison-window="1"] strong').innerText();
     results.push({asset,observationDate,windows:windowCounts,pointerChecks,day:number(cmp,language),displayDay:cmp});
   }
@@ -357,9 +357,7 @@ async function readSources(page) {
     ofr:el.dataset.ofrSourceHash??null, ofrStatus:el.dataset.ofrRefreshStatus??null
   }));
   assert.match(versions.market,/^[a-f0-9]{64}$/); assert.ok(Number.isFinite(Date.parse(versions.capturedAt)));
-  if(scope!=='public' || versions.ofr!==null) {
-    assert.match(versions.ofr,/^[0-9a-f]{64}$/); assert.ok(['current','retained'].includes(versions.ofrStatus));
-  }
+  assert.match(versions.ofr,/^[0-9a-f]{64}$/); assert.ok(['current','retained'].includes(versions.ofrStatus));
   return versions;
 }
 function compareVersions(a,b) {
@@ -368,7 +366,7 @@ function compareVersions(a,b) {
 }
 
 async function scenario(language,width){
-  const ctx=await browser.newContext({locale:language==='es'?'es-ES':'en-US',timezoneId:'Europe/Madrid',viewport:{width,height:width===390?844:940},reducedMotion:'reduce'});
+  const ctx=await browser.newContext({serviceWorkers:'block',locale:language==='es'?'es-ES':'en-US',timezoneId:'Europe/Madrid',viewport:{width,height:width===390?844:940},reducedMotion:'reduce'});
   const page=await ctx.newPage();
   page.setDefaultTimeout(10000);
   const report={engine,language,width,source:origin,startedAt:new Date().toISOString(),axe:[],errors:[],pageErrors:[],measuredContrast:[]};reports.push(report);
@@ -394,7 +392,7 @@ async function scenario(language,width){
     await preview.scrollIntoViewIfNeeded();
     await capture(page,`${language}-${width}-home.png`);
     await step('home-accessibility',()=>checkAxe(page,'[data-home-dashboard-preview]','home',report));
-    if(scope!=='public' && engine==='chromium') await step('home-rendered-contrast',async()=>{
+    if(engine==='chromium') await step('home-rendered-contrast',async()=>{
       const cards=preview.locator('[data-home-product-composition] article');
       assert.equal(await cards.count(),4);
       for(let index=0;index<4;index++) report.measuredContrast.push(await inspectTextContrast(page,cards.nth(index).locator('p').first(),`home-card-${index+1}`));
@@ -413,7 +411,7 @@ async function scenario(language,width){
       const values=await financial.locator('h3').evaluateAll(els=>els.slice(0,2).map(el=>el.parentElement.nextElementSibling.textContent));
       const fsi=number(values[0],language),delta=number(values[1],language);
       const date=await financial.locator('time').first().getAttribute('datetime');
-      if(scope!=='public' && report.comparison.ofr==='matched' && report.comparison.ofrRefresh==='matched') {
+      if(report.comparison.ofr==='matched' && report.comparison.ofrRefresh==='matched') {
         const retained=report.dashboardSources.ofrStatus==='retained';
         const expectedText=language==='en'?'Retained snapshot':'Corte conservado';
         assert.equal(report.home[0].text.includes(expectedText),retained,'OFR home retained status');
@@ -442,7 +440,7 @@ async function scenario(language,width){
     }
     await step('vx-maturity-axis', async () => {
       const axis = report.vxAxis = await measureMaturityAxis(page, language, width);
-      if (axis.status === 'observed' && scope !== 'public') {
+      if (axis.status === 'observed') {
         assert.equal(axis.points.length, axis.axisCount, 'One tick per admitted VX contract');
         for (const point of axis.points) {
           assert.ok(point.matches && point.withinChart && !point.overlaps, 'VX maturity date/label: ' + JSON.stringify(point));
@@ -457,7 +455,7 @@ async function scenario(language,width){
       await chart.locator('[data-flow-chart-point]').last().focus();
       await chart.screenshot({path:path.join(output,`${language}-${width}-flow-chart.png`),animations:'disabled'});
     }
-    if(scope!=='public') await step('expanded-accessibility',async()=>{
+    await step('expanded-accessibility',async()=>{
       await checkAxe(page,'main','dashboard-expanded',report);
       if(engine==='chromium') {
         const families={'price-reference-60':'[data-price-participation-chart] span[class*="chartReferenceLabel"]','overview-date':'[data-overview-item="vix"] dd[class*="_date"]','flow-samples':'[data-flow-preview="sp500"] [data-comparison-window] small','flow-observation':'[data-flow-preview="sp500"] [data-flow-observation] p','flow-coverage':'[data-flow-preview="sp500"] [data-flow-window-coverage]','vix-spot-caption':'[data-vix-spot-chart] p.uppercase','vx-caption':'[data-vix-chart] p.uppercase'};
@@ -491,7 +489,7 @@ async function scenario(language,width){
 }
 
 try {
-  for(const width of (scope==='public'?[1440]:[1440,768,390])) for(const language of ['es','en']) {
+  for(const width of [1440,768,390]) for(const language of ['es','en']) {
     await scenario(language,width);
     const row=reports.at(-1);
     if(language==='en') {
@@ -507,13 +505,11 @@ try {
       } catch(error) {row.errors.push({step:'bilingual-publication',error:error.message});}
     }
     console.log(JSON.stringify({language,width,errors:row.errors,pageErrors:row.pageErrors,axe:row.axe.map(v=>[v.stage,v.violations.map(r=>r.id)])}));
-    await writeFile(path.join(output,`${engine}.json`),JSON.stringify({commit:process.env.GITHUB_SHA,commitRole:scope==='public'?'audit runner only':'site build and audit runner',browserVersion:browser.version(),runtimeData:scope==='public'?'public production at request time':'local built candidate, checked-in price publication and source adapters with their runtime fallbacks',reports},null,2));
+    await writeFile(path.join(output,`${engine}.json`),JSON.stringify({commit:process.env.GITHUB_SHA,commitRole:'site build and audit runner',browserVersion:browser.version(),runtimeData:'local built candidate, checked-in price publication and offline source adapters',reports},null,2));
   }
 }finally{await browser.close()}
-// The live baseline records known defects in the published site; candidate admission is independent.
-const failed = scope==='public' ? reports.some(r=>r.errors.some(e=>e.step==='navigation'))
-  : reports.some(r=>r.errors.length || r.pageErrors.length || r.axe.some(a=>a.violations.length));
-const unchecked=scope!=='public' && ['market','ofr'].some(source=>
+const failed = reports.some(r=>r.errors.length || r.pageErrors.length || r.axe.some(a=>a.violations.length));
+const unchecked=['market','ofr'].some(source=>
   !reports.some(row=>row.bilingual?.[source]==='matched') ||
   ['es','en'].some(language=>!reports.some(row=>row.language===language && row.comparison?.[source]==='matched')));
 if(unchecked) console.error('Insufficient matching source identities to verify bilingual or home/dashboard equivalence');

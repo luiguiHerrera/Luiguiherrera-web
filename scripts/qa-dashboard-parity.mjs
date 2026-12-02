@@ -1,0 +1,107 @@
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {createRequire} from 'node:module';
+import {readFile, writeFile} from 'node:fs/promises';
+import path from 'node:path';
+import {launchLoopbackBrowser} from './qa-dashboard-loopback.mjs';
+import {readVisibilityMarker} from '../lib/operations/supervisor-visible.ts';
+
+const baseline = '30ff623875c0e557b92f6ff99a0318bf3f85bba0';
+const [engine, output] = process.argv.slice(2);
+assert.ok(['chromium','firefox','webkit'].includes(engine));
+assert.match(process.env.GITHUB_SHA, /^[a-f0-9]{40}$/);
+const qa = createRequire(path.join(process.env.WEB02_TOOLS, 'package.json'));
+const browser = await launchLoopbackBrowser(qa('playwright')[engine]);
+const sha256 = value => createHash('sha256').update(value).digest('hex');
+const receipts = [];
+
+async function accessibility(page, scope) {
+  const result = await page.evaluate(async selector => {
+    const {violations, passes} = await window.axe.run(document.querySelector(selector), {
+      runOnly:{type:'tag', values:['wcag2a','wcag2aa','wcag21a','wcag21aa']},
+    });
+    return {violations:violations.map(r => [r.id, r.nodes.length]), passCount:passes.length};
+  }, scope);
+  assert.ok(result.passCount > 0);
+  assert.deepEqual(result.violations, []);
+  return result;
+}
+
+async function capture(page, route, sha) {
+  const locale = route.startsWith('/en') ? 'en' : 'es';
+  assert.equal(await page.locator('html').getAttribute('lang'), locale);
+  await page.evaluate(qa('axe-core').source);
+  const numberTokens = text => text.match(/[+−-]?[0-9][0-9.,:%  ]*/g) ?? [];
+  const visible = numberTokens(await page.locator('main').innerText());
+  assert.ok(visible.length);
+  const result = {visibleCount:visible.length, visibleHash:sha256(JSON.stringify(visible)), axe:await accessibility(page,'main')};
+  if (!route.endsWith('/dashboard')) return result;
+
+  const encoded = await page.locator('[data-operations-observations]').getAttribute('data-operations-observations');
+  result.observations = readVisibilityMarker('<div data-operations-observations="' + encoded + '">', locale, sha);
+  const scopes = page.locator('details[data-dashboard-section]');
+  result.modules = {};
+  for (const section of await scopes.all()) {
+    const id = await section.getAttribute('data-dashboard-section');
+    const tokens = numberTokens(await section.textContent());
+    result.modules[id] = {n:tokens.length, hash:sha256(JSON.stringify(tokens))};
+  }
+  for (const id of ['price-participation','flows','vix']) assert.ok(result.modules[id].n > 0);
+  const card = page.locator('[data-financial-environment]');
+  await card.evaluate(el => {for (let p = el.parentElement; p; p = p.parentElement) if (p.matches('details')) p.open = true;});
+  const toggle = card.locator('button[aria-expanded][aria-controls$="-details"]');
+  if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.press('Enter');
+  const range = card.locator('input[value="all"]');
+  await range.locator('..').click();
+  await card.locator('input[value="all"]:checked').waitFor({state:'attached'});
+  const table = card.locator('details').filter({has:page.locator('table')}).first();
+  if (!await table.evaluate(el => el.open)) await table.locator('summary').press('Enter');
+  const summary = await table.locator('summary').innerText();
+  const csvButton = card.getByRole('button',{name:/CSV/i});
+  const [download] = await Promise.all([page.waitForEvent('download'), csvButton.press('Enter')]);
+  const bytes = await readFile(await download.path());
+  const lines = bytes.toString('utf8').trimEnd().split(/\r?\n/);
+  const ofr = result.observations['ofr-fsi'];
+  assert.match(lines.at(-1), new RegExp('^' + ofr.date + ','));
+  assert.ok(lines.length > 2);
+  assert.ok(summary.replace(/\D/g,'').includes(String(lines.length - 1)));
+  result.ofr = {rows:lines.length-1,bytes:bytes.length,filename:download.suggestedFilename(),
+    sha256:sha256(bytes),table:sha256(await table.locator('table').innerText()),
+    states:await card.locator('[role=status]').allInnerTexts(),range:await range.isChecked(),summary,
+    expanded:await toggle.getAttribute('aria-expanded'),axe:await accessibility(page,'[data-financial-environment]')};
+  return result;
+}
+
+try {
+  for (const [variant,port,sha] of [['baseline',31903,baseline],['candidate',31902,process.env.GITHUB_SHA]]) {
+    for (const route of ['/','/dashboard','/en','/en/dashboard']) {
+      const row = {variant,route,sha};
+      receipts.push(row);
+      const context = await browser.newContext({locale:route.startsWith('/en')?'en-US':'es-ES',
+        serviceWorkers:'block',timezoneId:'Europe/Madrid',viewport:{width:1440,height:940}});
+      try {
+        const page = await context.newPage();
+        const errors = [];
+        page.on('pageerror', e => errors.push(e.name));
+        const response = await page.goto('http://127.0.0.1:' + port + route, {waitUntil:'load',timeout:120_000});
+        assert.equal(response.status(),200);
+        row.result = await capture(page,route,sha);
+        assert.deepEqual(errors, [], 'Browser emitted runtime errors');
+      } catch (error) {
+        row.error = String(error.message).split('\n')[0].slice(0,240);
+      } finally { await context.close(); }
+    }
+  }
+  assert.deepEqual(receipts.filter(r => r.error).map(r => [r.variant,r.route,r.error]), []);
+  for (const row of receipts.filter(r => r.variant === 'candidate')) {
+    assert.deepEqual(row.result, receipts.find(r => r.variant === 'baseline' && r.route === row.route).result, row.route);
+  }
+  for (const variant of ['baseline','candidate']) {
+    const dashboards = receipts.filter(row=>row.variant === variant && row.route.endsWith('/dashboard'));
+    assert.deepEqual(dashboards[0].result.observations, dashboards[1].result.observations);
+    assert.equal(dashboards[0].result.ofr.sha256, dashboards[1].result.ofr.sha256);
+  }
+} finally {
+  await writeFile(output,JSON.stringify({engine,version:browser.version(),receipts},null,2));
+  await browser.close();
+}

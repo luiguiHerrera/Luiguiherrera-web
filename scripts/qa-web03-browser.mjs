@@ -1,5 +1,6 @@
 // All financial providers are offline. Real Next rendering, hydration and local API handlers are exercised.
 import assert from 'node:assert/strict';
+import {launchLoopbackBrowser} from './qa-dashboard-loopback.mjs';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
 import {existsSync} from 'node:fs';
@@ -49,8 +50,8 @@ try {
   assert.ok(ready, 'Local preview server is ready');
   const evidenceDirectory=path.dirname(path.resolve(output));
   await mkdir(evidenceDirectory,{recursive:true});
-  browser = await browserType.launch();
-  const context = await browser.newContext();
+  browser = await launchLoopbackBrowser(browserType);
+  const context = await browser.newContext({serviceWorkers:'block'});
   await context.route('**/*', route => {
     const url = new URL(route.request().url());
     return url.origin===origin || url.protocol==='data:' ? route.continue() : route.abort();
