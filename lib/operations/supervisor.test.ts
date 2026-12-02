@@ -7,9 +7,9 @@ import { operationalCheck, plannedSlot } from './supervisor.ts';
 import { readPublicDashboard, readVisibilityMarker, visibilityMarker, type PublicObservations } from './supervisor-visible.ts';
 
 const sha = 'a'.repeat(64), commit = 'e'.repeat(40), now = new Date('2026-12-03T09:47:00Z'), since = new Date('2026-12-01T10:00:00Z');
-const keys = ['ofr-fsi','mcclellan','historical-risk','sector-models','sp500','btc','eth','ewj','gold'];
+const keys = ['ofr-fsi','mcclellan','historical-risk','sector-models','cboe-vx','sp500','btc','eth','ewj','gold'];
 const data = Object.fromEntries(keys.map(id => [id, {date:'2026-12-02',hash:sha,
-  values: id === 'historical-risk' ? [1,2,3] : ['sector-models','mcclellan'].includes(id) ? [1,2] : [1]}])) as PublicObservations;
+  values: id === 'historical-risk' ? [1,2,3] : ['sector-models','cboe-vx','mcclellan'].includes(id) ? [1,2] : [1]}])) as PublicObservations;
 const good: OperationReceipt = {version:1,process:'mcclellan',runId:'1234',commit,environment:'production',
   trigger:'authenticated-cron-request',schedulerClaim:true,source:'DeanFI',scheduledDate:'2026-12-02',targetSession:'2026-12-02',
   startedAt:'2026-12-02T23:37:00.000Z',finishedAt:'2026-12-02T23:38:00.000Z',status:'PUBLISHED',previousDate:'2026-12-01',

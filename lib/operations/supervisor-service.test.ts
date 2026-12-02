@@ -35,7 +35,7 @@ test('private inspection cannot open a producer, cross the preview boundary or c
   assert.match(response.headers.get('Cache-Control') ?? '',/no-store/);
   const report=await response.json();
   assert.equal(report.commit,env.VERCEL_GIT_COMMIT_SHA);
-  assert.equal(report.processes.length,6);
+  assert.equal(report.processes.length,operationProcesses.length+1);
   assert.equal(report.processes.find((p:{process:string})=>p.process==='mcclellan').status,'VERIFICATION_FAILED');
   assert.equal(report.processes.find((p:{process:string})=>p.process==='ofr-fsi').status,'MISSED');
   assert.deepEqual(new Set(touched),new Set(['es','en','statistical-levels',...operationProcesses]));
