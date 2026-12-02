@@ -186,6 +186,7 @@ async function inspectFlows(page, language) {
       const trigger=card.locator('button[aria-controls$="-sessions"]');
       await trigger.press('Enter');
       const rows=card.locator('table tbody tr');
+      await rows.first().waitFor({state:'visible'});
       assert.equal(await rows.count(),await points.count());
       const last=rows.first();
       await points.last().focus();
@@ -236,11 +237,15 @@ async function inspectRisk(page,language) {
   const chartPoints=curve.locator('[data-vix-point]');
   const curvePoints=await chartPoints.count();
   if(curvePoints) {
-    await curve.locator('[data-vix-detail-trigger]').click();
+    const disclosure=curve.locator('[data-vix-detail-trigger]');
+    await clickCentered(disclosure);
+    await curve.locator('[data-vix-detail-trigger][aria-expanded="true"]').waitFor({state:'visible'});
     const rows=curve.locator('[data-vix-row]');
-    assert.equal(await rows.count(),curvePoints);
+    await rows.first().waitFor({state:'visible'});
+    assert.equal(await rows.count(),curvePoints,'Published contract rows equal plotted VIX maturities');
     const label=await chartPoints.first().getAttribute('data-vix-point');
     await chartPoints.first().focus();
+    await curve.locator('[data-vix-tooltip]').filter({hasText:label}).waitFor({state:'visible'});
     assert.ok((await curve.locator('[data-vix-tooltip]').innerText()).includes(label));
     assert.equal(await rows.first().getAttribute('data-vix-row'),label);
   }
