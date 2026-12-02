@@ -35,6 +35,14 @@ jobs:
       - name: Verify offline dispatch and release receipt contracts
         if: matrix.engine == 'chromium'
         run: node --experimental-strip-types --test scripts/qa-dashboard-release.test.mjs
+      - name: Replay original dashboard contracts and test current consumers
+        if: matrix.engine == 'chromium'
+        run: |
+          set -euo pipefail
+          while read -r revision; do
+            git cat-file -e "$revision^{commit}" || git fetch --no-tags --depth=1 origin "$revision"
+          done < scripts/qa-dashboard-historical/public-refs.txt
+          bash scripts/qa-dashboard-isolate.sh python3 scripts/qa-dashboard-historical.py --output "$RUNNER_TEMP/dashboard-audit/historical.json"
       - name: Verify the current VIX observation in both languages
         if: matrix.engine == 'chromium'
         run: node --import ./scripts/trends-test-register.mjs --experimental-test-module-mocks --experimental-strip-types --test lib/dashboard/vix-observation-view.test.mjs
