@@ -1,0 +1,69 @@
+name: Isolated dashboard browser qualification
+on:
+  push:
+    branches: ['qa/web031-e03a82d2-loopback']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  browser:
+    if: github.repository == 'luiguiHerrera/Luiguiherrera-web' && github.ref == 'refs/heads/qa/web031-e03a82d2-loopback'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [firefox, chromium, webkit]
+    env:
+      ENGINE: ${{ matrix.engine }}
+      NEXT_TELEMETRY_DISABLED: '1'
+      STAT_LEVELS_LIVE_DATA: 'false'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: recipe
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          path: product
+          ref: 1c5fa007a2182e0bc6d49d1c4bde6ab5db581590
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22.23.2'
+          package-manager-cache: false
+      - name: Fetch the existing producer receipt and check its digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/luiguiHerrera/Luiguiherrera-web/actions/artifacts/15223900928/zip > "$RUNNER_TEMP/producer.zip"
+          echo "e3e83f10ed357bae054538f06843aab45943ddf81aab348dd8172c0a09b1e742  $RUNNER_TEMP/producer.zip" | sha256sum --check
+      - name: Install pinned dependencies
+        working-directory: product
+        run: |
+          set -euo pipefail
+          npm ci --no-fund --no-audit
+          npm ci --prefix scripts/statistical-levels-release/qa-dependencies --no-fund --no-audit --ignore-scripts
+          tools="$RUNNER_TEMP/dashboard-browser-tools"
+          npm install --prefix "$tools" --no-save --ignore-scripts --no-fund --no-audit playwright@1.62.1 axe-core@4.12.1
+          "$tools/node_modules/.bin/playwright" install --with-deps "$ENGINE"
+          echo "WEB02_TOOLS=$tools" >> "$GITHUB_ENV"
+      - name: Run dashboard in a loopback-only network namespace
+        working-directory: product
+        run: |
+          export GITHUB_SHA=e03a82d2dda40d7ee6f58d61df28de851c9d3489
+          bash ../recipe/qa/isolate.sh bash ../recipe/qa/run-browser.sh "$ENGINE" > "$RUNNER_TEMP/private-browser.log" 2>&1
+      - name: Exercise the independent web surface on loopback
+        if: success() || failure()
+        working-directory: product
+        run: |
+          export GITHUB_SHA=e03a82d2dda40d7ee6f58d61df28de851c9d3489
+          qa="$GITHUB_WORKSPACE/recipe/qa"
+          cd "$RUNNER_TEMP/qa-views/candidate"
+          mkdir -p scripts/statistical-levels-release/qa-dependencies
+          ln -s "$GITHUB_WORKSPACE/product/scripts/statistical-levels-release/qa-dependencies/node_modules" scripts/statistical-levels-release/qa-dependencies/node_modules
+          bash "$qa/isolate.sh" bash "$qa/web01.sh" "$ENGINE" > "$RUNNER_TEMP/private-web01.log" 2>&1
+      - name: Emit sanitized numeric receipts
+        if: always()
+        run: python3 recipe/qa/receipt.py "$ENGINE"

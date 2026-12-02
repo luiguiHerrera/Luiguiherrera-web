@@ -1,0 +1,564 @@
+{
+  "base": "1c5fa007a2182e0bc6d49d1c4bde6ab5db581590",
+  "views": {
+    "frozen": {
+      "commit": "30ff623875c0e557b92f6ff99a0318bf3f85bba0",
+      "tree": "e556596f1c5a7f33096332bd187f686772d0e351",
+      "changed": {
+        ".github/workflows/dashboard-operations-watch.yml": [
+          "100644",
+          "f10853a535ef5f1b9a2db0bee0ed5672619557b9"
+        ],
+        "components/dashboard/FinancialEnvironmentCard.tsx": [
+          "100644",
+          "552859be42894ab9233979e51fdd828f0d217346"
+        ],
+        "components/dashboard/McClellanPreviewModule.tsx": [
+          "100644",
+          "c9a1cee2d5aeae152207c484936d20ae8b8786e0"
+        ],
+        "components/home/HomeDashboardPreview.tsx": [
+          "100644",
+          "cd884a90f5fb9d2ad1677926b063fd20e53b37b4"
+        ],
+        "docs/research/web03-capital-flows.md": [
+          "100644",
+          "4fc9be3dbe55ad9281959605b2a7f15c85760d36"
+        ],
+        "docs/research/web03-dashboard-producers.md": [
+          "100644",
+          "9421edb3e96503181eda902463dc3d95a25255bc"
+        ],
+        "docs/research/web03-dashboard-supervision.md": [
+          "100644",
+          "1d5d565d631c18e53e9669e63c1719051a41ee3a"
+        ],
+        "docs/research/web03-operational-receipts.md": [
+          "100644",
+          "1cdfcd01c3f8860b2d86d6fb0e858676b224c002"
+        ],
+        "lib/dashboard/capital-flow-operation.ts": [
+          "100644",
+          "4cd45a9803f1208ce2c5da19108501be727c1e39"
+        ],
+        "lib/dashboard/flow-operation.test.mjs": [
+          "100644",
+          "91e9c541cf76fd868db34009a2fb1c8001802979"
+        ],
+        "lib/dashboard/get-historical-risk.ts": [
+          "100644",
+          "369082082473523fdedce227e591b2ed464b6f12"
+        ],
+        "lib/dashboard/get-mcclellan-data.ts": [
+          "100644",
+          "09081bb707b1c474b0a2bab9c441513edbb80b9d"
+        ],
+        "lib/dashboard/get-ofr-fsi-data.ts": [
+          "100644",
+          "5e9e37d15253fea51e31fec0bbd9084217b52598"
+        ],
+        "lib/dashboard/mcclellan-preview-types.ts": [
+          "100644",
+          "263eb16249d891348ae2f3b4686369f45f1ad5fa"
+        ],
+        "lib/dashboard/model-cron-integration.test.mjs": [
+          "100644",
+          "d7d42fb01b9217c2b7e7c7615196e4a1dd57c2b1"
+        ],
+        "lib/dashboard/ofr-fsi-copy.ts": [
+          "100644",
+          "25f79ae6bc3e655e4ae0381810fab3691001b40e"
+        ],
+        "lib/dashboard/ofr-fsi.ts": [
+          "100644",
+          "c4320a19601e998c965b65a94ac40ed53493fe24"
+        ],
+        "lib/dashboard/operation-edition.test.ts": [
+          "100644",
+          "df4b2b7bdf19b421f95658d73c626a8801c62aa0"
+        ],
+        "lib/dashboard/operation-edition.ts": [
+          "100644",
+          "0c278dccb98515e2cfa9d177dcffaa8847e3fba6"
+        ],
+        "lib/dashboard/operations-targets.ts": [
+          "100644",
+          "1a7172a36f211fa13d750adf07bfb59bbf02b7fa"
+        ],
+        "lib/dashboard/private-operation-edition.test.mjs": [
+          "100644",
+          "634165dc380dd41bc43247e0cdca386b886ecbee"
+        ],
+        "lib/dashboard/private-operation-edition.ts": [
+          "100644",
+          "44be3b48cd7ad34ebe05dc156bf8e4f760a8df47"
+        ],
+        "lib/dashboard/private-sector-publication.ts": [
+          "100644",
+          "5c95fd98f844f398c50a6569b699e1cb24c95fa1"
+        ],
+        "lib/dashboard/public-operation-status.ts": [
+          "100644",
+          "36f4ac42be0dfde55d80ae967dc9f2dfaa1d41ac"
+        ],
+        "lib/dashboard/published-flow-reader.ts": [
+          "100644",
+          "5379404e0e1f67ea2af4f8b2ba1959ec673eef33"
+        ],
+        "lib/operations/hosted.ts": [
+          "100644",
+          "ce4bd068cd14627aa38d8462a98458aabade1057"
+        ],
+        "lib/operations/journal.test.ts": [
+          "100644",
+          "cc4e0214757555b91d155ad40b78df95fbcc3e1d"
+        ],
+        "lib/operations/journal.ts": [
+          "100644",
+          "eaba8c196c0b9312856358527fb202251b69d44e"
+        ],
+        "lib/operations/receipts.ts": [
+          "100644",
+          "2fb56ec16b42d19bcc1a9ef29125d217aa11f7f4"
+        ],
+        "lib/operations/status-tag.ts": [
+          "100644",
+          "89dae58aaab37fa1f22b360ddd6165c71650737e"
+        ],
+        "lib/operations/supervisor.test.ts": [
+          "100644",
+          "fac6dae02dc1905ba99e964b3b23ff4a4731749e"
+        ],
+        "lib/operations/supervisor.ts": [
+          "100644",
+          "63c857e769bd31f2c338e876cf175c67cece11af"
+        ]
+      },
+      "excluded": [
+        ".github/workflows/dashboard-operations-watch.yml",
+        "docs/research/web03-capital-flows.md",
+        "docs/research/web03-dashboard-producers.md",
+        "docs/research/web03-dashboard-supervision.md",
+        "docs/research/web03-operational-receipts.md",
+        "lib/dashboard/flow-operation.test.mjs",
+        "lib/dashboard/model-cron-integration.test.mjs",
+        "lib/dashboard/operation-edition.test.ts",
+        "lib/dashboard/private-operation-edition.test.mjs",
+        "lib/operations/journal.test.ts",
+        "lib/operations/supervisor.test.ts"
+      ],
+      "diffSha256": "d3082789d0e776e0b8761aa611e00a7747398a9dbf72d577d9cb1d8cdac4aec5"
+    },
+    "candidate": {
+      "commit": "e03a82d2dda40d7ee6f58d61df28de851c9d3489",
+      "tree": "622c94a32eaea6badcffafb7d01b54a2ccdfeed7",
+      "changed": {
+        ".github/workflows/dashboard-audit.yml": [
+          "100644",
+          "c80de15de63218f83a9bb6faa37d19a626c24e7e"
+        ],
+        ".github/workflows/dashboard-operations-qualification.yml": [
+          "100644",
+          "f7e8a244d73fcdbf6cf73ef995deca20256d5813"
+        ],
+        ".github/workflows/dashboard-operations-watch.yml": [
+          "100644",
+          "f10853a535ef5f1b9a2db0bee0ed5672619557b9"
+        ],
+        ".github/workflows/dashboard-release-read.yml": [
+          "100644",
+          "32db48fcfedc5f8fbcd7e88fc7318d0c9cc56029"
+        ],
+        "app/(es)/dashboard/page.tsx": [
+          "100644",
+          "5ad8a4f8a9bf1b2de549105460c3d15e8caab23b"
+        ],
+        "app/(es)/page.tsx": [
+          "100644",
+          "1b585b4cc743b220c5f742f4e38b33dd14ad08c8"
+        ],
+        "app/api/cron/risk/route.ts": [
+          "100644",
+          "13c50db54c3a3da72b027b6d3ad79c7772f68055"
+        ],
+        "app/en/page.tsx": [
+          "100644",
+          "a5b7cdefc11fdf269d26e13dbce0171dae9eea68"
+        ],
+        "components/dashboard/FinancialEnvironmentCard.tsx": [
+          "100644",
+          "be59483e14d8ba357ca9c3e6873b19b8ddade7d6"
+        ],
+        "components/dashboard/McClellanPreviewModule.tsx": [
+          "100644",
+          "c9a1cee2d5aeae152207c484936d20ae8b8786e0"
+        ],
+        "components/dashboard/dashboard-presentation.module.css": [
+          "100644",
+          "5af6f984dea93cb749aa0e7830ff63b286b80dec"
+        ],
+        "components/home/HomeDashboardPreview.tsx": [
+          "100644",
+          "cd884a90f5fb9d2ad1677926b063fd20e53b37b4"
+        ],
+        "components/home/TypewriterPrinciples.tsx": [
+          "100644",
+          "28a5de1b79c865a68ceeb9ea7d02dfacdb47761f"
+        ],
+        "docs/research/web03-capital-flows.md": [
+          "100644",
+          "4fc9be3dbe55ad9281959605b2a7f15c85760d36"
+        ],
+        "docs/research/web03-dashboard-producers.md": [
+          "100644",
+          "9421edb3e96503181eda902463dc3d95a25255bc"
+        ],
+        "docs/research/web03-dashboard-supervision.md": [
+          "100644",
+          "1d5d565d631c18e53e9669e63c1719051a41ee3a"
+        ],
+        "docs/research/web03-operational-receipts.md": [
+          "100644",
+          "1cdfcd01c3f8860b2d86d6fb0e858676b224c002"
+        ],
+        "lib/dashboard/accessibility-semantics.test.ts": [
+          "100644",
+          "1e1c40c40d0e611313c426151162cea8fb6f40d6"
+        ],
+        "lib/dashboard/adapters/gld-flow-pressure.test.ts": [
+          "100644",
+          "698ed01303a4f675d1005d21b9628dda2c4903bd"
+        ],
+        "lib/dashboard/adapters/gld-flow-pressure.ts": [
+          "100644",
+          "6ffa0023454bcd1394ead5528f5818a9bb1bc6bb"
+        ],
+        "lib/dashboard/adapters/sector-etfs.test.ts": [
+          "100644",
+          "c7b23785095e99308f526c4b7af95c67a77278a1"
+        ],
+        "lib/dashboard/adapters/vix-term-structure.test.ts": [
+          "100644",
+          "e3cd9113e2e9ac2d941c0315b87eb07855280733"
+        ],
+        "lib/dashboard/adapters/vix-term-structure.ts": [
+          "100644",
+          "fd5ac7ca65ed4242140bf758a5bd97f6f699dc2c"
+        ],
+        "lib/dashboard/bundled-price-projection.json": [
+          "100644",
+          "efb73900c8e492706ead9073b0e526c92887b012"
+        ],
+        "lib/dashboard/bundled-price-projection.test.mts": [
+          "100644",
+          "d2684c9a3ef5a23656b6caa7f92fb1e254ccc1d1"
+        ],
+        "lib/dashboard/capital-flow-comparison.mjs": [
+          "100644",
+          "faf382af8f05f7636f4cf79d221c751dbb1dccad"
+        ],
+        "lib/dashboard/capital-flow-operation.ts": [
+          "100644",
+          "4cd45a9803f1208ce2c5da19108501be727c1e39"
+        ],
+        "lib/dashboard/flow-operation.test.mjs": [
+          "100644",
+          "91e9c541cf76fd868db34009a2fb1c8001802979"
+        ],
+        "lib/dashboard/get-historical-risk.ts": [
+          "100644",
+          "369082082473523fdedce227e591b2ed464b6f12"
+        ],
+        "lib/dashboard/get-mcclellan-data.ts": [
+          "100644",
+          "09081bb707b1c474b0a2bab9c441513edbb80b9d"
+        ],
+        "lib/dashboard/get-ofr-fsi-data.ts": [
+          "100644",
+          "5e9e37d15253fea51e31fec0bbd9084217b52598"
+        ],
+        "lib/dashboard/get-price-participation-data.ts": [
+          "100644",
+          "8b76ff84527737a95d8f6e4b1c605cc73a1d27c7"
+        ],
+        "lib/dashboard/market-breadth.ts": [
+          "100644",
+          "9a2613d9e7f4914ea1ed5993c35dc3e4bc960b80"
+        ],
+        "lib/dashboard/mcclellan-preview-types.ts": [
+          "100644",
+          "263eb16249d891348ae2f3b4686369f45f1ad5fa"
+        ],
+        "lib/dashboard/model-cron-integration.test.mjs": [
+          "100644",
+          "3e0ee6c232086967eae1eef8a2ce77ebade6edd3"
+        ],
+        "lib/dashboard/ofr-fsi-copy.ts": [
+          "100644",
+          "25f79ae6bc3e655e4ae0381810fab3691001b40e"
+        ],
+        "lib/dashboard/ofr-fsi-wire.ts": [
+          "100644",
+          "dac749f72241663a9be3a1d1626c517fed2f491f"
+        ],
+        "lib/dashboard/ofr-fsi.ts": [
+          "100644",
+          "c4320a19601e998c965b65a94ac40ed53493fe24"
+        ],
+        "lib/dashboard/operation-edition.test.ts": [
+          "100644",
+          "df4b2b7bdf19b421f95658d73c626a8801c62aa0"
+        ],
+        "lib/dashboard/operation-edition.ts": [
+          "100644",
+          "0c278dccb98515e2cfa9d177dcffaa8847e3fba6"
+        ],
+        "lib/dashboard/operations-targets.ts": [
+          "100644",
+          "1a7172a36f211fa13d750adf07bfb59bbf02b7fa"
+        ],
+        "lib/dashboard/price-participation-source.test.ts": [
+          "100644",
+          "a0be390d39a707780b26957fe2156ea8c2dcee51"
+        ],
+        "lib/dashboard/price-participation-source.ts": [
+          "100644",
+          "f87309afd51fdd9083f8a96f684e6bcb13e975f0"
+        ],
+        "lib/dashboard/price-projection-admission.json": [
+          "100644",
+          "07bac50d34e99f929675b01ae32c9cca68c8c3ce"
+        ],
+        "lib/dashboard/private-operation-edition.test.mjs": [
+          "100644",
+          "634165dc380dd41bc43247e0cdca386b886ecbee"
+        ],
+        "lib/dashboard/private-operation-edition.ts": [
+          "100644",
+          "44be3b48cd7ad34ebe05dc156bf8e4f760a8df47"
+        ],
+        "lib/dashboard/private-sector-publication.ts": [
+          "100644",
+          "5c95fd98f844f398c50a6569b699e1cb24c95fa1"
+        ],
+        "lib/dashboard/private-vx-publication.ts": [
+          "100644",
+          "2de8ed608a9905b74643383ae754ce3a299e4b0c"
+        ],
+        "lib/dashboard/public-operation-status.ts": [
+          "100644",
+          "36f4ac42be0dfde55d80ae967dc9f2dfaa1d41ac"
+        ],
+        "lib/dashboard/published-flow-reader.ts": [
+          "100644",
+          "5379404e0e1f67ea2af4f8b2ba1959ec673eef33"
+        ],
+        "lib/dashboard/read-bundled-price-projection.ts": [
+          "100644",
+          "ada152520b8b5943d8b5a6c6b42dbb25cd70da42"
+        ],
+        "lib/dashboard/shared-market-snapshot.test.mjs": [
+          "100644",
+          "f39b7eeb82113d392c7a7aa9ea6cbca3623f6730"
+        ],
+        "lib/dashboard/sp500-etf-flows.mjs": [
+          "100644",
+          "2891ae2e8e903928a54fa3a53f076f814f84c241"
+        ],
+        "lib/dashboard/types.ts": [
+          "100644",
+          "c829a7023f122f9a8832365cc2c6061e4d6da138"
+        ],
+        "lib/dashboard/vx-publication.ts": [
+          "100644",
+          "6c784a15d3c3e9a7a424d6a8573a3315afd614f8"
+        ],
+        "lib/operations/hosted.ts": [
+          "100644",
+          "ce4bd068cd14627aa38d8462a98458aabade1057"
+        ],
+        "lib/operations/journal.test.ts": [
+          "100644",
+          "cc4e0214757555b91d155ad40b78df95fbcc3e1d"
+        ],
+        "lib/operations/journal.ts": [
+          "100644",
+          "eaba8c196c0b9312856358527fb202251b69d44e"
+        ],
+        "lib/operations/receipts.ts": [
+          "100644",
+          "74f6389b31275e0247001aa3242ddd546f3ca5fa"
+        ],
+        "lib/operations/status-tag.ts": [
+          "100644",
+          "89dae58aaab37fa1f22b360ddd6165c71650737e"
+        ],
+        "lib/operations/supervisor-service.test.ts": [
+          "100644",
+          "f481fb7ef9203f5ede1af797719e491a3ff011ee"
+        ],
+        "lib/operations/supervisor-visible.ts": [
+          "100644",
+          "291acc14c04b98bb48a67ebe0d84cebf56378906"
+        ],
+        "lib/operations/supervisor.test.ts": [
+          "100644",
+          "6be5f723bd475fd460c443d7631951259bdfe4fa"
+        ],
+        "lib/operations/supervisor.ts": [
+          "100644",
+          "1e6450ab661146197787c7928af70bc451285eb7"
+        ],
+        "lib/reports/build-weekly-report-data.ts": [
+          "100644",
+          "b2c5329f7e88469817fbc3e02866ee1308f402fb"
+        ],
+        "lib/seo/site.ts": [
+          "100644",
+          "fb0f5415ee3087f03304aac4e802a0b67762c9b0"
+        ],
+        "lib/statistical-levels/published-data.ts": [
+          "100644",
+          "b58e520df1d21de11c14f295db0053c33124de69"
+        ],
+        "next.config.ts": [
+          "100644",
+          "6d80f95b0bab80b9b0107cd4a7186533195e4c0c"
+        ],
+        "proxy.ts": [
+          "100644",
+          "3dd1a294e0127a4bef191ccb4a537307b88a2d21"
+        ],
+        "scripts/dashboard-operations-watch.py": [
+          "100644",
+          "9e3dd5d63284663fafcba5bc46919d1efb9b1f7f"
+        ],
+        "scripts/prepare-bundled-price-projection.mts": [
+          "100644",
+          "fc13469b462930a972a7037b2e3606b8d93c9337"
+        ],
+        "scripts/qa-dashboard-contrast.mjs": [
+          "100644",
+          "40b52ca1424f812c0691721c797c5c5fde7f142a"
+        ],
+        "scripts/qa-dashboard-historical.py": [
+          "100644",
+          "0461c4bda61dfbaf0f0e59bcd370580f5e2944b4"
+        ],
+        "scripts/qa-dashboard-historical/loopback.mjs": [
+          "100644",
+          "1933b14c5fd2c0c2b8695bc850e3459652dde71c"
+        ],
+        "scripts/qa-dashboard-historical/public-isolation.mjs": [
+          "100644",
+          "acbf2b9379c5a41ee49b8972fb2b268bf30f3508"
+        ],
+        "scripts/qa-dashboard-historical/public-refs.txt": [
+          "100644",
+          "da9e5f9e9255f088cfa47ab33cdfcc50823b130d"
+        ],
+        "scripts/qa-dashboard-historical/sector-files.txt": [
+          "100644",
+          "08fecfeabf46e1a80d3323b77834fab6463eb1c7"
+        ],
+        "scripts/qa-dashboard-historical/source-rc2-files.txt": [
+          "100644",
+          "848f2492db5c5b475c52bbc57df8cec718654996"
+        ],
+        "scripts/qa-dashboard-historical/source-rc2.pack": [
+          "100644",
+          "6d0bc1b4e0c163970fe12d060584505c6c377aef"
+        ],
+        "scripts/qa-dashboard-historical/vix-files.txt": [
+          "100644",
+          "9e305d4cdf3696ec99f86fda893f2c35a0f9f146"
+        ],
+        "scripts/qa-dashboard-isolate.sh": [
+          "100644",
+          "5a71619e62adf0194cf36f952cd7aa8c9a0ef692"
+        ],
+        "scripts/qa-dashboard-local.sh": [
+          "100644",
+          "31b9cace3a8a8c2cf195e83e98610fdc28c14f7b"
+        ],
+        "scripts/qa-dashboard-loopback.mjs": [
+          "100644",
+          "b08bffc58cd30f324e8a430f4ddefb0f3cadc47f"
+        ],
+        "scripts/qa-dashboard-ofr-fixture.mjs": [
+          "100644",
+          "0eea4ffe387a2496445effde28a4765c06da42b4"
+        ],
+        "scripts/qa-dashboard-parity.mjs": [
+          "100644",
+          "40ac1c7a5b29fceb08e3b6342e42c404356cb10f"
+        ],
+        "scripts/qa-dashboard-release.mjs": [
+          "100644",
+          "565af8e5a9642ae0def446d825efe4756ef0591c"
+        ],
+        "scripts/qa-dashboard-release.test.mjs": [
+          "100644",
+          "9e8676937c9c85cfd7ba33c31f3f5919a7dd3de3"
+        ],
+        "scripts/qa-web02-dashboard.mjs": [
+          "100644",
+          "53d3e06af2f6985ca3a51d79f190b47be0562ef8"
+        ],
+        "scripts/qa-web03-browser.mjs": [
+          "100644",
+          "9b483a09f0cd3f6209d8a151a5f5dee5b18de6c1"
+        ],
+        "scripts/test-dashboard-operations-watch.py": [
+          "100644",
+          "4a0c4dc08ab4e915e55b37dc1887afe2bb9a79bd"
+        ],
+        "scripts/validate-editorial.mts": [
+          "100644",
+          "19d4d168a2774f529013e01c44749905baf0c187"
+        ]
+      },
+      "excluded": [
+        ".github/workflows/dashboard-audit.yml",
+        ".github/workflows/dashboard-operations-qualification.yml",
+        ".github/workflows/dashboard-operations-watch.yml",
+        ".github/workflows/dashboard-release-read.yml",
+        "docs/research/web03-capital-flows.md",
+        "docs/research/web03-dashboard-producers.md",
+        "docs/research/web03-dashboard-supervision.md",
+        "docs/research/web03-operational-receipts.md",
+        "lib/dashboard/accessibility-semantics.test.ts",
+        "lib/dashboard/adapters/gld-flow-pressure.test.ts",
+        "lib/dashboard/adapters/sector-etfs.test.ts",
+        "lib/dashboard/adapters/vix-term-structure.test.ts",
+        "lib/dashboard/bundled-price-projection.test.mts",
+        "lib/dashboard/flow-operation.test.mjs",
+        "lib/dashboard/model-cron-integration.test.mjs",
+        "lib/dashboard/operation-edition.test.ts",
+        "lib/dashboard/price-participation-source.test.ts",
+        "lib/dashboard/private-operation-edition.test.mjs",
+        "lib/dashboard/shared-market-snapshot.test.mjs",
+        "lib/operations/journal.test.ts",
+        "lib/operations/supervisor-service.test.ts",
+        "lib/operations/supervisor.test.ts",
+        "scripts/dashboard-operations-watch.py",
+        "scripts/qa-dashboard-historical.py",
+        "scripts/qa-dashboard-historical/loopback.mjs",
+        "scripts/qa-dashboard-historical/public-isolation.mjs",
+        "scripts/qa-dashboard-historical/public-refs.txt",
+        "scripts/qa-dashboard-historical/sector-files.txt",
+        "scripts/qa-dashboard-historical/source-rc2-files.txt",
+        "scripts/qa-dashboard-historical/source-rc2.pack",
+        "scripts/qa-dashboard-historical/vix-files.txt",
+        "scripts/qa-dashboard-isolate.sh",
+        "scripts/qa-dashboard-release.mjs",
+        "scripts/qa-dashboard-release.test.mjs",
+        "scripts/qa-web03-browser.mjs",
+        "scripts/test-dashboard-operations-watch.py",
+        "scripts/validate-editorial.mts"
+      ],
+      "diffSha256": "65651d01b695e8dd9015e144990a6c4fdf3b0ba9d5eb15daaf8e965789d569b0"
+    }
+  },
+  "projection": "lib/dashboard/bundled-price-projection.json"
+}

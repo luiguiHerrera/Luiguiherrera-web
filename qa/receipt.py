@@ -1,0 +1,56 @@
+"""Submit small, nonfinancial admission receipts. Full browser payloads stay inside the runner."""
+import collections, hashlib, json, os, pathlib, sys
+evidence = pathlib.Path(os.environ['RUNNER_TEMP']) / 'dashboard-audit'
+views = json.loads((pathlib.Path(__file__).parent / 'views.json').read_text())['views']
+scope = {'final':views['candidate']['commit'], 'finalTree':views['candidate']['tree'], 'frozen':views['frozen']['commit']}
+engine = sys.argv[1]
+def safe_load(path):
+    if not path.is_file(): return None
+    data = path.read_bytes()
+    return json.loads(data), hashlib.sha256(data).hexdigest()
+result = {'engine':engine,'commit':scope['final'],'tree':scope['finalTree'],'base':scope['frozen'],
+          'runId':os.getenv('GITHUB_RUN_ID'),'attempt':os.getenv('GITHUB_RUN_ATTEMPT'),'checks':{}}
+parity = safe_load(evidence/(engine+'-parity.json'))
+if parity:
+    d,sha = parity
+    counts = collections.Counter()
+    for r in d.get('axeReceipts',[]):
+        for i in r.get('incomplete',[]): counts[i['rule']] += i['nodes']
+    result['checks']['parity']={'receiptSHA256':sha,'version':d.get('version'),'pages':len(d.get('receipts',[])),
+        'pageFailures':[(r.get('variant'),r.get('route')) for r in d.get('receipts',[]) if 'error' in r],
+        'transitions':len(d.get('transitions',[])),
+        'stateFailures':[(r.get('variant'),r.get('locale'),r.get('phase')) for r in d.get('transitions',[]) if 'error' in r],
+        'axePasses':sum(r.get('passCount',0) for r in d.get('axeReceipts',[])),
+        'violations':sum(len(r.get('violations',[])) for r in d.get('axeReceipts',[])),
+        'incompleteNodesByRule':dict(counts),
+        'renderedContrast':[{'port':r.get('port'),'route':r.get('path'),'scope':r.get('scope'),
+          'targets':len(r.get('contrast',[])),'measured':sum((t.get('pixels') or 0)>=2 for t in r.get('contrast',[])),
+          'failures':sum(not t.get('pass') or (t.get('pixels') or 0)<2 for t in r.get('contrast',[])),
+          'lowestRatio':min((t['ratio'] for t in r.get('contrast',[]) if t.get('ratio') is not None),default=None)} for r in d.get('axeReceipts',[])],
+        'csvSHA256':sorted({r['result']['csv'] for r in d.get('transitions',[]) if isinstance(r.get('result',{}).get('csv'),str)})}
+legacy=safe_load(evidence/(engine+'.json'))
+if legacy:
+    d,sha=legacy
+    result['checks']['existingAudit']={'receiptSHA256':sha,'version':d.get('browserVersion'),'journeys':len(d.get('reports',[])),
+      'failedSteps':[{'locale':r.get('language'),'width':r.get('width'),'steps':[err['step'] for err in r.get('errors',[])]} for r in d.get('reports',[]) if r.get('errors')],
+      'browserErrors':sum(len(r.get('pageErrors',[])) for r in d.get('reports',[])),
+      'axeViolations':sum(len(a.get('violations',[])) for r in d.get('reports',[]) for a in r.get('axe',[]))}
+web=pathlib.Path(os.environ['RUNNER_TEMP'])/'web01'
+web_oper=safe_load(web/('samples-'+engine+'.json'))
+if web_oper:
+    d,sha=web_oper
+    result['checks']['web01Browser']={'receiptSHA256':sha,'samples':len(d.get('samples',[])),'manifestSHA256':d.get('manifestFileSha256')}
+web_runtime=safe_load(web/'runtime-product.json')
+if web_runtime:
+    d,sha=web_runtime
+    result['checks']['web01Runtime']={'receiptSHA256':sha,'PASS':d.get('PASS'),'resultCount':len(d.get('results',[]))}
+log=pathlib.Path(os.environ['RUNNER_TEMP'])/'private-browser.log'
+if log.is_file():
+    text=log.read_text(errors='replace')
+    patterns=['Operation not permitted','command not found','ENOENT','EACCES','ECONNREFUSED','Target page, context or browser has been closed','TimeoutError','AssertionError','npm error','Invalid hook call','MODULE_NOT_FOUND','ERR_MODULE_NOT_FOUND','Failed to compile','ENOSPC','Killed','Connection reset','Segmentation fault','Playwright Host validation warning']
+    result['diagnostics']={k:text.count(k) for k in patterns if k in text}
+    result['privateLogSHA256']=hashlib.sha256(log.read_bytes()).hexdigest()
+dest = pathlib.Path(os.environ['RUNNER_TEMP'])/'public-qa'
+dest.mkdir(exist_ok=True)
+(dest/(engine+'.json')).write_text(json.dumps(result,indent=2)+'\n')
+print('QA_RECEIPT '+json.dumps(result,sort_keys=True,separators=(',',':')))

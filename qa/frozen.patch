@@ -1,0 +1,565 @@
+diff --git a/components/dashboard/FinancialEnvironmentCard.tsx b/components/dashboard/FinancialEnvironmentCard.tsx
+index e283c31c..552859be 100644
+--- a/components/dashboard/FinancialEnvironmentCard.tsx
++++ b/components/dashboard/FinancialEnvironmentCard.tsx
+@@ -144,4 +144,5 @@ export default function FinancialEnvironmentCard({ snapshot, locale = "es" }: {
+     <header className={styles.heading}><div><p className={styles.eyebrow}>{copy.subtitle}</p><DashboardModuleHeading headingLevel="h2"><span id={`${id}-title`}>{copy.title}</span></DashboardModuleHeading></div><a className={styles.sourceMark} href={SOURCE} target="_blank" rel="noreferrer">Office of Financial Research<span aria-hidden="true"> ↗</span></a></header>
+     {snapshot?.refreshStatus === "retained" ? <p className={styles.refreshNotice} role="status">{copy.retained}</p> : null}
++    {snapshot?.observationStatus === "pending" || snapshot?.observationStatus === "delayed" ? <p className={styles.refreshNotice} role="status">{copy[snapshot.observationStatus]}</p> : null}
+     <div className={styles.overview}>
+       <div className={styles.overviewItem}><div className={styles.metricLabel}><h3>{copy.observed}</h3><MetricHelp label={copy.observed} text={copy.observedHelp} locale={locale} /></div><p className={styles.mainValue}>{number(summary?.latest?.fsi, locale, digits)}</p><p className={styles.reading}>{copy.average[state]}</p><p className={styles.date}>{copy.date}: <time dateTime={summary?.latest?.date}>{date(summary?.latest?.date, locale)}</time></p></div>
+diff --git a/components/dashboard/McClellanPreviewModule.tsx b/components/dashboard/McClellanPreviewModule.tsx
+index a30e7aa8..c9a1cee2 100644
+--- a/components/dashboard/McClellanPreviewModule.tsx
++++ b/components/dashboard/McClellanPreviewModule.tsx
+@@ -105,4 +105,5 @@ export function McClellanPreviewModule({ data, localPreview = false, locale = "e
+         <h3 className={dashboardModuleTitleClassName}>{t("Amplitud interna del ")}<span className={styles.indexName}>S&amp;P 500</span></h3>
+         <p>{t("El oscilador sigue el impulso de la participación; el índice de suma, su trayectoria de fondo.")}</p>
++        {data.retained && <p className={styles.snapshotNote} role="status">{locale === "en" ? "The latest update could not be verified. The last validated close is shown." : "La última actualización no pudo verificarse. Se muestra el último cierre validado."}</p>}
+         <p className={styles.snapshotNote}>{t("Datos reales · ")}<span>{data.stale ? t("Actualización pendiente · Corte disponible") : t("Último cierre utilizado")}: </span><time dateTime={data.cutoffDate}>{dateLabel(data.cutoffDate, true)}</time>{localPreview ? t(" · Vista previa local") : ""}</p>
+       </div>
+diff --git a/components/home/HomeDashboardPreview.tsx b/components/home/HomeDashboardPreview.tsx
+index 509ebf06..cd884a90 100644
+--- a/components/home/HomeDashboardPreview.tsx
++++ b/components/home/HomeDashboardPreview.tsx
+@@ -168,4 +168,9 @@ export function HomeDashboardPreview({
+   const financial = financialEnvironment && financialEnvironment.refreshStatus !== "unavailable"
+     ? buildOfrFsiSummary(financialEnvironment.dataset) : null;
++  const ofrNotices = [
++    financialEnvironment?.refreshStatus === "retained" ? t.retained : null,
++    financialEnvironment?.observationStatus === "pending" ? t.pending : null,
++    financialEnvironment?.observationStatus === "delayed" ? t.delayed : null,
++  ].filter(Boolean);
+   const ofr = ofrFsiCopy[locale];
+   const indexValue = financial?.latest?.fsi;
+@@ -240,5 +245,5 @@ export function HomeDashboardPreview({
+                 <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                   {indexAvailable ? <SourceDate value={financial?.latest?.date} locale={locale} /> : null}
+-                  <p className="text-[11px] text-muted">{financialEnvironment?.refreshStatus === "retained" ? t.retained : t.source}</p>
++                  <p className="text-[11px] text-muted">{ofrNotices.join(" · ") || t.source}</p>
+                 </div>
+               </div>
+diff --git a/lib/dashboard/capital-flow-operation.ts b/lib/dashboard/capital-flow-operation.ts
+index e0ffa584..4cd45a98 100644
+--- a/lib/dashboard/capital-flow-operation.ts
++++ b/lib/dashboard/capital-flow-operation.ts
+@@ -1,4 +1,3 @@
+-import {createHash} from 'node:crypto';
+-import {flowIds} from '../operations/receipts.ts';
++import {flowEvidenceHash, flowIds} from '../operations/receipts.ts';
+ import type {FlowId, OperationalOutcome, OutcomeFacts} from '../operations/receipts';
+ 
+@@ -31,7 +30,7 @@ export async function collectFlowOutcomes(
+   const healthy = items.every(item => item.status === 'PUBLISHED' || item.status === 'UNCHANGED');
+   const didPublish = attempted.some(item => item.stages?.published === true);
+-  const status = healthy ? (didPublish ? 'PUBLISHED' : 'UNCHANGED') : statuses.size === 1 ? items[0].status :
+-    items.every(item => item.status === 'PENDING_SOURCE' || item.status === 'UNCHANGED' || (!fresh.has(item.id) && item.status === 'PUBLISHED'))
+-      ? 'PENDING_SOURCE' : 'PARTIAL';
++  const failed = items.filter(item => !['PUBLISHED','UNCHANGED','PENDING_SOURCE'].includes(item.status));
++  const status = healthy ? (didPublish ? 'PUBLISHED' : 'UNCHANGED') :
++    !failed.length ? 'PENDING_SOURCE' : statuses.size === 1 ? items[0].status : 'PARTIAL';
+   const stages = {
+     sourceChecked:attempted.every(item => item.stages?.sourceChecked === true),
+@@ -46,7 +45,6 @@ export async function collectFlowOutcomes(
+   const effectiveDate = commonFloor(items.map(item => item.effectiveDate));
+   const previousDate = commonFloor(items.map(item => fresh.has(item.id) ? item.previousDate : item.effectiveDate));
+-  const dataHash = items.every(item => item.dataHash)
+-    ? createHash('sha256').update(JSON.stringify(items.map(item => [item.id,item.effectiveDate,item.dataHash]))).digest('hex') : null;
++  const dataHash = flowEvidenceHash(items);
+   return {status:status === 'RETAINED' && !effectiveDate ? 'PARTIAL' : status, previousDate, effectiveDate, dataHash, stages, items,
+-    error:healthy || status === 'PENDING_SOURCE' ? null : items.find(item => item.error)?.error ?? 'PARTIAL_SOURCE'};
++    error:failed.length ? failed.find(item => item.error)?.error ?? 'PARTIAL_SOURCE' : null};
+ }
+diff --git a/lib/dashboard/get-historical-risk.ts b/lib/dashboard/get-historical-risk.ts
+index 39e008cf..36908208 100644
+--- a/lib/dashboard/get-historical-risk.ts
++++ b/lib/dashboard/get-historical-risk.ts
+@@ -34,5 +34,7 @@ export async function getHistoricalRiskMetrics(): Promise<HistoricalRiskMetrics>
+     if (published) {
+       const {latestRiskSession} = await import("./risk-history-source");
+-      return {...published.value, publicationHash:published.hash, updateStatus:!published.retained && published.date === latestRiskSession() ? "current" : "retained"};
++      const {publishedOperationState} = await import("./public-operation-status");
++      const state = await publishedOperationState("historical-risk", published.date, published.hash);
++      return {...published.value, publicationHash:published.hash, updateStatus:state === "verified" && !published.retained && published.date === latestRiskSession() ? "current" : "retained"};
+     }
+   }
+diff --git a/lib/dashboard/get-mcclellan-data.ts b/lib/dashboard/get-mcclellan-data.ts
+index 6d6920a6..09081bb7 100644
+--- a/lib/dashboard/get-mcclellan-data.ts
++++ b/lib/dashboard/get-mcclellan-data.ts
+@@ -29,9 +29,11 @@ export async function getMcClellanData() {
+       const {legacySlot} = await import("./legacy-operation-slot");
+       const previous = await legacySlot<Awaited<ReturnType<typeof fetchMcClellanSource>>>([MCCLELLAN_CACHE_TAG,"closed-sessions"],MCCLELLAN_CACHE_TAG).catch(() => null);
+-      return previous ? buildMcClellanData(previous) : null;
++      return previous ? {...buildMcClellanData(previous), retained:true} : null;
+     }
+     if (published) {
+       const {latestRiskSession} = await import("./risk-history-source");
+-      return {...published.value, publicationHash:published.hash, stale:published.date < latestRiskSession()};
++      const {publishedOperationState} = await import("./public-operation-status");
++      const state = await publishedOperationState("mcclellan", published.date, published.hash);
++      return {...published.value, retained:!!published.retained || state !== "verified", publicationHash:published.hash, stale:published.date < latestRiskSession()};
+     }
+   }
+diff --git a/lib/dashboard/get-ofr-fsi-data.ts b/lib/dashboard/get-ofr-fsi-data.ts
+index 58f920e0..5e9e37d1 100644
+--- a/lib/dashboard/get-ofr-fsi-data.ts
++++ b/lib/dashboard/get-ofr-fsi-data.ts
+@@ -18,11 +18,21 @@ export async function getOfrFsiData(): Promise<OfrFsiSnapshot> {
+   if (process.env.VERCEL_ENV === "production") {
+     const {getPublishedModel} = await import("./private-operation-edition");
++    const {ofrObservationStatus} = await import("./operations-targets");
++    const asOf = new Date().toISOString();
+     const published = await getPublishedModel("ofr-fsi");
+     if (!published || published === "unavailable") {
+       const { legacySlot } = await import("./legacy-operation-slot");
+       const previous = await legacySlot<OfrFsiSnapshot>([OFR_FSI_CACHE_TAG,"full-history"],OFR_FSI_CACHE_TAG).catch(() => null);
+-      return {...(previous ?? ofrSeed), refreshStatus:"retained",lastRefreshError:"Hosted publication could not be verified"};
++      const snapshot = previous ?? ofrSeed;
++      const cut = snapshot.dataset.observations.filter(point => point.fsi !== null).at(-1)?.date;
++      return {...snapshot, observationStatus:cut && ofrObservationStatus(cut, asOf) || undefined, refreshStatus:"retained",lastRefreshError:"Hosted publication could not be verified"};
+     }
+-    if (published) return published.retained ? {...published.value,refreshStatus:"retained",lastRefreshError:"Hosted publication could not be verified"} : published.value;
++    const {publishedOperationState} = await import("./public-operation-status");
++    const state = await publishedOperationState("ofr-fsi", published.date, published.hash);
++    const observationStatus = ofrObservationStatus(published.date, asOf);
++    if (published.retained || state === "retained" || state === "unverified") {
++      return {...published.value, observationStatus, refreshStatus:"retained", lastRefreshError:"Latest update could not be verified"};
++    }
++    return {...published.value, observationStatus, refreshStatus:observationStatus};
+   }
+   return getLegacyOfrFsi();
+diff --git a/lib/dashboard/mcclellan-preview-types.ts b/lib/dashboard/mcclellan-preview-types.ts
+index dd64467d..263eb162 100644
+--- a/lib/dashboard/mcclellan-preview-types.ts
++++ b/lib/dashboard/mcclellan-preview-types.ts
+@@ -20,4 +20,5 @@ export type McClellanPreviewData = {
+   excludedDates: string[];
+   stale: boolean;
++  retained?: boolean;
+ };
+ 
+diff --git a/lib/dashboard/ofr-fsi-copy.ts b/lib/dashboard/ofr-fsi-copy.ts
+index 67b83333..25f79ae6 100644
+--- a/lib/dashboard/ofr-fsi-copy.ts
++++ b/lib/dashboard/ofr-fsi-copy.ts
+@@ -39,5 +39,6 @@ export const ofrFsiCopy = {
+     focusNote: "Mayores contribuciones positivas al nivel observado.", noPositive: "Ninguna categoría aporta positivamente al nivel observado.",
+     noFocus: "No hay cobertura suficiente para identificar las contribuciones positivas.", partialFocus: "Cobertura parcial: falta al menos una categoría.",
+-    open: "Ver contribuciones y datos", close: "Cerrar contribuciones y datos", retained: "No se pudo actualizar la fuente. Se conserva el último conjunto válido y su fecha original.",
++    open: "Ver contribuciones y datos", close: "Cerrar contribuciones y datos", retained: "La última actualización no pudo verificarse. Se conserva el corte indicado.",
++    pending: "La siguiente observación sigue dentro del plazo habitual de publicación.", delayed: "El corte disponible supera el desfase habitual de publicación.",
+     unavailable: "No disponible", noData: "El conjunto oficial no está disponible. No se ha calculado un índice alternativo.",
+     lag: "La OFR publica con un desfase de dos días hábiles.", dimension: "Descomposición", categories: "Por categoría", regions: "Por región",
+@@ -71,5 +72,6 @@ export const ofrFsiCopy = {
+     focusNote: "Largest positive contributions to the observed level.", noPositive: "No category contributes positively to the observed level.",
+     noFocus: "Insufficient coverage to identify positive contributions.", partialFocus: "Partial coverage: at least one category is missing.",
+-    open: "View contributions and data", close: "Close contributions and data", retained: "The source could not be refreshed. The last valid dataset and its original observation date are retained.",
++    open: "View contributions and data", close: "Close contributions and data", retained: "The latest update could not be verified. The dated observation shown here has been retained.",
++    pending: "The next observation is still within the usual publication window.", delayed: "The available observation is older than the usual publication lag.",
+     unavailable: "Unavailable", noData: "The official dataset is unavailable. No alternative index has been calculated.",
+     lag: "The OFR publishes with a two-business-day lag.", dimension: "Decomposition", categories: "By category", regions: "By region",
+diff --git a/lib/dashboard/ofr-fsi.ts b/lib/dashboard/ofr-fsi.ts
+index 74360c33..c4320a19 100644
+--- a/lib/dashboard/ofr-fsi.ts
++++ b/lib/dashboard/ofr-fsi.ts
+@@ -22,5 +22,6 @@ export interface OfrFsiSnapshot {
+   retrievedAt: string;
+   sourceHash: string;
+-  refreshStatus: "current" | "retained" | "unavailable";
++  observationStatus?: "current" | "pending" | "delayed";
++  refreshStatus: "current" | "retained" | "unavailable" | "pending" | "delayed";
+   lastRefreshError?: string;
+   changes?: { previousHash: string; added: number; revised: number; redated: number };
+diff --git a/lib/dashboard/operation-edition.ts b/lib/dashboard/operation-edition.ts
+index 52ab0fc3..0c278dcc 100644
+--- a/lib/dashboard/operation-edition.ts
++++ b/lib/dashboard/operation-edition.ts
+@@ -87,5 +87,5 @@ export async function publishEdition<T>(store: EditionStore<T>, options: {
+     let latest;
+     try { latest = await store.read(); } catch { latest = null; }
+-    stages.readBack = Boolean(latest);
++    stages.readBack = !!latest && latest.etag === stored.etag;
+     if (!latest || latest.etag !== stored.etag) return {...facts(latest?.edition ?? prior),status:"VERIFICATION_FAILED",error:latest ? "CONFLICT" : "STORAGE"};
+     return {...facts(latest.edition), status:inWindow ? "PENDING_SOURCE" : "UNCHANGED", error:inWindow ? "NOT_DUE" : null};
+@@ -100,5 +100,6 @@ export async function publishEdition<T>(store: EditionStore<T>, options: {
+   stages.readBack = Boolean(read);
+   if (!read) return {...facts(prior), status:"VERIFICATION_FAILED", error:"STORAGE"};
+-  if (read.edition.hash !== candidate.hash || read.edition.date !== candidate.date) {
++  if (read.edition.hash !== candidate.hash || read.edition.date !== candidate.date || read.edition.revision !== candidate.revision) {
++    stages.readBack = false;
+     return {...facts(read.edition),status:read.edition.hash === prior?.hash ? "RETAINED" : "VERIFICATION_FAILED",error:acknowledged ? "READER" : (read.edition.hash === prior?.hash ? "STORAGE" : "CONFLICT")};
+   }
+diff --git a/lib/dashboard/operations-targets.ts b/lib/dashboard/operations-targets.ts
+index 479b51ad..1a7172a3 100644
+--- a/lib/dashboard/operations-targets.ts
++++ b/lib/dashboard/operations-targets.ts
+@@ -28,2 +28,7 @@ export function ofrWithinReleaseWindow(cut: string, asOf: string) {
+   return cut >= previousBusinessDay(day);
+ }
++
++export function ofrObservationStatus(cut: string, asOf = new Date().toISOString()) {
++  if (cut >= expectedOfrObservation(asOf)) return 'current';
++  return ofrWithinReleaseWindow(cut, asOf) ? 'pending' : 'delayed';
++}
+diff --git a/lib/dashboard/private-operation-edition.ts b/lib/dashboard/private-operation-edition.ts
+index ac4cd575..44be3b48 100644
+--- a/lib/dashboard/private-operation-edition.ts
++++ b/lib/dashboard/private-operation-edition.ts
+@@ -64,5 +64,5 @@ export async function getPublishedModel<K extends PublicationId>(id: K): Promise
+   const known = deployment && memory?.deployment === deployment ? memory.edition as Edition<ModelPublications[K]> : null;
+   const read = unstable_cache(hostedCacheLoader(async () => (await productionEditionStore(id).read())?.edition ?? null),
+-    [editionTag(id)], {revalidate:300,tags:[editionTag(id)]});
++    [editionTag(id)], {revalidate:86400,tags:[editionTag(id)]});
+   try {
+     const current = await read();
+diff --git a/lib/dashboard/private-sector-publication.ts b/lib/dashboard/private-sector-publication.ts
+index c76f6262..5c95fd98 100644
+--- a/lib/dashboard/private-sector-publication.ts
++++ b/lib/dashboard/private-sector-publication.ts
+@@ -35,5 +35,27 @@ export function createPrivateSectorStore(environment:'production'|'preview', tra
+ export function createPrivateSectorPublication(options:Omit<Parameters<typeof createSectorReadView>[0],'store'|'cache'>){
+   const environment=process.env.VERCEL_ENV==='production'?'production':'preview';
+-  return createSectorReadView({...options,store:createPrivateSectorStore(environment),
++  const store = createPrivateSectorStore(environment);
++  const readStore = environment === 'production' ? {...store, read:async () => {
++    const {unstable_cache} = await import('next/cache.js');
++    const {operationStatusTag} = await import('../operations/status-tag.ts');
++    return unstable_cache(store.read.bind(store), ['sector-public-archive-v1'],
++      {revalidate:86400,tags:[operationStatusTag('sector-models')]})();
++  }} : store;
++  const read = createSectorReadView({...options,store:readStore,
+     cache:getCache({namespace:`dashboard-sectors-${environment}-v1`})});
++
++  return async () => {
++    const snapshot = await read();
++    const model = snapshot.quantRisk;
++    if (environment !== 'production' || model.refreshStatus !== 'current' || !model.sectorPublicationHash) return snapshot;
++    const {publishedOperationState} = await import('./public-operation-status');
++    const {sectorObservationDate} = await import('./adapters/sector-data-core.ts');
++    const date = sectorObservationDate(model.lastUpdated);
++    const state = date && await publishedOperationState('sector-models', date, model.sectorPublicationHash);
++    if (state === 'verified' || state === 'pending') return snapshot;
++    const held = {dataStatus:'delayed' as const, refreshStatus:'retained' as const,
++      lastRefreshError:'Latest scheduled check could not be verified'};
++    return {...snapshot, module:{...snapshot.module,...held}, quantRisk:{...model,...held},
++      rotation:snapshot.rotation && {...snapshot.rotation,...held}};
++  };
+ }
+diff --git a/lib/dashboard/public-operation-status.ts b/lib/dashboard/public-operation-status.ts
+new file mode 100644
+index 00000000..36f4ac42
+--- /dev/null
++++ b/lib/dashboard/public-operation-status.ts
+@@ -0,0 +1,57 @@
++import 'server-only';
++import {unstable_cache} from 'next/cache';
++import {readHostedJournal} from '../operations/hosted';
++import type {FlowId, OperationReceipt, ProcessId} from '../operations/receipts';
++import {operationStatusTag} from '../operations/status-tag';
++import {hostedCacheLoader} from './hosted-cache-loader';
++
++type Facts = Pick<OperationReceipt, 'status' | 'effectiveDate' | 'dataHash'>;
++const facts = ({status,effectiveDate,dataHash}: Facts): Facts => ({status,effectiveDate,dataHash});
++
++// Cache one small projection per process for both locales and all flow vehicles.
++// Producers expire the tag after the final journal write, including failed attempts.
++async function loadStatus(id: ProcessId) {
++  const tag = operationStatusTag(id);
++  const read = unstable_cache(hostedCacheLoader(async () => {
++    const journal = await readHostedJournal(id);
++    const latest = journal?.recent.at(-1);
++    if (!latest) return null;
++    return {
++      latest: facts(latest),
++      items: latest.items?.map(item => ({id:item.id,...facts(item)})),
++      incident: !!journal?.openIncident,
++      affected: journal?.openIncident?.items?.filter(item =>
++        !['PUBLISHED','UNCHANGED','PENDING_SOURCE'].includes(item.status)).map(item => item.id) ?? [],
++      incidentTarget: journal?.openIncident?.targetSession ?? null,
++      unverifiableRun: latest.status === 'VERIFICATION_FAILED' && !latest.items?.some(item => item.status === 'VERIFICATION_FAILED'),
++    };
++  }), [tag], {tags:[tag], revalidate:86400});
++  try { return await read(); }
++  catch (error) {
++    if (error instanceof Error && 'digest' in error) throw error;
++    return null;
++  }
++}
++
++// API route handlers and server rendering can request five vehicles in parallel.
++// Share only the pending read here; Next owns the cross-request retention.
++const inFlight = new Map<ProcessId, ReturnType<typeof loadStatus>>();
++function readStatus(id: ProcessId) {
++  const running = inFlight.get(id);
++  if (running) return running;
++  const reading = loadStatus(id).finally(() => inFlight.delete(id));
++  inFlight.set(id, reading);
++  return reading;
++}
++
++export async function publishedOperationState(id: ProcessId, date: string, hash: string, asset?: FlowId) {
++  const projection = await readStatus(id);
++  const observed = asset ? projection?.items?.find(i => i.id === asset) : projection?.latest;
++  if (!observed || observed.effectiveDate !== date || observed.dataHash !== hash) return 'unverified';
++  if (projection?.unverifiableRun || !asset && projection?.incident) return 'retained';
++  if (asset && projection?.affected.includes(asset) &&
++      (observed.status === 'PENDING_SOURCE' || !projection.incidentTarget || date < projection.incidentTarget)) return 'retained';
++  if (observed.status === 'PUBLISHED' || observed.status === 'UNCHANGED') return 'verified';
++  if (observed.status === 'PENDING_SOURCE') return 'pending';
++  return 'retained';
++}
+diff --git a/lib/dashboard/published-flow-reader.ts b/lib/dashboard/published-flow-reader.ts
+index b0c5aaaf..5379404e 100644
+--- a/lib/dashboard/published-flow-reader.ts
++++ b/lib/dashboard/published-flow-reader.ts
+@@ -1,3 +1,4 @@
+ import 'server-only';
++import {operationStatusTag} from '../operations/status-tag';
+ import {unstable_cache} from 'next/cache';
+ import snapshots from './capital-flows-published.json';
+@@ -14,4 +15,13 @@ const read = makeFlowEditionReader(privateFlowStore, async id => {
+   return rollingFlowFallback(id);
+ });
+-export const readPublishedFlow = unstable_cache(read,['dashboard-readonly-flow-edition-v1'],
+-  {revalidate:3600,tags:[CAPITAL_FLOWS_CACHE_TAG]});
++const readEdition = unstable_cache(read,['dashboard-readonly-flow-edition-v1'],
++  {revalidate:86400,tags:[CAPITAL_FLOWS_CACHE_TAG,operationStatusTag("capital-flows")]});
++
++export async function readPublishedFlow(id: CapitalFlowAssetPreview['id']) {
++  const model = await readEdition(id);
++  if (!model.cutoffDate || !model.sourceHash || model.lastRefreshError) return model;
++  const {publishedOperationState} = await import('./public-operation-status');
++  const state = await publishedOperationState('capital-flows', model.cutoffDate, model.sourceHash, id);
++  return state === 'verified' || state === 'pending' ? model
++    : {...model, lastRefreshError:'Latest scheduled check could not be verified'};
++}
+diff --git a/lib/operations/hosted.ts b/lib/operations/hosted.ts
+index f4908a3c..ce4bd068 100644
+--- a/lib/operations/hosted.ts
++++ b/lib/operations/hosted.ts
+@@ -1,2 +1,4 @@
++import {revalidateTag} from 'next/cache.js';
++import {operationStatusTag} from './status-tag.ts';
+ import {createHash, timingSafeEqual} from 'node:crypto';
+ import {BlobError, BlobPreconditionFailedError, get, put} from '@vercel/blob';
+@@ -84,5 +86,7 @@ export async function executeHostedProcess(id:ProcessId,targetSession:string|nul
+     schedulerClaim:request.headers.get('user-agent')==='vercel-cron/1.0'};
+   if(authorizeProductionCron(request)) return unverified(makeInitialReceipt(options),'AUTHORIZATION',new Date());
+-  return runOperationalProcess({...options,store},work);
++  const result = await runOperationalProcess({...options,store},work);
++  expirePublicStatus(result);
++  return result;
+ }
+ export async function runHostedProcess(id:ProcessId,targetSession:string|null,request:Request,work:Work):Promise<Response> {
+@@ -104,7 +108,18 @@ export async function recoverHostedFlows(request:Request, work:FlowRecoveryWork)
+   try {
+     const first=(await readHostedJournal('capital-flows'))?.recent.find(r=>r.scheduledDate===day);
+-    return first ? await recoverOperationalFlows({...options,store},first.runId,work) : null;
++    const result = first ? await recoverOperationalFlows({...options,store},first.runId,work) : null;
++    if (result) expirePublicStatus(result);
++    return result;
+   } catch (e) {
+     return unverified(makeInitialReceipt(options),e instanceof JournalIntegrityError?'INTEGRITY':'STORAGE',now);
+   }
+ }
++
++function expirePublicStatus(result: RunResult) {
++  if (result.duplicate) return;
++  try { revalidateTag(operationStatusTag(result.process), {expire:0}); }
++  catch {
++    // The durable receipt already exists. Cache delivery is verified separately by the supervisor.
++    console.warn('[dashboard:operations] Public status cache invalidation failed', {process:result.process});
++  }
++}
+diff --git a/lib/operations/journal.ts b/lib/operations/journal.ts
+index 5f8ba2fe..eaba8c19 100644
+--- a/lib/operations/journal.ts
++++ b/lib/operations/journal.ts
+@@ -9,4 +9,16 @@ const maxCasAttempts = 4;
+ const retryable = new Set<OperationError>(['TIMEOUT','TRANSPORT','STORAGE','INTERRUPTED','CONFLICT','READER']);
+ const healthy = (s: OperationReceipt['status']) => s === 'PUBLISHED' || s === 'UNCHANGED';
++function incident(r:OperationReceipt) {
++  return !healthy(r.status) && r.status !== 'PENDING_SOURCE' && r.status !== 'RUNNING';
++}
++// Both receipts must already have passed the financial evidence contract.
++// Public language parity is assessed independently by the supervisor.
++function recovers(opened:OperationReceipt, later:OperationReceipt):boolean {
++  return incident(opened) && healthy(later.status) && !!later.effectiveDate &&
++    later.runId !== opened.runId && !!opened.finishedAt && later.startedAt >= opened.finishedAt &&
++    (!opened.schedulerClaim || later.schedulerClaim) &&
++    [opened.effectiveDate, opened.targetSession, later.targetSession].every(
++      floor => !floor || later.effectiveDate! >= floor);
++}
+ export class JournalIntegrityError extends Error {}
+ function storageError(error:unknown):OperationError {
+@@ -67,5 +79,5 @@ export function isOperationJournal(value: unknown, process: ProcessId): value is
+       !!r.stages && Object.entries(blankStages()).every(([k]) => r.stages[k as keyof typeof r.stages]===null);
+     if (!r.finishedAt || !finiteInstant(r.finishedAt) || Date.parse(r.finishedAt)<Date.parse(r.startedAt)) return false;
+-    try { recordedOutcome({...r, status:r.status}, process); return true; } catch { return false; }
++    try { recordedOutcome({...r, status:r.status}, process, r.retriedItems); return true; } catch { return false; }
+   }
+   return onlyKnown(j,['version','process','recent','lastPublished','lastVerified','openIncident','recoveries']) && j.version === 1 && j.process === process && Array.isArray(j.recent) && j.recent.length <= maxRecent &&
+@@ -74,7 +86,7 @@ export function isOperationJournal(value: unknown, process: ProcessId): value is
+     (j.lastPublished===null || valid(j.lastPublished) && j.lastPublished.status==='PUBLISHED') &&
+     (j.lastVerified===null || valid(j.lastVerified) && healthy(j.lastVerified.status)) &&
+-    (j.openIncident===null || valid(j.openIncident) && !healthy(j.openIncident.status) && !['PENDING_SOURCE','RUNNING'].includes(j.openIncident.status)) &&
++    (j.openIncident===null || valid(j.openIncident) && incident(j.openIncident)) &&
+     Array.isArray(j.recoveries) && j.recoveries.length <= maxRecoveries &&
+-    j.recoveries.every(x => onlyKnown(x,['opened','recovered']) && valid(x.opened) && valid(x.recovered) && healthy(x.recovered.status));
++    j.recoveries.every(x => onlyKnown(x,['opened','recovered']) && valid(x.opened) && valid(x.recovered) && recovers(x.opened,x.recovered));
+ }
+ function remember(journal:OperationJournal, result:OperationReceipt): OperationJournal {
+@@ -88,6 +100,8 @@ function remember(journal:OperationJournal, result:OperationReceipt): OperationJ
+   if (healthy(result.status)) {
+     next.lastVerified=result;
+-    if (next.openIncident) next.recoveries=[...journal.recoveries,{opened:next.openIncident,recovered:result}].slice(-maxRecoveries);
+-    next.openIncident=null;
++    if (next.openIncident && recovers(next.openIncident,result)) {
++      next.recoveries=[...journal.recoveries,{opened:next.openIncident,recovered:result}].slice(-maxRecoveries);
++      next.openIncident=null;
++    }
+   } else if (!next.openIncident) next.openIncident=result;
+   return next;
+@@ -189,5 +203,15 @@ async function performOperation(options:RunOptions, work:Work|null, recovery?:Re
+       ? await recovery.work(started, previous!, [...started.retriedItems!])
+       : await work!(started);
+-    try {facts=recordedOutcome(value,process);}
++    try {
++      facts=recordedOutcome(value,process,started.retriedItems);
++      if (previous?.items && facts.items && started.retriedItems) {
++        const {items:original}=recordedOutcome({status:'PARTIAL',items:previous.items},process);
++        for (const before of original!) {
++          if (started.retriedItems.includes(before.id)) continue;
++          const after=facts.items.find(item=>item.id===before.id);
++          if (JSON.stringify(before)!==JSON.stringify(after)) throw new Error('Unattempted flow evidence changed');
++        }
++      }
++    }
+     catch {facts=recordedOutcome({status:'VERIFICATION_FAILED',error:'INTEGRITY'},process);}
+   } catch {
+diff --git a/lib/operations/receipts.ts b/lib/operations/receipts.ts
+index 5409cde7..2fb56ec1 100644
+--- a/lib/operations/receipts.ts
++++ b/lib/operations/receipts.ts
+@@ -1,2 +1,4 @@
++import {createHash} from 'node:crypto';
++
+ /** Operational evidence for dashboard producers. The underlying financial publication remains authoritative. */
+ export const operationProcesses = ['ofr-fsi', 'mcclellan', 'capital-flows', 'historical-risk', 'sector-models'] as const;
+@@ -27,4 +29,11 @@ export interface OperationalOutcome extends OutcomeFacts {
+   items?: Array<OutcomeFacts & { id: FlowId }>;
+ }
++/** Canonical vehicle order, independent of the order in a selective attempt. */
++export function flowEvidenceHash(items: readonly (OutcomeFacts & {id:FlowId})[]): string | null {
++  const members = flowIds.map(id => items.find(item => item.id === id));
++  if (!members.every(item => item?.dataHash && item.effectiveDate)) return null;
++  const evidence = members.map(item => [item!.id,item!.effectiveDate,item!.dataHash]);
++  return createHash('sha256').update(JSON.stringify(evidence)).digest('hex');
++}
+ interface RecordedFacts extends Required<Omit<OutcomeFacts, 'status' | 'stages'>> {
+   stages: OperationStages;
+@@ -91,9 +100,9 @@ function recordFacts(v: OutcomeFacts) {
+   }
+   if (v.status === 'PUBLISHED' && (!v.effectiveDate || !v.dataHash || v.error ||
+-      !(['sourceChecked','acquired','validated','persisted','published'] as const).every(k => stages[k] === true))) {
++      !stageNames.every(k => stages[k] === true))) {
+     throw new Error('Publication is not evidenced');
+   }
+-  if (v.status === 'UNCHANGED' && (stages.sourceChecked !== true || stages.validated !== true || !v.effectiveDate ||
+-      v.error || stages.published === true)) throw new Error('Unchanged source not evidenced');
++  if (v.status === 'UNCHANGED' && (!v.effectiveDate || !v.dataHash || v.error || stages.sourceChecked !== true ||
++      stages.validated !== true || stages.readBack !== true || stages.published !== false)) throw new Error('Unchanged source not evidenced');
+   if (v.status === 'RETAINED' && !v.effectiveDate) throw new Error('Retained cut missing');
+   return {status:v.status, previousDate:v.previousDate ?? null, effectiveDate:v.effectiveDate ?? null,
+@@ -101,6 +110,9 @@ function recordFacts(v: OutcomeFacts) {
+ }
+ /** Copy only enumerated fields. No provider URLs, authorization headers, exception strings or user-agent values. */
+-export function recordedOutcome(v: OperationalOutcome, process: ProcessId): RecordedFacts & {status:FinalStatus; items?:OperationReceipt['items']} {
++export function recordedOutcome(v: OperationalOutcome, process: ProcessId, retriedItems?: readonly FlowId[]): RecordedFacts & {status:FinalStatus; items?:OperationReceipt['items']} {
+   const facts = recordFacts(v);
++  const flowSuccess = process === 'capital-flows' && (v.status === 'PUBLISHED' || v.status === 'UNCHANGED');
++  const flowPending = process === 'capital-flows' && v.status === 'PENDING_SOURCE';
++  if ((flowSuccess || flowPending) && v.items?.length !== flowIds.length) throw new Error('Flow set is incomplete');
+   if (!v.items) return facts;
+   if (process !== 'capital-flows' || !Array.isArray(v.items) || v.items.length > flowIds.length
+@@ -108,5 +120,18 @@ export function recordedOutcome(v: OperationalOutcome, process: ProcessId): Reco
+     throw new Error('Invalid flow evidence');
+   }
+-  return {...facts, items:v.items.map(x => ({ id:x.id, ...recordFacts(x) }))};
++  const items = v.items.map(x => ({ id:x.id, ...recordFacts(x) }));
++  if (flowPending && (facts.error && facts.error !== 'NOT_DUE' ||
++      !items.some(item => item.status === 'PENDING_SOURCE') ||
++      items.some(item => !['PUBLISHED','UNCHANGED','PENDING_SOURCE'].includes(item.status) ||
++        item.status === 'PENDING_SOURCE' && item.error && item.error !== 'NOT_DUE'))) {
++    throw new Error('Pending aggregate contradicts individual evidence');
++  }
++  const freshPublication = items.some(item => item.status === 'PUBLISHED' && (!retriedItems || retriedItems.includes(item.id)));
++  if (flowSuccess && (!items.every(item => item.status === 'PUBLISHED' || item.status === 'UNCHANGED') ||
++      (v.status === 'PUBLISHED') !== freshPublication ||
++      facts.effectiveDate !== items.map(item => item.effectiveDate!).sort()[0] || facts.dataHash !== flowEvidenceHash(items))) {
++    throw new Error('Successful flow aggregate contradicts individual evidence');
++  }
++  return {...facts, items};
+ }
+ // Minutes of the existing Vercel cron expressions, UTC. Sector models run within the risk slot.
+diff --git a/lib/operations/status-tag.ts b/lib/operations/status-tag.ts
+new file mode 100644
+index 00000000..89dae58a
+--- /dev/null
++++ b/lib/operations/status-tag.ts
+@@ -0,0 +1,3 @@
++import type {ProcessId} from './receipts.ts';
++
++export const operationStatusTag = (id: ProcessId) => 'dashboard-public-operation-status-v1-' + id;
+diff --git a/lib/operations/supervisor.ts b/lib/operations/supervisor.ts
+index 4e9dc9a3..63c857e7 100644
+--- a/lib/operations/supervisor.ts
++++ b/lib/operations/supervisor.ts
+@@ -3,5 +3,5 @@ import { isClosed } from '../research/mcclellan-core.mjs';
+ import { expectedEthFlowSession } from '../dashboard/eth-capital-flows-source.mjs';
+ import { btcFlowRefreshStatus, overnightFlowAvailability } from '../dashboard/capital-flows-source.mjs';
+-import { scheduledDateFor, type ProcessId, type OperationJournal, type OperationStatus } from './receipts.ts';
++import { scheduledDateFor, type ProcessId, type OperationJournal, type OperationReceipt, type OperationStatus } from './receipts.ts';
+ import { flowKeys, type ObservationKey, type PublicObservations } from './supervisor-visible.ts';
+ 
+@@ -24,5 +24,6 @@ export type CheckResult = {
+   impact: string;
+   intervention: boolean;
+-  checks?: { executionClaim: boolean; runId: string | null; startedAt: string | null; finishedAt: string | null;
++  checks?: { openIncident: {runId:string; scheduledDate:string; status:OperationStatus; cause:string|null; affected:string[]} | null;
++    executionClaim: boolean; runId: string | null; startedAt: string | null; finishedAt: string | null;
+     producerStatus: OperationStatus | null; stages: OperationJournal['recent'][number]['stages'] | null;
+     initialRunId: string | null; retryOf: string | null; retryStartedAt: string | null; manualReceipts: number; lateStartSeconds: number | null; nativeSchedulerIdentityVerified: false; visibleParity: boolean | null; visibleEdition: boolean | null; scheduledDate: string; attempts: number };
+@@ -63,5 +64,10 @@ export function operationalCheck(process: ProcessId, now: Date, enabledSince: Da
+   const visibleDates = keys.map(k => pages.es?.[k].date);
+   const visible = visibleDates.every(d => typeof d === 'string') ? (visibleDates as string[]).sort()[0] : null;
++  const failedVehicles = (r:OperationReceipt) => r.items?.filter(i =>
++    !['PUBLISHED','UNCHANGED','PENDING_SOURCE'].includes(i.status)).map(i => i.id) ?? [];
++  const incident = journal?.openIncident;
+   const checks: NonNullable<CheckResult['checks']> = {
++    openIncident:incident ? {runId:incident.runId,scheduledDate:incident.scheduledDate,status:incident.status,
++      cause:incident.error,affected:failedVehicles(incident)} : null,
+     executionClaim: !!primary, initialRunId:primary?.runId ?? null, retryOf:receipt?.retryOf ?? null,
+     retryStartedAt:receipt?.retryOf ? receipt.startedAt : null, manualReceipts:recorded.length-attempts.length, runId: receipt?.runId ?? null, startedAt: receipt?.startedAt ?? null,
+@@ -71,6 +77,11 @@ export function operationalCheck(process: ProcessId, now: Date, enabledSince: Da
+   };
+   const expected = target(process, slot);
+-  const result = (status:OperationStatus, cause:string|null, impact:string, intervention=false, affected?:string[]): CheckResult =>
+-    ({process, status, cause, expected, visible, impact, intervention, checks, ...(affected?.length ? {affected} : {})});
++  const result = (status:OperationStatus, cause:string|null, impact:string, intervention=false, affected?:string[]): CheckResult => {
++    if (!intervention && incident && incident.runId !== receipt?.runId) {
++      return {process,status:incident.status,cause:incident.error ?? 'PRODUCER_REPORTED_INCIDENT',expected,visible,
++        impact:'An earlier producer incident still lacks verified recovery.',intervention:true,checks,affected:failedVehicles(incident)};
++    }
++    return {process,status,cause,expected,visible,impact,intervention,checks,...(affected?.length ? {affected} : {})};
++  };
+   if (journal === undefined) return result('VERIFICATION_FAILED','RECEIPT_STORE_UNREADABLE','Execution evidence could not be read.',true);
+   if (slot < enabledSince.getTime() && !receipt) return result('PENDING_SOURCE','BEFORE_FIRST_SLOT','Awaiting first eligible scheduled run.');
+@@ -113,5 +124,5 @@ export function operationalCheck(process: ProcessId, now: Date, enabledSince: Da
+   if (!['PUBLISHED','UNCHANGED','PENDING_SOURCE'].includes(receipt.status)) {
+     return result(receipt.status,receipt.error ?? 'PRODUCER_REPORTED_INCIDENT','See the last visible date and producer stages.',
+-      receipt.error !== 'NOT_DUE',receipt.items?.filter(i => !['PUBLISHED','UNCHANGED','PENDING_SOURCE'].includes(i.status)).map(i => i.id));
++      receipt.error !== 'NOT_DUE',failedVehicles(receipt));
+   }
+   if (!pages.es || !pages.en) return result('VERIFICATION_FAILED','PUBLIC_READ_UNAVAILABLE','At least one language could not be verified.',true);
