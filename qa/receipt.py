@@ -35,6 +35,28 @@ if legacy:
       'failedSteps':[{'locale':r.get('language'),'width':r.get('width'),'steps':[err['step'] for err in r.get('errors',[])]} for r in d.get('reports',[]) if r.get('errors')],
       'browserErrors':sum(len(r.get('pageErrors',[])) for r in d.get('reports',[])),
       'axeViolations':sum(len(a.get('violations',[])) for r in d.get('reports',[]) for a in r.get('axe',[]))}
+# Retain structural selectors and assertion categories, never page text or CSV bodies.
+import re
+def safe_selector(value):
+    return value if re.fullmatch(r"[a-zA-Z0-9._#():>+ ~*=-]{1,240}", value) else 'complex-selector'
+def diagnose(error):
+    tokens = ('Timeout', 'timeout', 'Missing contrast target', 'Unsupported ink', 'Unsupported composited layer opacity',
+              'Unsupported ink filter', 'strict mode violation', 'Browser emitted runtime errors', 'Expected values',
+              'A composed foreground', 'Expanded page overflows', 'scrollIntoView', 'screenshot', 'to be visible',
+              'Call log', 'color-contrast', 'Invalid character', 'SyntaxError', 'document', 'getImageData')
+    names = ('chartReferenceLabel', 'overview-date', 'flow-samples', 'flow-observation', 'flow-coverage',
+             'vix-spot-caption', 'vx-caption','data-vix-chart','data-vix-spot-chart','price-reference-60')
+    return [t for t in tokens + names if t in error]
+if parity:
+    d = parity[0]
+    result['pageDiagnostics'] = [{'path':r.get('route'), 'types':diagnose(r.get('error',''))} for r in d['receipts'] if r.get('error')]
+    result['contrastDiagnostics'] = [{'path':r['path'], 'selector':safe_selector(t['selector']),
+        'ratio':t.get('ratio'), 'ink':t.get('ink'), 'background':t.get('background'), 'pixels':t.get('pixels'),
+        'method':t.get('method','full-page')} for r in d['axeReceipts'] for t in r['contrast'] if not t.get('pass') or (t.get('pixels') or 0)<2]
+if legacy:
+    result['journeyDiagnostics'] = [{'step':e['step'], 'types':diagnose(e.get('error','')),
+        'previousContrast': [x.get('label') for x in r.get('measuredContrast',[])]}
+        for r in legacy[0].get('reports',[]) for e in r.get('errors',[])]
 web=pathlib.Path(os.environ['RUNNER_TEMP'])/'web01'
 web_oper=safe_load(web/('samples-'+engine+'.json'))
 if web_oper:
