@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { firstVxMonth, isVxDate, vxContractSlot, VX_DEPTH } from "../vx-monthlies.ts";
-import { coldVxPublication, keepVerifiedVx, vxContractsDigest } from "../vx-publication.ts";
+import { coldVxPublication, keepVerifiedVx, readVerifiedVx, vxContractsDigest } from "../vx-publication.ts";
+import { latestRiskSession } from "../risk-history-source.ts";
 import { privateVxStore } from "../private-vx-publication.ts";
 import { readObservedResponse } from "@/lib/regime-engine-v2/operations/pipeline-capture";
 import type { VixTermStructureClassification, VixTermStructureData, VixTermStructurePoint } from "@/lib/dashboard/types";
@@ -293,13 +294,13 @@ export function buildDataFromContracts(contracts: CboeSettlementRow[], settlemen
 // link. A second representation can confirm eight listings on ordinary days.
 // A dated URL or a filename alone is insufficient: every contract and quote
 // must match, and a ninth unexpired serial in either representation is a veto.
-async function confirmShortRoster(curve: VixTermStructureData) {
+async function confirmShortRoster(curve: VixTermStructureData, scheduled: boolean) {
   const date = curve.settlementDate!;
   if (curve.points.length !== VX_DEPTH - 1 || curve.points.some(p => p.value === null) ||
       coldVxPublication(curve).sourceStatus === "automated") return curve;
   try {
     const url = "https://www-api.cboe.com/us/futures/market_statistics/settlement/csv?dt=" + date;
-    const response = await fetch(url,{headers:{Accept:"text/csv"}, next:{revalidate:21600}, signal:AbortSignal.timeout(REQUEST_TIMEOUT_MS)});
+    const response = await fetch(url,{headers:{Accept:"text/csv"}, ...sourceCache(scheduled), signal:AbortSignal.timeout(REQUEST_TIMEOUT_MS)});
     const attachment = response.headers.get("content-disposition") ?? "";
     const filename = attachment.match(/(?:^|;)\s*filename=(?:"([^"]+)"|([^;\s]+))/i);
     if (!response.ok || (filename?.[1] ?? filename?.[2]) !== `FuturesSettlements_${date}.csv`) return curve;
@@ -326,11 +327,15 @@ async function confirmShortRoster(curve: VixTermStructureData) {
   }
 }
 
-async function fetchCboeCurve(): Promise<VixTermStructureData> {
+function sourceCache(scheduled: boolean): RequestInit {
+  return scheduled ? {cache:"no-store"} : {next:{revalidate:21600}};
+}
+
+async function fetchCboeCurve(scheduled = false): Promise<VixTermStructureData> {
   try {
     const response = await fetch(CBOE_SETTLEMENT_SOURCE_URL, {
       headers: {Accept:"text/html", "User-Agent":"LuiguiHerreraDashboard/1.0 (market context dashboard)"},
-      next: {revalidate:21600}, signal:AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      ...sourceCache(scheduled), signal:AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
     const html = await readObservedResponse(response, {sourceId:"VX_OFFICIAL",
       sourceVersion:"cboe-cfe-dated-publication/2.0.0",sourceUrl:CBOE_SETTLEMENT_SOURCE_URL});
@@ -341,7 +346,7 @@ async function fetchCboeCurve(): Promise<VixTermStructureData> {
       if (!selected.some(row => row.price !== null)) continue;
       logVixTermStructure({source:"cboe_settlement",settlementDate:publication.settlementDate,
         retrievedAt,selectedSymbols:selected.map(row=>row.symbol),sourceStatus:"automated"});
-      return await confirmShortRoster(buildDataFromContracts(publication.rows, publication.settlementDate, retrievedAt));
+      return await confirmShortRoster(buildDataFromContracts(publication.rows, publication.settlementDate, retrievedAt),scheduled);
     }
     return buildFallbackData("pending", "dated_cboe_publication_unavailable");
   } catch (error) {
@@ -352,8 +357,37 @@ async function fetchCboeCurve(): Promise<VixTermStructureData> {
 }
 
 
+let lastVerified: VixTermStructureData | null = null;
+
 export async function getVixTermStructureData(): Promise<VixTermStructureData> {
   const environment = process.env.VERCEL_ENV;
-  if (environment !== "production" && environment !== "preview") return coldVxPublication(await fetchCboeCurve());
-  return keepVerifiedVx(fetchCboeCurve, privateVxStore(environment));
+  if (environment === "preview") return keepVerifiedVx(fetchCboeCurve, privateVxStore(environment), false);
+  if (environment !== "production") return coldVxPublication(await fetchCboeCurve());
+  const store = privateVxStore(environment);
+  let current;
+  try { current = await readVerifiedVx(store); }
+  catch (error) { if (!store.unavailable(error)) throw error; }
+  const curve = current?.curve;
+  if (curve && (!lastVerified || curve.settlementDate! > lastVerified.settlementDate! ||
+      curve.settlementDate === lastVerified.settlementDate && curve.retrievedAt! >= lastVerified.retrievedAt!)) {
+    lastVerified = curve;
+    return curve.settlementDate! >= latestRiskSession() ? curve : {...curve,refreshStatus:"retained"};
+  }
+  return lastVerified ? {...lastVerified,refreshStatus:"retained"}
+    : buildFallbackData("pending","no_verified_scheduled_cboe_publication");
+}
+
+export async function runScheduledVx(target: string) {
+  const store = privateVxStore("production");
+  try {
+    const curve = await keepVerifiedVx(() => fetchCboeCurve(true), store);
+    const record = await readVerifiedVx(store);
+    if (!record) return {status:"UNVERIFIED",settlementDate:null,sha256:null} as const;
+    const matches = curve.sourceStatus === "automated" && curve.refreshStatus !== "retained" &&
+      JSON.stringify(curve) === JSON.stringify(record.curve);
+    return {status:matches && record.curve.settlementDate! >= target ? "VERIFIED" : "RETAINED",
+      settlementDate:record.curve.settlementDate,sha256:record.sha256} as const;
+  } catch {
+    return {status:"UNVERIFIED",settlementDate:null,sha256:null} as const;
+  }
 }

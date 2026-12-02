@@ -48,6 +48,11 @@ function verified(record: VxRecord) {
     digest(record.curve, record.schema === 2 ? record.rollWitness : undefined) === record.sha256;
 }
 
+export async function readVerifiedVx(store: Pick<Store, "read">): Promise<VxRecord | null> {
+  const entry = await store.read();
+  return entry && verified(entry.value) ? entry.value : null;
+}
+
 function preservesLiveContracts(old: Curve, fresh: Curve) {
   const remaining = old.points.filter(point => point.expirationDate! > fresh.settlementDate!);
   if (!remaining.length) return fullRoster(fresh);
@@ -63,7 +68,7 @@ export function coldVxPublication(curve: Curve): Curve {
 
 const retained = (curve: Curve): Curve => ({...curve, refreshStatus:'retained'});
 
-export async function keepVerifiedVx(load: () => Promise<Curve>, store: Store): Promise<Curve> {
+export async function keepVerifiedVx(load: () => Promise<Curve>, store: Store, persist = true): Promise<Curve> {
   const fresh = await load();
   const cold = coldVxPublication(fresh);
   let archived;
@@ -88,6 +93,7 @@ export async function keepVerifiedVx(load: () => Promise<Curve>, store: Store): 
         if (Date.parse(fresh.retrievedAt!) <= Date.parse(old.retrievedAt!)) return retained(old);
       }
     } else if (!fullRoster(fresh)) return cold;
+    if (!persist) return fresh;
     try {
       await store.write({schema:2,curve:fresh,...(witness ? {rollWitness:witness} : {}),sha256:digest(fresh,witness)}, archived?.etag);
       return fresh;
