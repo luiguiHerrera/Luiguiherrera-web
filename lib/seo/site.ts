@@ -388,6 +388,27 @@ export function languageAlternates(pathname: string) {
   };
 }
 
+export const seoCanonicalAliases: Readonly<Record<string, string>> = {
+  "/en/market": "/en/dashboard",
+  "/en/quant-lab": "/en/research/td3",
+  "/mercado": "/dashboard",
+  "/quant-lab": "/investigacion/td3",
+  "/investigacion": "/investigacion/td3",
+  "/en/research": "/en/research/td3",
+};
+
+export function canonicalLinkHeader(pathname: string) {
+  const canonical = seoCanonicalAliases[pathname] ?? pathname;
+  const alternates = languageAlternates(canonical);
+  const links = [`<${absoluteUrl(canonical)}>; rel="canonical"`];
+  if (alternates) {
+    for (const [language, url] of Object.entries(alternates)) {
+      links.push(`<${url}>; rel="alternate"; hreflang="${language}"`);
+    }
+  }
+  return links.join(", ");
+}
+
 export function buildSeoMetadata(definition: SeoRouteDefinition): Metadata {
   const canonical = absoluteUrl(definition.pathname);
   const alternateRoute = definition.alternatePathname

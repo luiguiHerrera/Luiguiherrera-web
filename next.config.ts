@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { canonicalLinkHeader, indexableRoutePaths, seoCanonicalAliases, SITE_URL } from "./lib/seo/site.ts";
 
 const securityHeaders = [
   {
@@ -25,18 +26,33 @@ const securityHeaders = [
   },
 ];
 
+const permanentRedirects = [
+  { source: "/proteccion", destination: "/simuladordedecisiones", permanent: true },
+  { source: "/en/protection", destination: "/en/financial-decision-simulator", permanent: true },
+  { source: "/informes", destination: "/analisisyperpectivas", permanent: true },
+  { source: "/niveles-estadisticos", destination: "/analisiscuantitativo", permanent: true },
+  { source: "/en/statistical-levels", destination: "/en/quantitative-analysis", permanent: true },
+  ];
+
 const nextConfig: NextConfig = {
   async redirects() {
-    return [
-      { source: "/proteccion", destination: "/simuladordedecisiones", permanent: true },
-      { source: "/en/protection", destination: "/en/financial-decision-simulator", permanent: true },
-      { source: "/informes", destination: "/analisisyperpectivas", permanent: true },
-      { source: "/niveles-estadisticos", destination: "/analisiscuantitativo", permanent: true },
-      { source: "/en/statistical-levels", destination: "/en/quantitative-analysis", permanent: true },
-    ];
+    return permanentRedirects;
   },
   async headers() {
+    const redirects = permanentRedirects.map(({ source }) => source.slice(1)).join("|");
+    // Match canonical-safe ASCII paths, including unknown pages and public files.
+    // Redirects precede Proxy in Next and historically have no canonical header.
+    const exclusions = `api|_next(?:/|$)|.*[.]rsc$|favicon.ico|robots.txt|sitemap.xml|llms.txt|reports/|(?:${redirects})$`;
+    const specialPaths = [...new Set([...indexableRoutePaths, ...Object.keys(seoCanonicalAliases)])];
     return [
+      {
+        source: `/:pathname((?!(?:${exclusions}))[a-z0-9._/-]*[a-z0-9._-])($)`,
+        headers: [{ key: "Link", value: `<${SITE_URL}/:pathname>; rel="canonical"` }],
+      },
+      ...specialPaths.map((source) => ({
+        source: source === "/" ? source : source + "($)",
+        headers: [{ key: "Link", value: canonicalLinkHeader(source) }],
+      })),
       ...["html", "pdf"].map((extension) => ({
         source: `/reports/segundo-informe-noviembre-2026.${extension}`,
         headers: [{ key: "Link", value: '<https://www.luiguiherrera.com/informes/segundo-informe-noviembre-2026>; rel="canonical"' }],
