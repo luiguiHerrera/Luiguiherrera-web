@@ -5,6 +5,7 @@ import {
   buildDataFromContracts,
   parseCboeDailyPublications,
   getVixTermStructureData,
+  runScheduledVx,
   parseCboeSettlements,
   selectMonthlyVixContracts,
   type CboeSettlementRow,
@@ -412,4 +413,42 @@ test('the dated HTML and exact CSV roster jointly admit eight real maturities an
   assert.equal((await getVixTermStructureData()).sourceStatus,'pending');
   calls.length=0;fail=false;linkDate='2026-11-20';
   assert.equal((await getVixTermStructureData()).sourceStatus,'pending');assert.deepEqual(calls,[heading]);
+});
+
+test("VX receipt binds acknowledged storage, readback, target date and recoveries independently", async () => {
+  const {recordedOutcome} = await import("../../operations/receipts.ts");
+  const {readVerifiedVx} = await import("../vx-publication.ts");
+  const day = "2026-11-25";
+  const first = datedCurve(monthlyRows,day);
+  const revised = buildDataFromContracts(monthlyRows.map(r=>({...r,price:r.price!+1})),day,day+"T23:10:00Z");
+  const store = memoryStore();
+  const run = async (target: string, source: typeof first) =>
+    recordedOutcome(await runScheduledVx(target,store,async()=>source),"cboe-vx");
+  const initial = await run(day,first);
+  assert.equal(initial.status,"PUBLISHED");
+  assert.equal(initial.dataHash,(await readVerifiedVx(store))?.sha256);
+  const again = await run(day,first);
+  assert.equal(again.status,"UNCHANGED");
+  assert.equal(store.writes,1);
+  const revision = await run(day,revised);
+  assert.equal(revision.status,"PUBLISHED");
+  assert.notEqual(revision.dataHash,initial.dataHash);
+  assert.notEqual(revision.sourceRevision,initial.sourceRevision);
+  const delayed = await run("2026-11-27",revised);
+  assert.equal(delayed.error,"STALE");
+  const outage = await run(day,{...revised,sourceStatus:"unavailable"});
+  assert.equal(outage.status,"RETAINED");
+  assert.equal(outage.error,"TRANSPORT");
+  assert.equal(outage.dataHash,revision.dataHash);
+  assert.equal(store.writes,2);
+  const valid = (await store.read())!;
+  const bad = {...store,read:async()=>({...valid,value:{...valid.value,sha256:"0".repeat(64)}})};
+  assert.equal(await readVerifiedVx(bad),null);
+  const corrupted = await runScheduledVx(day,bad,async()=>first);
+  assert.equal(corrupted.status,"VERIFICATION_FAILED");
+  assert.equal(corrupted.stages?.readBack,false);
+  const dropped = {...memoryStore(),write:async()=>{}};
+  const missing = await runScheduledVx(day,dropped,async()=>first);
+  assert.equal(missing.status,"VERIFICATION_FAILED");
+  assert.equal(missing.stages?.readBack,false);
 });

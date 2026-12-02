@@ -384,16 +384,18 @@ export async function getVixTermStructureData(): Promise<VixTermStructureData> {
     : buildFallbackData("pending","no_verified_scheduled_cboe_publication");
 }
 
-export async function runScheduledVx(target: string): Promise<OperationalOutcome> {
-  const store = privateVxStore("production");
+export async function runScheduledVx(target: string, store = privateVxStore("production"),
+  load = () => fetchCboeCurve(true)): Promise<OperationalOutcome> {
   const stages = {sourceChecked:false,acquired:false,validated:false,persisted:false,published:false,readBack:false};
   let previousDate: string | null = null;
+  let sourceUnavailable = false;
   try {
     const previous = await readVerifiedVx(store);
     previousDate = previous?.curve.settlementDate ?? null;
     const curve = await keepVerifiedVx(async () => {
       stages.sourceChecked = true;
-      const fresh = await fetchCboeCurve(true);
+      const fresh = await load();
+      sourceUnavailable = fresh.sourceStatus === "unavailable";
       stages.acquired = fresh.sourceStatus === "automated";
       return fresh;
     }, {...store, async write(record, etag) {
@@ -405,14 +407,14 @@ export async function runScheduledVx(target: string): Promise<OperationalOutcome
     const facts = {previousDate, effectiveDate:record.curve.settlementDate, dataHash:record.sha256,
       sourceRevision:vxContractsDigest(record.curve),stages};
     stages.readBack = true;
-    if (!stages.acquired) return {...facts,status:"RETAINED",error:"TRANSPORT"};
+    if (!stages.acquired) return {...facts,status:"RETAINED",error:sourceUnavailable ? "TRANSPORT" : "INVALID_DATA"};
     if (curve.refreshStatus === "retained" || JSON.stringify(curve) !== JSON.stringify(record.curve)) {
       return {...facts,status:"RETAINED",error:"INVALID_DATA"};
     }
     stages.validated = true;
-    if (record.curve.settlementDate! < target) return {...facts,status:"RETAINED",error:"STALE"};
     if (!stages.persisted && record.sha256 !== previous?.sha256) return {...facts,status:"VERIFICATION_FAILED",error:"CONFLICT"};
     stages.published = stages.persisted;
+    if (record.curve.settlementDate! < target) return {...facts,status:"RETAINED",error:"STALE"};
     return {...facts,status:stages.published ? "PUBLISHED" : "UNCHANGED"};
   } catch {
     return {status:"VERIFICATION_FAILED",previousDate,stages,error:"STORAGE"};
