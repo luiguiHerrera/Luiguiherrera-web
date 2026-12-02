@@ -223,6 +223,9 @@ async function inspectFlows(page, language) {
       assert.equal(await rows.count(),await points.count());
       const last=rows.first();
       await points.last().focus();
+      await page.keyboard.press('Shift+Tab');
+      await page.keyboard.press('Tab');
+      assert.ok(await points.last().evaluate(el=>document.activeElement===el),'Native Tab focuses the last session');
       await page.waitForFunction(()=>document.activeElement?.matches('[data-flow-chart-point][aria-describedby]'),null,{timeout:5000});
       const tip=card.getByRole('tooltip');
       assert.equal(await points.last().getAttribute('aria-describedby'),await tip.getAttribute('id'),`Correct tooltip binding on ${asset}`);

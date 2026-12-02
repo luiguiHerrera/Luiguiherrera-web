@@ -2,7 +2,7 @@
 import { flowMagnitudeReferences, magnitudePercentileText } from '@/lib/dashboard/flow-magnitude';
 
 
-import { useEffect, useId, useMemo, useState } from 'react';
+import { type PointerEvent, useId, useMemo, useRef, useState } from 'react';
 import { dashboardText, type DashboardLocale } from '@/lib/dashboard/dashboard-localization';
 import { DashboardChartCursor } from './DashboardChartCursor';
 import { flowCardTitle, formatFlowAmount } from '@/lib/dashboard/dashboard-overview';
@@ -25,17 +25,23 @@ function CapitalFlowChart({ points, expected, kind, asset, locale }: { points: A
   const usd = (value:number|null) => formatFlowAmount(value,locale);
   const [focused, setFocused] = useState<string | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
-  const active = focused ?? hovered;
-  // A keyboard-selected observation remains pinned across layout-induced pointer
-  // entries. Actual mouse motion anywhere in the viewport returns control to hover.
-  useEffect(() => {
-    if (focused === null) return;
-    const resumeHover = (event: PointerEvent) => {
-      if (event.pointerType !== 'touch') setFocused(null);
-    };
-    window.addEventListener('pointermove', resumeHover, {capture:true, passive:true});
-    return () => window.removeEventListener('pointermove', resumeHover, true);
-  }, [focused]);
+  const [pointerPriority, setPointerPriority] = useState(false);
+  const pointerLocation = useRef<{x:number;y:number} | null>(null);
+  const active = pointerPriority ? hovered ?? focused : focused ?? hovered;
+  function followPointer(event: PointerEvent<HTMLDivElement>) {
+    if (event.pointerType === 'touch') return;
+    const {clientX:x,clientY:y}=event;
+    const previous=pointerLocation.current;
+    if (previous?.x === x && previous.y === y) return;
+    pointerLocation.current={x,y};
+    const target=event.target instanceof Element ? event.target.closest<HTMLButtonElement>('button[data-flow-chart-point]') : null;
+    setHovered(target?.dataset.flowChartPoint ?? null);
+    setPointerPriority(true);
+  }
+  function followFocus(date:string) {
+    setFocused(date);
+    setPointerPriority(false);
+  }
   const tooltipId = useId();
   const maxDaily = Math.max(1, ...points.map(point => Math.abs(point.flow ?? 0)));
   const step = 92 / Math.max(1, points.length);
@@ -60,7 +66,8 @@ function CapitalFlowChart({ points, expected, kind, asset, locale }: { points: A
         <div className={styles.chartScroll} role="region" tabIndex={plot.length > 60 ? 0 : undefined}
           aria-label={locale === 'en' ? 'Daily flow chart by session' : 'Gráfico de flujos diarios por sesión'}>
           <div style={{minWidth:minimumPlotWidth}}>
-            <div className={styles.plot}>
+            <div className={styles.plot} onPointerMove={followPointer}
+              onPointerLeave={()=>{pointerLocation.current=null;setHovered(null);}}>
               <svg viewBox="0 0 100 78" preserveAspectRatio="none" aria-hidden="true">
                 <line x1="4" x2="96" y1="38" y2="38" stroke="#ded8c9" strokeWidth=".6" vectorEffect="non-scaling-stroke" />
                 <line x1="4" x2="96" y1="57" y2="57" stroke="#c7c5b8" strokeWidth=".8" vectorEffect="non-scaling-stroke" />
@@ -74,9 +81,8 @@ function CapitalFlowChart({ points, expected, kind, asset, locale }: { points: A
                 style={{left:`${point.x}%`,width:`${step}%`}} data-flow-chart-point={point.date}
                 aria-label={t(`${date(point.date)} · Flujo diario: ${usd(point.flow)} · Acumulado: ${usd(point.cumulative)}`)}
                 aria-describedby={active===point.date ? tooltipId : undefined}
-                onMouseEnter={()=>setHovered(point.date)} onMouseLeave={()=>setHovered(null)}
-                onPointerMove={event=>{ if (event.pointerType === 'mouse') setFocused(null); }}
-                onKeyDown={()=>setFocused(point.date)} onFocus={()=>setFocused(point.date)} onBlur={()=>setFocused(null)} onClick={event=>event.currentTarget.focus()}>
+                onKeyDown={()=>followFocus(point.date)} onFocus={()=>followFocus(point.date)}
+                onBlur={()=>setFocused(previous=>previous===point.date ? null : previous)} onClick={event=>{event.currentTarget.focus();followFocus(point.date);}}>
                 {point.cumulative!=null ? <span className={styles.dot} style={{top:`${lineY(point.cumulative)/78*100}%`}} aria-hidden="true" /> : null}
               </button>)}
             </div>
