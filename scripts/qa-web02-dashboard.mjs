@@ -47,7 +47,7 @@ async function selectRadio(scope, value) {
   await scope.locator(`input[type="radio"][value="${value}"]:checked`).waitFor({state:'attached'});
 }
 
-async function inspectOfr(section, language) {
+async function inspectOfr(page, section, language, report) {
   const help = section.locator('button[aria-label]').first();
   await help.press('Enter');
   assert.equal(await help.getAttribute('aria-expanded'), 'true');
@@ -76,6 +76,7 @@ async function inspectOfr(section, language) {
   assert.equal(await slider.getAttribute('data-selected-date'),await table.locator('tbody tr').nth(1).locator('time').getAttribute('datetime'));
   await slider.press('Home');
   assert.equal(await slider.getAttribute('aria-valuenow'),'0');
+  if(scope!=='public') await checkAxe(page,'[data-financial-environment]','ofr-expanded',report);
   await openButton.click();
   return {date,value,observations:counts};
 }
@@ -188,6 +189,12 @@ async function inspectFlows(page, language) {
       assert.equal(await first.getAttribute('aria-describedby'),await tip.getAttribute('id'));
       assert.ok((await tip.innerText()).includes(await rows.last().locator('th').innerText()),'Hover date equals earliest session row');
       await trigger.press('Enter');
+    }
+    if(scope!=='public') {
+      await card.locator('[data-flow-window="5"]').press('Enter');
+      await card.locator('[data-flow-window="5"][aria-pressed=true]').waitFor({state:'attached'});
+      await card.locator('button[aria-controls$="-sessions"]').press('Enter');
+      if(asset==='eth') await card.locator('button[aria-controls$="-context"]').press('Enter');
     }
     const cmp=await card.locator('[data-comparison-window="1"] strong').innerText();
     results.push({asset,observationDate,windows:windowCounts,day:number(cmp,language),displayDay:cmp});
@@ -304,7 +311,7 @@ async function scenario(language,width){
       }
       report.aligned={fsi,delta,date,spValue,spDate,vix};
     });
-    report.ofr=await step('ofr-table-chart-dates',()=>inspectOfr(financial,language));
+    report.ofr=await step('ofr-table-chart-dates',()=>inspectOfr(page,financial,language,report));
     report.price=await step('price-sectors-chart-table-csv',()=>inspectPrices(page,page.locator('[data-price-participation]'),language));
     if(report.price && (width===1440 || width===390)) {
       const target=page.locator('[data-price-participation-chart]').first();
