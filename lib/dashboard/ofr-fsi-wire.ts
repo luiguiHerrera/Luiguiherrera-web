@@ -1,4 +1,4 @@
-import { OFR_SERIES_COLUMNS, type OfrObservation, type OfrSeriesKey, type OfrFsiDataset, type OfrFsiSnapshot } from './ofr-fsi';
+import { buildOfrFsiSummary, OFR_SERIES_COLUMNS, type OfrFsiSummary, type OfrObservation, type OfrSeriesKey, type OfrFsiDataset, type OfrFsiSnapshot } from './ofr-fsi';
 
 const columns = Object.keys(OFR_SERIES_COLUMNS) as OfrSeriesKey[];
 type PackedRow = [string, ...(number | null | '-0')[]];
@@ -32,4 +32,28 @@ export function unpackOfr(snapshot: WireSnapshot | null): OfrFsiSnapshot | null 
     return row;
   });
   return { ...snapshot, dataset: { ...metadata, observations } };
+}
+
+// Keep one public edition per runtime. A same-date revision can change even an
+// early observation, so compare every packed byte and the reconciliation precision.
+let lastEdition: {
+  rows: string;
+  decimalPlaces: number;
+  observations: OfrObservation[];
+  summary: OfrFsiSummary;
+} | undefined;
+
+export function readOfrPresentation(snapshot: WireSnapshot | null) {
+  if (!snapshot) return { snapshot: null, summary: null };
+  const { rows, ...metadata } = snapshot.dataset;
+  if (!lastEdition || lastEdition.rows !== rows || lastEdition.decimalPlaces !== metadata.decimalPlaces) {
+    const dataset = unpackOfr(snapshot)!.dataset;
+    const summary = buildOfrFsiSummary(dataset);
+    lastEdition = { rows, decimalPlaces: metadata.decimalPlaces, observations: dataset.observations, summary };
+  }
+  // Refresh status, receipt time and all current source metadata belong to this request.
+  return {
+    snapshot: { ...snapshot, dataset: { ...metadata, observations: lastEdition.observations } },
+    summary: lastEdition.summary,
+  };
 }

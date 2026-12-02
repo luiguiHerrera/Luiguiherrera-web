@@ -3,8 +3,8 @@
 import { useId, useMemo, useState } from "react";
 import { DashboardDisclosureButton, DashboardModuleHeading } from "./DashboardPrimitives";
 import { buildOfrFsiSummary, exportOfrFsiCsv, getOfrDelta20 } from "@/lib/dashboard/ofr-fsi";
-import type { OfrContribution, OfrFsiDataset, OfrFsiSnapshot, OfrObservation, OfrSeriesKey } from "@/lib/dashboard/ofr-fsi";
-import { unpackOfr, type WireSnapshot } from "@/lib/dashboard/ofr-fsi-wire";
+import type { OfrContribution, OfrFsiDataset, OfrFsiSnapshot, OfrFsiSummary, OfrObservation, OfrSeriesKey } from "@/lib/dashboard/ofr-fsi";
+import { readOfrPresentation, type WireSnapshot } from "@/lib/dashboard/ofr-fsi-wire";
 import { ofrFsiCopy } from "@/lib/dashboard/ofr-fsi-copy";
 import type { OfrLocale } from "@/lib/dashboard/ofr-fsi-copy";
 import styles from "./financial-environment.module.css";
@@ -126,7 +126,11 @@ function DataTable({ dataset, observations, dimension, locale, digits }: { datas
   </details>;
 }
 
-export default function FinancialEnvironmentCard({ snapshot, locale = "es" }: { snapshot: OfrFsiSnapshot | null; locale?: OfrLocale }) {
+export default function FinancialEnvironmentCard({ snapshot, locale = "es", editionSummary }: {
+  snapshot: OfrFsiSnapshot | null;
+  locale?: OfrLocale;
+  editionSummary?: OfrFsiSummary | null;
+}) {
   const id = useId();
   const copy = ofrFsiCopy[locale];
   const [expanded, setExpanded] = useState(false);
@@ -134,7 +138,7 @@ export default function FinancialEnvironmentCard({ snapshot, locale = "es" }: { 
   const [dimension, setDimension] = useState<Dimension>("categories");
   const [measure, setMeasure] = useState<Measure>("level");
   const [window, setWindow] = useState<HistoryWindow>("1y");
-  const summary = useMemo(() => snapshot ? buildOfrFsiSummary(snapshot.dataset) : null, [snapshot]);
+  const summary = useMemo(() => editionSummary ?? (snapshot ? buildOfrFsiSummary(snapshot.dataset) : null), [editionSummary, snapshot]);
   const observations = useMemo(() => snapshot ? historyWindow(snapshot.dataset, window) : [], [snapshot, window]);
   const digits = snapshot?.dataset.decimalPlaces ?? 3;
   const entries = summary ? dimension === "categories" ? summary.categoryContributions : summary.regionContributions : [];
@@ -168,6 +172,6 @@ export default function FinancialEnvironmentCard({ snapshot, locale = "es" }: { 
 
 
 export function PackedFinancialEnvironmentCard({ snapshot, locale }: { snapshot: WireSnapshot | null; locale: OfrLocale }) {
-  const fullSnapshot = useMemo(() => unpackOfr(snapshot), [snapshot]);
-  return <FinancialEnvironmentCard snapshot={fullSnapshot} locale={locale} />;
+  const edition = useMemo(() => readOfrPresentation(snapshot), [snapshot]);
+  return <FinancialEnvironmentCard snapshot={edition.snapshot} editionSummary={edition.summary} locale={locale} />;
 }
