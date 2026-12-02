@@ -6,7 +6,7 @@ import type { PublishedOperationalEvidence } from "../statistical-levels/publish
 import { pricePublicationOnRead, PriceParticipationSourceError, type PriceProjection } from "./price-participation-source";
 import admission from "./price-projection-admission.json";
 
-export const priceBytesDigest = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
+export const priceBytesDigest = (bytes: Buffer) => createHash("sha256").update(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)).digest("hex");
 
 export type BundledPriceProjection = {
   revision: string;
@@ -43,11 +43,16 @@ async function verifyBundledProjection() {
   const root = path.join(process.cwd(), "lib/statistical-levels");
   const provenance = await checkedBundledSource(root);
   if (!provenance) return null;
-  const bytes = await readFile(path.join(process.cwd(), "lib/dashboard/bundled-price-projection.json"));
+  let bytes: Buffer;
+  try { bytes = await readFile(path.join(process.cwd(), "lib/dashboard/bundled-price-projection.json")); }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw error;
+  }
   if (priceBytesDigest(bytes) !== admission.projectionSha256) return null;
   const document = JSON.parse(bytes.toString()) as BundledPriceProjection;
   const manifest = provenance.snapshots.find(entry => entry.FILE === "manifest.json");
-  if (document.revision !== admission.revision || document.receiptSha256 !== admission.receiptSha256 ||
+  if (document.runtimeSnapshot !== admission.runtimeSnapshot || document.revision !== admission.revision || document.receiptSha256 !== admission.receiptSha256 ||
       document.artifactSha256 !== admission.artifactSha256 || document.provenanceSha256 !== admission.provenanceSha256 ||
       document.manifestSha256 !== manifest?.SNAPSHOT_SHA256) return null;
   return { authority: document.authority, priceThrough: document.priceThrough,

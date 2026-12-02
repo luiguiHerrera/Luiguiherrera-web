@@ -27,6 +27,7 @@ assert.equal(provenance.snapshots.length, 81);
 process.env.STAT_LEVELS_LIVE_DATA = "false";
 const page = await loadPublishedPage({asset: "SPY", frequency: "daily", window: "Full"});
 assert.equal(page.data.manifest.baseline?.id, receipt.s3.baseline);
+assert.equal(page.snapshot.id, admission.runtimeSnapshot);
 const publication = await loadPriceParticipationPublication({loadPublishedPage: async () => page, sourceForSnapshot});
 assert.equal(publication.series.length, 13);
 const {id, sourceUrl} = publication.authority;
