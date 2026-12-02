@@ -15,7 +15,7 @@ import type { VixDashboardData, VixHistoryPoint } from "@/lib/dashboard/types";
 type VixModuleProps = { data: VixDashboardData | null };
 type Locale = "es" | "en";
 
-function formatNumber(value: number | null, locale: Locale, digits = 1) {
+function formatNumber(value: number | null, locale: Locale, digits = 2) {
   return value === null || !Number.isFinite(value) ? locale === "en" ? "Unavailable" : "No disponible" : new Intl.NumberFormat(locale, {minimumFractionDigits: digits, maximumFractionDigits: digits}).format(value);
 }
 

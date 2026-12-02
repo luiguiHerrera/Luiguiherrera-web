@@ -41,9 +41,22 @@ async function openDisclosure(scope, selector) {
   return details;
 }
 
+async function clickCentered(locator) {
+  // A sticky site header and native smooth scrolling can otherwise move an off-screen control under the pointer in WebKit.
+  await locator.evaluate(el=>el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}));
+  const hit=await locator.evaluate(el=>{
+    const rect=el.getBoundingClientRect();
+    const target=document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2);
+    return {expected:el.textContent,hit:target?.textContent?.slice(0,100),correct:el.contains(target)};
+  });
+  assert.ok(hit.correct,`Pointer over ${hit.hit} instead of ${hit.expected}`);
+  await locator.click();
+}
+
 async function selectRadio(scope, value) {
-  const input = scope.locator(`input[type="radio"][value="${value}"]`);
-  await input.locator('..').click();
+  const input = scope.locator(`input[type="radio"][value="${value}"]:enabled`);
+  await input.waitFor({state:'attached'});
+  await clickCentered(input.locator('..'));
   await scope.locator(`input[type="radio"][value="${value}"]:checked`).waitFor({state:'attached'});
 }
 
@@ -146,7 +159,7 @@ async function inspectFlows(page, language) {
     const observationDate=await card.locator('[data-flow-observation] time').getAttribute('datetime');
     const windowCounts=[];
     for(let i=0;i<labels.length;i++) {
-      await choices.nth(i).click();
+      await clickCentered(choices.nth(i));
       await card.locator('[role="group"] button[aria-pressed="true"]').filter({hasText:labels[i]}).waitFor({state:'visible'});
       assert.equal(await choices.nth(i).getAttribute('aria-pressed'),'true',`Selected ${asset} ${labels[i]}`);
       assert.equal(await card.locator('[role="group"] button[aria-pressed="true"]').count(),1);
@@ -264,7 +277,14 @@ async function scenario(language,width){
   const report={engine,language,width,source:origin,startedAt:new Date().toISOString(),axe:[],errors:[],pageErrors:[]};reports.push(report);
   const runtimeErrors=new Set();page.on('pageerror',err=>runtimeErrors.add(err.message));
   const home=language==='en'?'/en':'/'; const dash=language==='en'?'/en/dashboard':'/dashboard';
-  const step=async(name,fn)=>{try{return await fn()}catch(err){report.errors.push({step:name,error:String(err.message).slice(0,1700)});return null}};
+  const step=async(name,fn)=>{
+    try { return await fn(); }
+    catch(error) {
+      report.errors.push({step:name,error:String(error.message).slice(0,1700)});
+      await capture(page,`${language}-${width}-failure-${name}.png`).catch(()=>{});
+      return null;
+    }
+  };
   try{
     const response=await page.goto(origin+home,{waitUntil:'load',timeout:120000});
     assert.equal(response.status(),200);assert.equal(await page.locator('html').getAttribute('lang'),language);
@@ -325,7 +345,10 @@ async function scenario(language,width){
       await chart.locator('[data-flow-chart-point]').last().focus();
       await chart.screenshot({path:path.join(output,`${language}-${width}-flow-chart.png`),animations:'disabled'});
     }
-    if(scope!=='public') await step('expanded-accessibility',()=>checkAxe(page,'main','dashboard-expanded',report));
+    if(scope!=='public') await step('expanded-accessibility',async()=>{
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'Expanded page overflows viewport');
+      await checkAxe(page,'main','dashboard-expanded',report);
+    });
     await step('switch-dashboard-language',async()=>{
       const other=language==='es'?'en':'es';
       const target=other==='en'?'/en/dashboard':'/dashboard';
@@ -356,7 +379,7 @@ try {
       } catch(error) {row.errors.push({step:'bilingual-publication',error:error.message});}
     }
     console.log(JSON.stringify({language,width,errors:row.errors,pageErrors:row.pageErrors,axe:row.axe.map(v=>[v.stage,v.violations.map(r=>r.id)])}));
-    await writeFile(path.join(output,`${engine}.json`),JSON.stringify({commit:process.env.GITHUB_SHA,runtimeData:scope==='public'?'public production at request time':'local built candidate, checked-in price publication and source adapters with their runtime fallbacks',reports},null,2));
+    await writeFile(path.join(output,`${engine}.json`),JSON.stringify({commit:process.env.GITHUB_SHA,commitRole:scope==='public'?'audit runner only':'site build and audit runner',browserVersion:browser.version(),runtimeData:scope==='public'?'public production at request time':'local built candidate, checked-in price publication and source adapters with their runtime fallbacks',reports},null,2));
   }
 }finally{await browser.close()}
 // The live baseline records known defects in the published site; candidate admission is independent.

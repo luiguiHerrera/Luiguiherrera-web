@@ -29,6 +29,8 @@ function CapitalFlowChart({ points, expected, kind, asset, locale }: { points: A
   const tooltipId = useId();
   const maxDaily = Math.max(1, ...points.map(point => Math.abs(point.flow ?? 0)));
   const step = 92 / Math.max(1, points.length);
+  // Three CSS pixels keep adjacent daily hit targets distinct on narrow screens.
+  const minimumPlotWidth = Math.ceil(3 * 100 / step);
   const plot = points.reduce<(AggregatePoint & { cumulative:number | null; segment:number; x:number })[]>((values, point, i) => {
     const previous = values.at(-1);
     const valid = point.complete && point.flow != null;
@@ -44,30 +46,37 @@ function CapitalFlowChart({ points, expected, kind, asset, locale }: { points: A
   return <figure className={styles.chart} data-flow-tone={tone(summary.total)} data-capital-flow-chart={asset}>
     <figcaption><div><p>{t("SESIONES RECIENTES")}</p><h4>{!summary.complete?t('Flujo neto diario y acumulado por tramos disponibles'):t('Flujo neto diario y trayectoria acumulada de la ventana')}</h4></div><span>{t("Millones de USD")}</span></figcaption>
     {plot.length ? <>
-      <div className={styles.plot}>
-        <svg viewBox="0 0 100 78" preserveAspectRatio="none" aria-hidden="true">
-          <line x1="4" x2="96" y1="38" y2="38" stroke="#ded8c9" strokeWidth=".6" vectorEffect="non-scaling-stroke" />
-          <line x1="4" x2="96" y1="57" y2="57" stroke="#c7c5b8" strokeWidth=".8" vectorEffect="non-scaling-stroke" />
-          {plot.map(point => point.flow == null || !point.complete ? <path key={point.date} d={`M${point.x-.3},56 L${point.x+.3},58 M${point.x-.3},58 L${point.x+.3},56`} stroke="#8b8a7e" strokeWidth=".8" vectorEffect="non-scaling-stroke" />
-            : point.flow===0 ? <line key={point.date} x1={point.x-step/3} x2={point.x+step/3} y1="57" y2="57" stroke="#a8a29e" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
-            : <rect key={point.date} x={point.x-step/3} y={point.flow>0 ? 57-Math.abs(point.flow)/maxDaily*17 : 57} width={step*2/3} height={Math.abs(point.flow)/maxDaily*17} fill={point.flow>0 ? '#729481' : '#ad6968'} rx=".4" />)}
-          {segments.filter(group=>group.length).map((group,i)=><path key={i} d={group.map((point,index)=>`${index?'L':'M'}${point.x},${lineY(point.cumulative!)}`).join(' ')} fill="none" stroke="#98753b" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />)}
-          <DashboardChartCursor x={selected?.x} date={selected?.date} />
-        </svg>
-        {plot.map(point=><button key={point.date} type="button" className={styles.chartPoint}
-          style={{left:`${point.x}%`,width:`${step}%`}} data-flow-chart-point={point.date}
-          aria-label={t(`${date(point.date)} · Flujo diario: ${usd(point.flow)} · Acumulado: ${usd(point.cumulative)}`)}
-          aria-describedby={active===point.date ? tooltipId : undefined}
-          onMouseEnter={()=>setHovered(point.date)} onMouseLeave={()=>setHovered(null)}
-          onMouseMove={event=>{ if (event.movementX || event.movementY) setFocused(null); }}
-          onKeyDown={()=>setFocused(point.date)} onFocus={()=>setFocused(point.date)} onBlur={()=>setFocused(null)} onClick={event=>event.currentTarget.focus()}>
-          {point.cumulative!=null ? <span className={styles.dot} style={{top:`${lineY(point.cumulative)/78*100}%`}} aria-hidden="true" /> : null}
-        </button>)}
+      <div className={styles.chartViewport}>
+        <div className={styles.chartScroll} role="region" tabIndex={plot.length > 60 ? 0 : undefined}
+          aria-label={locale === 'en' ? 'Daily flow chart by session' : 'Gráfico de flujos diarios por sesión'}>
+          <div style={{minWidth:minimumPlotWidth}}>
+            <div className={styles.plot}>
+              <svg viewBox="0 0 100 78" preserveAspectRatio="none" aria-hidden="true">
+                <line x1="4" x2="96" y1="38" y2="38" stroke="#ded8c9" strokeWidth=".6" vectorEffect="non-scaling-stroke" />
+                <line x1="4" x2="96" y1="57" y2="57" stroke="#c7c5b8" strokeWidth=".8" vectorEffect="non-scaling-stroke" />
+                {plot.map(point => point.flow == null || !point.complete ? <path key={point.date} d={`M${point.x-.3},56 L${point.x+.3},58 M${point.x-.3},58 L${point.x+.3},56`} stroke="#8b8a7e" strokeWidth=".8" vectorEffect="non-scaling-stroke" />
+                  : point.flow===0 ? <line key={point.date} x1={point.x-step/3} x2={point.x+step/3} y1="57" y2="57" stroke="#a8a29e" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+                  : <rect key={point.date} x={point.x-step/3} y={point.flow>0 ? 57-Math.abs(point.flow)/maxDaily*17 : 57} width={step*2/3} height={Math.abs(point.flow)/maxDaily*17} fill={point.flow>0 ? '#729481' : '#ad6968'} rx=".4" />)}
+                {segments.filter(group=>group.length).map((group,i)=><path key={i} d={group.map((point,index)=>`${index?'L':'M'}${point.x},${lineY(point.cumulative!)}`).join(' ')} fill="none" stroke="#98753b" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />)}
+                <DashboardChartCursor x={selected?.x} date={selected?.date} />
+              </svg>
+              {plot.map(point=><button key={point.date} type="button" className={styles.chartPoint}
+                style={{left:`${point.x}%`,width:`${step}%`}} data-flow-chart-point={point.date}
+                aria-label={t(`${date(point.date)} · Flujo diario: ${usd(point.flow)} · Acumulado: ${usd(point.cumulative)}`)}
+                aria-describedby={active===point.date ? tooltipId : undefined}
+                onMouseEnter={()=>setHovered(point.date)} onMouseLeave={()=>setHovered(null)}
+                onMouseMove={event=>{ if (event.movementX || event.movementY) setFocused(null); }}
+                onKeyDown={()=>setFocused(point.date)} onFocus={()=>setFocused(point.date)} onBlur={()=>setFocused(null)} onClick={event=>event.currentTarget.focus()}>
+                {point.cumulative!=null ? <span className={styles.dot} style={{top:`${lineY(point.cumulative)/78*100}%`}} aria-hidden="true" /> : null}
+              </button>)}
+            </div>
+            <div className={styles.axis}><span>{date(points[0].date,false)}</span><span>{date(points[Math.floor(points.length/2)].date,false)}</span><span>{date(points.at(-1)!.date,false)}</span></div>
+          </div>
+        </div>
         {selected ? <div id={tooltipId} role="tooltip" className={styles.tooltip}>
           <strong>{date(selected.date)}</strong><span>{locale === 'en' ? kind === 'estimated' ? 'Estimated daily flow' : 'Daily flow' : `Flujo diario${kind === 'estimated' ? ' estimado' : ''}`}: {usd(selected.flow)}</span><span>{!summary.complete?t('Acumulado del tramo disponible'):t('Acumulado de la ventana')}: {usd(selected.cumulative)}</span>
         </div> : null}
       </div>
-      <div className={styles.axis}><span>{date(points[0].date,false)}</span><span>{date(points[Math.floor(points.length/2)].date,false)}</span><span>{date(points.at(-1)!.date,false)}</span></div>
       <div className={styles.legend}><span><i style={{background:'#729481'}} />{t("Entrada diaria")}</span><span><i style={{background:'#ad6968'}} />{t("Salida diaria")}</span><span><i style={{background:'#98753b',height:1}} />{t("Acumulado · escala independiente")}</span></div>
       {summary.missing ? <p className={styles.coverage}>{summary.missing} {summary.missing===1?t('sesión sin dato'):t('sesiones sin dato')}{t(": el acumulado se interrumpe y reinicia tras cada hueco.")}</p> : null}
     </> : <p className={styles.empty}>{t("Historial no disponible")}</p>}
