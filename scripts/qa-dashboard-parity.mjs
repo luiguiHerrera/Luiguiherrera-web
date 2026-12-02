@@ -22,18 +22,44 @@ const axeReceipts = [];
 const oracle = JSON.parse(await readFile(oraclePath,'utf8'));
 
 async function accessibility(page, scope) {
-  const result = await page.evaluate(async selector => {
-    const {violations, passes, incomplete, inapplicable} = await window.axe.run(document.querySelector(selector), {
-      runOnly:{type:'tag', values:['wcag2a','wcag2aa','wcag21a','wcag21aa']},
+  const candidate = new URL(page.url()).port === '31902';
+  const {pending, ...summary} = await page.evaluate(async ({scope, candidate}) => {
+    const container = document.querySelector(scope);
+    const {violations, passes, incomplete, inapplicable} = await window.axe.run(container, {
+      elementRef: candidate, runOnly:{type:'tag', values:['wcag2a','wcag2aa','wcag21a','wcag21aa']},
     });
     const ids = items => items.map(r => ({rule:r.id,nodes:r.nodes.length,targets:r.nodes.slice(0,6).map(n=>n.target)}));
-    return {pendingContrast: incomplete.filter(r=>r.id==='color-contrast').flatMap(r=>r.nodes.map(n=>n.target[0])), violations:ids(violations), incomplete:ids(incomplete), inapplicable:inapplicable.map(r=>r.id),
+    const nodes = incomplete.find(r => r.id === 'color-contrast')?.nodes ?? [];
+    const attribute = 'data-qa-contrast-node';
+    if (document.querySelector('[' + attribute + ']')) throw Error('Contrast audit identity collision');
+    const pending = candidate ? nodes.map((node, index) => {
+      const element = node.element;
+      if (!element?.isConnected || !container.contains(element) || element.getRootNode() !== document)
+        throw Error('Contrast target outside the audited DOM');
+      if (element.hasAttribute(attribute)) throw Error('Duplicate contrast target');
+      const original = node.target[0];
+      const matchesOriginal = typeof original === 'string' && document.querySelector(original) === element;
+      element.setAttribute(attribute, String(index));
+      return {selector:'[' + attribute + '="' + index + '"]', original, matchesOriginal};
+    }) : [];
+    return {pending, violations:ids(violations), incomplete:ids(incomplete), inapplicable:inapplicable.map(r=>r.id),
       passCount:passes.length,version:window.axe.version};
-  }, scope);
+  }, {scope, candidate});
   const location = new URL(page.url());
-  const {pendingContrast,...summary}=result;
-  const contrast=location.port==='31902' ? await inspectPendingContrast(page,pendingContrast) : [];
-  axeReceipts.push({port:location.port,path:location.pathname,scope,...summary,contrast});
+  try {
+    const contrast = await inspectPendingContrast(page, pending);
+    assert.equal(contrast.length, pending.length, 'Every axe target needs its own measurement');
+    const originalMismatches = pending.filter((n,index) => !n.matchesOriginal || contrast[index].originalMismatch).length;
+    axeReceipts.push({port:location.port,path:location.pathname,scope,...summary,originalMismatches,
+      contrast:contrast.map((row,index) => {
+        assert.equal(row.selector, pending[index].selector);
+        return {...row, selector:pending[index].original};
+      })});
+  } finally {
+    if (pending.length) await page.evaluate(() => {
+      for (const element of document.querySelectorAll('[data-qa-contrast-node]')) element.removeAttribute('data-qa-contrast-node');
+    });
+  }
   return summary;
 }
 

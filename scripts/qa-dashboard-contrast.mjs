@@ -9,8 +9,8 @@ const colors = Array.from({length:256}, (_, n) => {
 });
 function luminance([r,g,b]) { return .2126 * colors[r] + .7152 * colors[g] + .0722 * colors[b]; }
 
-export function textGeometry(selectors) {
-  return selectors.map(selector => {
+export function textGeometry(targets) {
+  return targets.map(({selector, original}) => {
     const el = document.querySelector(selector);
     if (!el) throw Error(`Missing contrast target ${selector}`);
     const changes = [];
@@ -53,7 +53,7 @@ export function textGeometry(selectors) {
         if (x2 > x1 && y2 > y1) changes.push({ink,required,box:[x1,y1,x2,y2]});
       }
     }
-    return {selector,changes};
+    return {selector,changes,originalMismatch: original !== undefined && document.querySelector(original) !== el};
   });
 }
 
@@ -82,10 +82,11 @@ async function rgb(image) { return sharp(image).removeAlpha().toColourspace('srg
 
 // A sticky header can overlap other text on a full-page exposure. Isolate any
 // inconclusive or failing target so only its own glyphs can change between shots.
-async function inspectIsolated(page, selector) {
+async function inspectIsolated(page, descriptor) {
+  const {selector} = descriptor;
   const target = page.locator(selector);
   await target.scrollIntoViewIfNeeded();
-  const [inkGeometry] = await page.evaluate(textGeometry, [selector]);
+  const [inkGeometry] = await page.evaluate(textGeometry, [descriptor]);
   const origin = await target.evaluate(el => {
     const rect = el.getBoundingClientRect();
     return [Math.floor(rect.left + scrollX), Math.floor(rect.top + scrollY)];
@@ -121,11 +122,12 @@ async function inspectIsolated(page, selector) {
   assert.deepEqual(dark.info,bare.info);
   const totals=new Map();
   collectContrasts([{selector,changes}],dark.data,light.data,bare.data,bare.info.width,bare.info.height,totals);
-  return {...totals.get(selector),method:'isolated-glyphs'};
+  return {...totals.get(selector),method:'isolated-glyphs',originalMismatch:inkGeometry.originalMismatch};
 }
 
-export async function inspectPendingContrast(page, selectors) {
-  if (!selectors.length) return [];
+export async function inspectPendingContrast(page, targets) {
+  if (!targets.length) return [];
+  const mismatches = new Set();
   const origin = await page.evaluate(()=>[scrollX,scrollY]);
   const totals = new Map();
   await page.evaluate(()=>scrollTo({left:0,top:0,behavior:'instant'}));
@@ -138,7 +140,8 @@ export async function inspectPendingContrast(page, selectors) {
       await page.evaluate(step=>{
         for (const el of document.querySelectorAll('*')) if (el.clientWidth && el.scrollWidth-el.clientWidth>1 && /^(auto|scroll)$/.test(getComputedStyle(el).overflowX)) el.scrollLeft=step*el.clientWidth;
       },offset);
-      const geometry=await page.evaluate(textGeometry,selectors);
+      const geometry=await page.evaluate(textGeometry,targets);
+      for (const row of geometry) if (row.originalMismatch) mismatches.add(row.selector);
       const options={fullPage:true,animations:'disabled',scale:'css'};
       const mask=await page.addStyleTag({content:'*, *::before, *::after { -webkit-text-fill-color:var(--qa-text-ink) !important; text-shadow:none !important; }'});
       const shots=[];
@@ -157,11 +160,12 @@ export async function inspectPendingContrast(page, selectors) {
       assert.equal(bare.info.channels,3);
       collectContrasts(geometry,dark.data,light.data,bare.data,bare.info.width,bare.info.height,totals);
     }
-    for (const [selector,row] of totals) {
-      if (row.pixels<2 || !row.pass) totals.set(selector,await inspectIsolated(page,selector));
+    for (const target of targets) {
+      const row = totals.get(target.selector);
+      if (row.pixels<2 || !row.pass) totals.set(target.selector,await inspectIsolated(page,target));
     }
   } finally {
     await page.evaluate(([x,y])=>{for(const el of document.querySelectorAll('*')) if(el.scrollLeft)el.scrollLeft=0; scrollTo({left:x,top:y,behavior:'instant'});},origin);
   }
-  return [...totals.values()];
+  return [...totals.values()].map(row => ({...row, originalMismatch:row.originalMismatch || mismatches.has(row.selector)}));
 }
