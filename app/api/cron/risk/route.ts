@@ -1,27 +1,25 @@
-import { timingSafeEqual } from "node:crypto";
-import { revalidatePath, revalidateTag } from "next/cache";
-import { getCachedHistoricalRiskSource, HISTORICAL_RISK_CACHE_TAG } from "@/lib/dashboard/get-historical-risk";
-import { fetchHistoricalRiskSource, RiskHistorySourceError } from "@/lib/dashboard/risk-history-source";
+import { authorizeProductionCron, executeHostedProcess } from "@/lib/operations/hosted";
+import { statusHttpCode } from "@/lib/operations/receipts";
+import { latestRiskSession } from "@/lib/dashboard/risk-history-source";
+import { runScheduledAdjustedRisk } from "@/lib/dashboard/scheduled-dashboard-models";
+import { invalidatePublishedModel } from "@/lib/dashboard/model-cache-invalidation";
+import { runScheduledSectorRefresh } from "@/lib/dashboard/sector-scheduled";
 
 export const runtime = "nodejs";
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 export async function GET(request: Request) {
-  const secret = process.env.CRON_SECRET;
-  const actual = new TextEncoder().encode(request.headers.get("authorization") ?? "");
-  const expected = new TextEncoder().encode(`Bearer ${secret ?? ""}`);
-  if (!secret || actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
-  try {
-    // Validate all adjusted histories before invalidating the last successful entry.
-    const candidate = await fetchHistoricalRiskSource();
-    revalidateTag(HISTORICAL_RISK_CACHE_TAG, "max");
-    await getCachedHistoricalRiskSource();
-    for (const path of ["/dashboard", "/en/dashboard", "/dashboard/preview-riesgo", "/en/dashboard/risk-preview"]) revalidatePath(path);
-    return Response.json({ refreshRequested: true, validatedCutoff: candidate.cutoffDate });
-  } catch (error) {
-    if (!(error instanceof RiskHistorySourceError)) throw error;
-    return Response.json({ refreshRequested: false, retainedPrevious: true, error: "Verified adjusted history unavailable" }, { status: 503 });
-  }
+  const denied = authorizeProductionCron(request);
+  if (denied) return denied;
+  const asOf = new Date().toISOString(), target = latestRiskSession(asOf);
+  // Separate receipts and data stores. One failure cannot certify or suppress the other task.
+  const [adjusted, sector] = await Promise.all([
+    executeHostedProcess("historical-risk",target,request,async () => {
+      const result = await runScheduledAdjustedRisk(target,asOf);
+      return invalidatePublishedModel("historical-risk",result);
+    }),
+    executeHostedProcess("sector-models",target,request,() => runScheduledSectorRefresh()),
+  ]);
+  return Response.json({adjusted,sector},{status:Math.max(statusHttpCode(adjusted.status),statusHttpCode(sector.status)),
+    headers:{"Cache-Control":"no-store"}});
 }

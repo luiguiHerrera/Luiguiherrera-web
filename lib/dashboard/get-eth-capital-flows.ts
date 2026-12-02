@@ -23,3 +23,5 @@ export async function getEthAutomaticModel(force=false){
     throw new CapitalFlowSourceError(`ETH source unavailable: ${error instanceof Error?error.message:'unknown error'}`);
   }
 }
+
+export const observeEthFlow = () => publication.observe();

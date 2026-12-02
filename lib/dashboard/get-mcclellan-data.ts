@@ -22,6 +22,19 @@ export const getCachedMcClellanSource = () => process.env.NODE_ENV === "developm
   : readPersistentMcClellanSource();
 
 export async function getMcClellanData() {
+  if (process.env.VERCEL_ENV === "production") {
+    const {getPublishedModel} = await import("./private-operation-edition");
+    const published = await getPublishedModel("mcclellan");
+    if (!published || published === "unavailable") {
+      const {legacySlot} = await import("./legacy-operation-slot");
+      const previous = await legacySlot<Awaited<ReturnType<typeof fetchMcClellanSource>>>([MCCLELLAN_CACHE_TAG,"closed-sessions"],MCCLELLAN_CACHE_TAG).catch(() => null);
+      return previous ? buildMcClellanData(previous) : null;
+    }
+    if (published) {
+      const {latestRiskSession} = await import("./risk-history-source");
+      return {...published.value, publicationHash:published.hash, stale:published.date < latestRiskSession()};
+    }
+  }
   try {
     // Freshness is evaluated at consumption time, independently of the cached calculation.
     return buildMcClellanData(await getCachedMcClellanSource());

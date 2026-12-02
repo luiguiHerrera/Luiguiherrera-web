@@ -1,0 +1,76 @@
+name: Dashboard operational qualification
+on:
+  push:
+    branches: ['codex/web03-operaciones-*']
+  pull_request:
+    paths:
+      - 'app/api/operations/**'
+      - 'app/api/cron/capital-flows/**'
+      - 'app/api/cron/ofr-fsi/**'
+      - 'app/api/cron/mcclellan/**'
+      - 'app/api/cron/risk/**'
+      - 'lib/operations/**'
+      - 'lib/dashboard/*operation*'
+      - 'lib/dashboard/sector-*'
+      - 'lib/dashboard/private-sector*'
+      - 'lib/dashboard/adapters/sector-*'
+      - 'scripts/qa-web03-*'
+      - 'scripts/*dashboard-operations-watch.py'
+      - '.github/workflows/dashboard-operations-*.yml'
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      STAT_LEVELS_LIVE_DATA: 'false'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22.23.2'
+          cache: npm
+      - name: Install locked website dependencies
+        run: npm ci --no-fund --no-audit
+      - name: Verify receipts, failure handling and the frozen model reference
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          out="$RUNNER_TEMP/web03-evidence"
+          mkdir -p "$out" "$RUNNER_TEMP/web03-baseline"
+          echo "WEB03_EVIDENCE=$out" >> "$GITHUB_ENV"
+          git archive e6cb4320b003059fd66dbacfe8ce3341c6f495a9 | tar -xf - -C "$RUNNER_TEMP/web03-baseline"
+          ln -s "$PWD/node_modules" "$RUNNER_TEMP/web03-baseline/node_modules"
+          python3 scripts/qa-web03-matrix.py --out "$out/matrix.json"
+          node --import ./scripts/trends-test-register.mjs --experimental-test-module-mocks --experimental-strip-types --test --test-reporter=tap \
+            lib/dashboard/{sector-retention,operation-edition}.test.ts lib/dashboard/adapters/{sector-etfs,sector-data-core}.test.ts \
+            lib/dashboard/{flow-operation,private-flow-store,durable-flow-publication,ewj-capital-flows-integration,private-operation-edition,private-sector-evidence,model-cron-integration}.test.mjs > "$out/contracts.tap"
+          python3 scripts/qa-web03-quantitative.py --baseline "$RUNNER_TEMP/web03-baseline" --out "$out/decimal.json"
+          python3 scripts/qa-web03-sector-oracle.py > "$out/sector-oracle.json"
+          ./node_modules/.bin/tsc --noEmit
+      - name: Exercise ES and EN in three browsers with offline financial providers
+        shell: bash
+        run: |
+          set -euo pipefail
+          browser_tools="$RUNNER_TEMP/web03-tools"
+          npm install --prefix "$browser_tools" --no-save --ignore-scripts --no-fund --no-audit playwright@1.62.1
+          "$browser_tools/node_modules/.bin/playwright" install --with-deps chromium firefox webkit
+          npm run build
+          for engine in chromium firefox webkit; do
+            node scripts/qa-web03-browser.mjs "$browser_tools" "$engine" "$WEB03_EVIDENCE/$engine.json"
+          done
+      - name: Preserve qualification results
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: web03-qualification-${{ github.sha }}
+          path: ${{ runner.temp }}/web03-evidence
+          if-no-files-found: error
+          retention-days: 30

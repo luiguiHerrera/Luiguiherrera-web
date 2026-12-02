@@ -22,3 +22,5 @@ export async function getEwjAutomaticModel(force=false) {
     throw new CapitalFlowSourceError(`EWJ source unavailable: ${error instanceof Error?error.message:'unknown error'}`);
   }
 }
+
+export const observeEwjFlow = () => publication.observe();

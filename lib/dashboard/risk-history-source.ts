@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { buildRiskIndicatorReferences } from './risk-indicator-history.ts';
 import { createHash } from "node:crypto";
 import { isClosed, isSession } from "../research/mcclellan-core.mjs";
@@ -8,6 +9,12 @@ export const RISK_HISTORY_SOURCE_NAME = "Yahoo Finance · cierres diarios ajusta
 export const RISK_HISTORY_SOURCE_URL = "https://help.yahoo.com/kb/SLN28256.html";
 export const RISK_HISTORY_ADJUSTMENT = "Cierres ajustados por splits y distribuciones";
 export class RiskHistorySourceError extends Error {}
+const legacyCacheLookup = new AsyncLocalStorage<boolean>();
+/** A cache-only lookup may trigger the legacy loader on a cold/stale Next entry.
+ * Block transport inside that request context without changing its cache key. */
+export function withoutRiskAcquisition<T>(read: () => Promise<T>): Promise<T> {
+  return legacyCacheLookup.run(true,read);
+}
 
 // Extend the dashboard's existing independently specified NYSE calendar to
 // cover the full five-year SPY window. Juneteenth first closed NYSE in 2022.
@@ -103,6 +110,7 @@ export function metricsFromRiskHistory(source: RiskHistorySource, asOf = new Dat
 
 /** Same free Yahoo chart provider already used by the hosted AC producer. */
 export async function fetchHistoricalRiskSource({ fetcher = fetch, asOf = new Date().toISOString() } = {}): Promise<RiskHistorySource> {
+  if (legacyCacheLookup.getStore()) throw new RiskHistorySourceError("No previous adjusted risk publication in cache");
   try {
     const cutoffDate = latestRiskSession(asOf);
     const symbols = ["SPY", ...SECTOR_RISK_SYMBOLS];

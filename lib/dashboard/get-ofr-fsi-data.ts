@@ -6,7 +6,7 @@ import { parseOfrFsiCsv, OfrFsiDataError, type OfrFsiSnapshot } from "./ofr-fsi"
 import { compareOfrHistory, refreshOfrFsiSnapshot } from "./ofr-fsi-source";
 
 export const OFR_FSI_CACHE_TAG = "ofr-fsi-publication-v1";
-const seed: OfrFsiSnapshot = {
+export const ofrSeed: OfrFsiSnapshot = {
   dataset: parseOfrFsiCsv(published.csv), retrievedAt: published.retrievedAt,
   sourceHash: published.sourceHash, refreshStatus: "current",
 };
@@ -15,9 +15,22 @@ const seed: OfrFsiSnapshot = {
  * the reviewed bundled history when storage is empty. Failed callbacks never
  * write over a valid publication. The status slot also bounds retries. */
 export async function getOfrFsiData(): Promise<OfrFsiSnapshot> {
+  if (process.env.VERCEL_ENV === "production") {
+    const {getPublishedModel} = await import("./private-operation-edition");
+    const published = await getPublishedModel("ofr-fsi");
+    if (!published || published === "unavailable") {
+      const { legacySlot } = await import("./legacy-operation-slot");
+      const previous = await legacySlot<OfrFsiSnapshot>([OFR_FSI_CACHE_TAG,"full-history"],OFR_FSI_CACHE_TAG).catch(() => null);
+      return {...(previous ?? ofrSeed), refreshStatus:"retained",lastRefreshError:"Hosted publication could not be verified"};
+    }
+    if (published) return published.retained ? {...published.value,refreshStatus:"retained",lastRefreshError:"Hosted publication could not be verified"} : published.value;
+  }
+  return getLegacyOfrFsi();
+}
+export async function getLegacyOfrFsi(): Promise<OfrFsiSnapshot> {
   const requestContext = AsyncLocalStorage.snapshot();
   let attempt: Promise<OfrFsiSnapshot> | undefined;
-  let previous = seed;
+  let previous = ofrSeed;
   let status = { failed: true };
   let lookupOnly = false;
   const download = (): Promise<OfrFsiSnapshot> => {
@@ -49,7 +62,7 @@ export async function getOfrFsiData(): Promise<OfrFsiSnapshot> {
   async function lastPublication(): Promise<OfrFsiSnapshot> {
     lookupOnly = true;
     try { return await readPublication(false); }
-    catch (error) { if (!(error instanceof OfrFsiDataError)) throw error; return seed; }
+    catch (error) { if (!(error instanceof OfrFsiDataError)) throw error; return ofrSeed; }
     finally { lookupOnly = false; }
   }
   previous = await lastPublication();

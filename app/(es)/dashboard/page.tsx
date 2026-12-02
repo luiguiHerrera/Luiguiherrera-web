@@ -1,3 +1,4 @@
+import { visibilityMarker } from "@/lib/operations/supervisor-visible";
 import { getHistoricalRiskMetrics } from "@/lib/dashboard/get-historical-risk";
 import { buildUnavailableQuantRiskData } from "@/lib/dashboard/risk-models";
 import PriceParticipationCard from "@/components/dashboard/PriceParticipationCard";
@@ -130,6 +131,7 @@ export async function DashboardContent({ locale = "es", previewMcClellan = false
     >
 
       <div className="mt-6 md:mt-8" data-market-snapshot={dashboardData.marketContext?.id} data-market-captured-at={dashboardData.marketContext?.capturedAt}
+      data-operations-observations={visibilityMarker(locale, process.env.VERCEL_GIT_COMMIT_SHA, financialEnvironment, mcclellanData, flowModels, historicalRisk, quantRisk)}
       data-ofr-source-hash={financialEnvironment?.sourceHash} data-ofr-refresh-status={financialEnvironment?.refreshStatus}>
         {financialEnvironment !== undefined ? <FinancialEnvironmentCard locale={locale} snapshot={financialEnvironment} /> : (
         <IntegratedRegimeModule

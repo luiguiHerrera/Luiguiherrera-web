@@ -1,18 +1,24 @@
-import { timingSafeEqual } from "node:crypto";
-import { getOfrFsiData } from "@/lib/dashboard/get-ofr-fsi-data";
+import { authorizeProductionCron, executeHostedProcess } from "@/lib/operations/hosted";
+import { statusHttpCode } from "@/lib/operations/receipts";
+import { expectedOfrObservation } from "@/lib/dashboard/operations-targets";
+import { runScheduledOfr } from "@/lib/dashboard/scheduled-dashboard-models";
+import { invalidatePublishedModel } from "@/lib/dashboard/model-cache-invalidation";
+
+import { recoverScheduledFlows } from "@/lib/dashboard/scheduled-flows";
 
 export const runtime = "nodejs";
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 export async function GET(request: Request) {
-  const secret = process.env.CRON_SECRET;
-  const actual = new TextEncoder().encode(request.headers.get("authorization") ?? "");
-  const expected = new TextEncoder().encode(`Bearer ${secret ?? ""}`);
-  if (!secret || actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
-  // Daily hosted access also triggers the hourly validated cache refresh. Next
-  // completes background refreshes after the response; no local machine is used.
-  const snapshot = await getOfrFsiData();
-  return Response.json({ refreshRequested: true, observationDate: snapshot.dataset.observations.at(-1)?.date, retrievedAt: snapshot.retrievedAt, refreshStatus: snapshot.refreshStatus });
+  const denied = authorizeProductionCron(request);
+  if (denied) return denied;
+  const asOf = new Date().toISOString(), target = expectedOfrObservation(asOf);
+  const primary = executeHostedProcess("ofr-fsi",target,request,async () => {
+    const result = await runScheduledOfr(target,asOf);
+    return invalidatePublishedModel("ofr-fsi",result);
+  });
+  const [receipt, recovery] = await Promise.all([primary, recoverScheduledFlows(request).catch(() => ({
+    process:"capital-flows",status:"VERIFICATION_FAILED",error:"UNKNOWN",receiptPersisted:false,
+  }))]);
+  return Response.json(recovery ? {...receipt,flowRecovery:recovery} : receipt,{status:statusHttpCode(receipt.status),headers:{"Cache-Control":"no-store"}});
 }

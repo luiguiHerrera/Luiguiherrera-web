@@ -41,9 +41,20 @@ const getDevelopmentCapitalFlow = createDevelopmentSourceCache({
   readPrevious: readPersistentCapitalFlow,
   isSourceError: error => error instanceof CapitalFlowSourceError,
 });
-export const getCachedCapitalFlow = (id:string) => process.env.NODE_ENV === 'development'
-  ? getDevelopmentCapitalFlow(id)
-  : readPersistentCapitalFlow(id);
+export async function getCachedCapitalFlow(id:string) {
+  if (process.env.VERCEL_ENV === 'preview') {
+    // Previews share the team's Blob allowance. Display a dated, bundled edition without opening a store.
+    const model = id === 'ewj' ? ewjSnapshot as CapitalFlowAssetPreview
+      : (snapshot as CapitalFlowAssetPreview[]).find(item => item.id === id);
+    if (!model) throw new CapitalFlowSourceError('Unknown preview flow asset');
+    return {...model, refreshMode:'snapshot' as const};
+  }
+  if (process.env.VERCEL_ENV === 'production') {
+    const {readPublishedFlow} = await import('./published-flow-reader');
+    return readPublishedFlow(id as CapitalFlowAssetPreview['id']);
+  }
+  return process.env.NODE_ENV === 'development' ? getDevelopmentCapitalFlow(id) : readPersistentCapitalFlow(id);
+}
 
 export async function getPublishedCapitalFlows(): Promise<CapitalFlowAssetPreview[]> {
   const asOf = new Date().toISOString();

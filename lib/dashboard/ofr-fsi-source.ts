@@ -51,20 +51,28 @@ export async function refreshOfrFsiSnapshot(
   previous: OfrFsiSnapshot,
   fetcher: typeof fetch = fetch,
   now: () => Date = () => new Date(),
+  onRejection?: (category: "RATE_LIMIT" | "TRANSPORT" | "TIMEOUT" | "AUTHORIZATION" | "INVALID_DATA" | "STALE" | "PARTIAL_SOURCE", acquired: boolean) => void,
 ): Promise<OfrFsiSnapshot> {
   const retained = (): OfrFsiSnapshot => ({ ...previous, refreshStatus: "retained", lastRefreshError: "Official source could not be refreshed" });
+  function reject(category: Parameters<NonNullable<typeof onRejection>>[0], acquired: boolean) {
+    onRejection?.(category, acquired);
+    return retained();
+  }
   let csv: string;
   try {
     const response = await fetcher(OFR_FSI_SOURCE_URL, {
       cache: "no-store", signal: AbortSignal.timeout(20_000), headers: { Accept: "text/csv" },
     });
-    if (!response.ok) return retained();
+    if (!response.ok) return reject(response.status === 429 ? "RATE_LIMIT" :
+      [401,403].includes(response.status) ? "AUTHORIZATION" : "TRANSPORT", false);
+    if (Number(response.headers.get("content-length")) > 4_000_000) return reject("INVALID_DATA", false);
     csv = await response.text();
+    if (Buffer.byteLength(csv) > 4_000_000) return reject("INVALID_DATA", true);
   } catch (error) {
     // Fetch's network errors and timeouts only; parsing/programming errors below
     // are not mistaken for transport failures.
     if (!(error instanceof TypeError || error instanceof DOMException)) throw error;
-    return retained();
+    return reject(error instanceof DOMException && error.name === "TimeoutError" ? "TIMEOUT" : "TRANSPORT", false);
   }
   let dataset;
   try {
@@ -72,12 +80,15 @@ export async function refreshOfrFsiSnapshot(
     if (!dataset.observations.some(row => row.fsi !== null)) throw new OfrFsiDataError("OFR publication has no index values");
   } catch (error) {
     if (!(error instanceof OfrFsiDataError)) throw error;
-    return retained();
+    return reject("INVALID_DATA", true);
   }
+  // The dashboard presents the final row. An incomplete new row must not
+  // displace a valid published index or be attributed to an earlier date.
+  if (dataset.observations.at(-1)?.fsi == null) return reject("PARTIAL_SOURCE", true);
   const retrievedAt = now().toISOString();
-  if (dataset.observations.at(-1)!.date > retrievedAt.slice(0, 10)) return retained();
+  if (dataset.observations.at(-1)!.date > retrievedAt.slice(0, 10)) return reject("INVALID_DATA", true);
   const changes = compareOfrHistory(previous.dataset, dataset);
-  if (changes === null) return retained();
+  if (changes === null) return reject(dataset.observations.at(-1)!.date < previous.dataset.observations.at(-1)!.date ? "STALE" : "PARTIAL_SOURCE", true);
   const sourceHash = createHash("sha256").update(csv).digest("hex");
   // Missing contributions remain null. They never cause a reconstructed FSI.
   return { dataset, retrievedAt, sourceHash, refreshStatus: "current",

@@ -1,6 +1,7 @@
 import type { IndicatorReference } from './indicator-history';
 /** Values remain decimal fractions until the presentation boundary. */
 export type HistoricalRiskMetrics = {
+  publicationHash?: string;
   references?: {var95: IndicatorReference | null; absorption: IndicatorReference | null};
   spy: {
     status: "available" | "unavailable";

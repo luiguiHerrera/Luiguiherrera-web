@@ -7,7 +7,9 @@ import type {SectorEtfsResult} from './adapters/sector-data-core.ts';
 export const SECTOR_RETAINED_NOTE='Se conserva el último corte sectorial validado con su fecha original. Actualización pendiente: la fuente no ha devuelto un nuevo corte completo válido.';
 const DAY=86_400_000,LEASE=300_000;
 const DATE_REPAIR = 'Stored sector publication has inconsistent observation dates';
-export type SectorPublication={schemaVersion:1;kind:'complete'|'published-risk';snapshot:SectorEtfsResult;cutoffDate:string;snapshotHash:string;capturedAt:string;lastAttemptAt:string;state:'refreshing'|'complete';lastRefreshError?:string};
+export type SectorPublication={schemaVersion:1;kind:'complete'|'published-risk';snapshot:SectorEtfsResult;cutoffDate:string;snapshotHash:string;capturedAt:string;lastAttemptAt:string;state:'refreshing'|'complete';lastRefreshError?:string;attempt?:SectorAttempt;acquisition?:SectorAcquisitionLink};
+export type SectorAttempt={target:string;day:string;reservations:number;requestsReserved:number;budget:{at:string;count:number}[];retryable:boolean};
+export type SectorAcquisitionLink={schema:'sector-acquisition/1';manifestHash:string;sourceHashes:string[];start:string;end:string;observations:number};
 export type SectorPublicationStore={read():Promise<{value:SectorPublication;etag:string}|null>;write(value:SectorPublication,etag?:string):Promise<string>;isConflict(error:unknown):boolean;isUnavailable(error:unknown):boolean};
 type PublicationCache={get(key:string):Promise<unknown>;set(key:string,value:unknown,options:{ttl:number}):Promise<unknown>};
 export const sectorSnapshotHash=(snapshot:SectorEtfsResult)=>createHash('sha256').update(JSON.stringify(snapshot)).digest('hex');
@@ -23,18 +25,11 @@ export function presentSectorPublication(record:SectorPublication,now=Date.now()
   });
   return {module:record.snapshot.rotation?annotate(record.snapshot.module):record.snapshot.module,
     rotation:record.snapshot.rotation?{...record.snapshot.rotation,...annotate(record.snapshot.rotation)}:null,
-    quantRisk:annotate(record.snapshot.quantRisk)};
+    quantRisk:{...annotate(record.snapshot.quantRisk),sectorPublicationHash:record.snapshotHash}};
 }
 
-export function createSectorPublicationReader({store,cache,seed,load,readLegacy,validate,isSourceError,now=Date.now}:{
-  store:SectorPublicationStore;cache:PublicationCache;seed:SectorEtfsResult|null;
-  load:()=>Promise<SectorEtfsResult>;readLegacy?:()=>Promise<SectorEtfsResult>;
-  validate:(snapshot:SectorEtfsResult,now:number,allowStale:boolean)=>SectorEtfsResult;
-  isSourceError:(error:unknown)=>boolean;now?:()=>number;
-}) {
-  let pending:Promise<SectorEtfsResult>|undefined;
-  const seedHash=seed?sectorSnapshotHash(seed):null;
-  function inspect(value: unknown): 'valid' | 'date-mismatch' | 'invalid' {
+export function inspectSectorRecord(value: unknown, seedHash: string|null, now: () => number,
+    validate: (snapshot:SectorEtfsResult,now:number,allowStale:boolean)=>SectorEtfsResult, isSourceError:(error:unknown)=>boolean): 'valid' | 'date-mismatch' | 'invalid' {
     const p = value as SectorPublication;
     if (p?.schemaVersion !== 1 || !['complete','published-risk'].includes(p.kind) || !['refreshing','complete'].includes(p.state)
         || !p.snapshot || !Number.isFinite(Date.parse(p.capturedAt)) || !Number.isFinite(Date.parse(p.lastAttemptAt))
@@ -54,6 +49,16 @@ export function createSectorPublicationReader({store,cache,seed,load,readLegacy,
     const date = dateOf(p.snapshot);
     return date && date === p.cutoffDate && date <= latestRiskSession(new Date(now()).toISOString()) ? 'valid' : 'invalid';
   }
+
+export function createSectorPublicationReader({store,cache,seed,load,readLegacy,validate,isSourceError,now=Date.now}:{
+  store:SectorPublicationStore;cache:PublicationCache;seed:SectorEtfsResult|null;
+  load:()=>Promise<SectorEtfsResult>;readLegacy?:()=>Promise<SectorEtfsResult>;
+  validate:(snapshot:SectorEtfsResult,now:number,allowStale:boolean)=>SectorEtfsResult;
+  isSourceError:(error:unknown)=>boolean;now?:()=>number;
+}) {
+  let pending:Promise<SectorEtfsResult>|undefined;
+  const seedHash=seed?sectorSnapshotHash(seed):null;
+  const inspect=(value:unknown)=>inspectSectorRecord(value,seedHash,now,validate,isSourceError);
   const valid = (value:unknown):value is SectorPublication => inspect(value) === 'valid';
   const cachedRead=async()=>{try{return await cache.get('publication');}catch(error){if(error instanceof Error&&'digest' in error)throw error;return null;}};
   const cachedWrite=async(record:SectorPublication)=>{try{await cache.set('publication',record,{ttl:3600});}catch(error){if(error instanceof Error&&'digest' in error)throw error;/* The file is authoritative. */}};
@@ -148,3 +153,41 @@ export function createSectorPublicationReader({store,cache,seed,load,readLegacy,
   return ()=>pending??=(read().finally(()=>{pending=undefined;}));
 }
 class SectorPublicationRegressionError extends Error {}
+
+// Public reads can serve an existing archive, a validated cache, or the dated bundled output.
+// There is deliberately no acquisition callback in this interface.
+export function createSectorReadView({store,cache,seed,validate,isSourceError,now=Date.now}:
+    Pick<Parameters<typeof createSectorPublicationReader>[0],'store'|'cache'|'seed'|'validate'|'isSourceError'|'now'>) {
+  const seedHash=seed && sectorSnapshotHash(seed);
+  let lastRead:SectorPublication|undefined;
+  return async ():Promise<SectorEtfsResult> => {
+    const instant=now(), asOf=new Date(instant).toISOString();
+    const available=(v:unknown):v is SectorPublication=>inspectSectorRecord(v,seedHash,()=>instant,validate,isSourceError)==='valid';
+    let reason='No complete sector archive';
+    try {
+      const current=await store.read();
+      if(current && available(current.value)) {
+        if(current.value.snapshotHash!==lastRead?.snapshotHash) {
+          try { await cache.set('publication',current.value,{ttl:3600}); }
+          catch(error){ if(error instanceof Error && 'digest' in error)throw error; }
+        }
+        lastRead=current.value;
+        return presentSectorPublication(current.value,instant);
+      }
+      if(current)reason='Stored sector publication failed validation';
+    } catch(error) {
+      if(!store.isUnavailable(error))throw error;
+      reason='Sector storage temporarily unavailable';
+    }
+    if(available(lastRead))return presentSectorPublication({...lastRead,lastRefreshError:reason},instant);
+    try {
+      const prior=await cache.get('publication');
+      if(available(prior))return presentSectorPublication({...prior,lastRefreshError:reason},instant);
+    } catch(error){ if(error instanceof Error && 'digest' in error)throw error; }
+    const cut=seed && dateOf(seed);
+    return seed && seedHash && cut && cut<=latestRiskSession(asOf)
+      ? presentSectorPublication({schemaVersion:1,kind:'published-risk',snapshot:seed,snapshotHash:seedHash,cutoffDate:cut,
+          state:'complete',capturedAt:asOf,lastAttemptAt:asOf,lastRefreshError:reason},instant)
+      : buildUnavailableSectorResult(reason);
+  };
+}

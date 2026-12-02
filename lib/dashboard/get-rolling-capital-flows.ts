@@ -57,3 +57,5 @@ export async function getRollingAutomaticModel(id: RollingFund, force = false) {
     throw new CapitalFlowSourceError(`${id}: flow archive unavailable`, { cause: error });
   }
 }
+
+export const observeRollingFlow = (id: RollingFund) => publications[id].observe();

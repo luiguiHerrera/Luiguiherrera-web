@@ -7,6 +7,7 @@ export type McClellanPreviewPoint = {
 };
 
 export type McClellanPreviewData = {
+  publicationHash?: string;
   points: McClellanPreviewPoint[];
   declaredTotal: number;
   cutoffDate: string;

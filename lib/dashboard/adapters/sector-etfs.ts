@@ -1,5 +1,5 @@
 import { latestRiskSession, riskSessionDates } from "../risk-history-source.ts";
-import { unstable_cache } from "next/cache.js";
+import { createHash } from "node:crypto";
 import {createPrivateSectorPublication} from "../private-sector-publication.ts";
 import publishedRisk from "../sector-risk-published.json";
 import { withoutRetiredSectorIndex } from "../risk-models.ts";
@@ -9,7 +9,6 @@ import {
   MIN_SECTOR_HISTORY,
   isSectorDate,
   parseAlphaVantagePrices,
-  sanitizeProviderMessage,
   sectorObservationDate,
   SectorDataUnavailableError,
   SectorObservationDateError,
@@ -58,6 +57,7 @@ async function fetchSectorHistory(
   apiKey: string,
   fetcher: SectorFetch,
   cutoff: string,
+  record?: (symbol:string,bytes:Uint8Array)=>void,
 ): Promise<SectorHistory> {
   const meta = SECTOR_ETFS.find((etf) => etf.symbol === symbol);
   if (!meta) throw new Error(`unknown sector symbol: ${symbol}`);
@@ -74,11 +74,12 @@ async function fetchSectorHistory(
       // HTTP 200 may contain a quota error. Only the validated sector snapshot
       // below is cacheable; never retain the raw provider response for a day.
       cache: "no-store",
+      redirect: "error",
       signal: AbortSignal.timeout(ALPHA_VANTAGE_TIMEOUT_MS),
     });
   } catch (error) {
     if (!isSourceTransportError(error)) throw error;
-    throw new SectorDataUnavailableError(`Alpha Vantage ${symbol} transport unavailable`);
+    throw new SectorDataUnavailableError(`Alpha Vantage ${symbol} ${error instanceof Error && ['AbortError','TimeoutError'].includes(error.name)?'timeout':'transport unavailable'}`);
   }
   if (!response.ok) {
     logSourceIssue(symbol, "http_error", { status: response.status });
@@ -87,9 +88,16 @@ async function fetchSectorHistory(
 
   let payload: AlphaVantageDailyResponse;
   try {
-    payload = await response.json();
+    if (Number(response.headers.get('content-length'))>600_000) throw new SectorDataUnavailableError('Sector response exceeds compact size');
+    const bytes=new Uint8Array(await response.arrayBuffer());
+    if(bytes.length>600_000)throw new SectorDataUnavailableError('Sector response exceeds compact size');
+    const original=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+    if(bytes.length>0 && apiKey.length>=12 && original.includes(apiKey)) throw new SectorDataUnavailableError('Sector response echoed credential');
+    payload = JSON.parse(original);
+    record?.(symbol,bytes);
   } catch (error) {
-    if (!(error instanceof SyntaxError && !("digest" in error)) && !isSourceTransportError(error)) throw error;
+    const invalidEncoding=error instanceof TypeError && (error as {code?:string}).code==='ERR_ENCODING_INVALID_ENCODED_DATA';
+    if (!(error instanceof SyntaxError && !("digest" in error)) && !invalidEncoding && !isSourceTransportError(error)) throw error;
     throw new SectorDataUnavailableError(`Alpha Vantage ${symbol} invalid response`);
   }
   if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
@@ -105,20 +113,19 @@ async function fetchSectorHistory(
   if (series && prices.length !== Object.keys(series).filter(date => date <= cutoff).length) {
     throw new SectorDataUnavailableError(`Alpha Vantage ${symbol} invalid closed-session quote`);
   }
-  const message = sanitizeProviderMessage(providerMessage(payload));
+  const message = providerMessage(payload);
   if (message || prices.length < MIN_SECTOR_HISTORY) {
-    logSourceIssue(symbol, message ? "provider_message" : "insufficient_history", {
-      parsedRows: prices.length,
-      message,
-      topLevelKeys: Object.keys(payload).slice(0, 8),
-    });
-    throw new SectorDataUnavailableError(message ? `Alpha Vantage ${symbol} provider response` : `Alpha Vantage ${symbol} returned ${prices.length} sessions`);
+    const code = message && /rate.limit|call.frequency|calls.per|quota/i.test(message) ? 'quota'
+      : message && /premium|subscription|access denied|invalid api key/i.test(message) ? 'entitlement' : 'provider response';
+    logSourceIssue(symbol, message ? code : 'insufficient_history', { parsedRows: prices.length });
+    throw new SectorDataUnavailableError(message ? `Alpha Vantage ${symbol} ${code}` : `Alpha Vantage ${symbol} returned ${prices.length} sessions`);
   }
 
   if (payload["Meta Data"]?.["2. Symbol"] !== symbol) {
     throw new SectorDataUnavailableError(`Alpha Vantage ${symbol} identity mismatch`);
   }
   if (prices[0].date < "2020-01-01") throw new SectorDataUnavailableError(`Alpha Vantage ${symbol} outside the supported calendar`);
+  if(prices.at(-1)?.date!==cutoff)throw new SectorDataUnavailableError(`Alpha Vantage ${symbol} stale close`);
   const expected = riskSessionDates(prices[0].date, cutoff);
   if (expected.length !== prices.length || expected.some((date, index) => date !== prices[index].date)) {
     throw new SectorDataUnavailableError(`Alpha Vantage ${symbol} incomplete daily sessions through ${cutoff}`);
@@ -133,33 +140,51 @@ async function fetchSectorHistory(
   };
 }
 
-export async function loadSectorEtfsData(options: SectorLoadOptions = {}): Promise<SectorEtfsResult> {
-  const apiKey = options.apiKey ?? process.env.ALPHA_VANTAGE_API_KEY;
-  if (!apiKey) return buildUnavailableSectorResult("credencial de proveedor ausente");
-
-  const fetcher = options.fetcher ?? fetch;
-  const sleep = options.sleep ?? ((milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds)));
-
-  try {
-    const now = options.now ?? Date.now();
-    const cutoff = latestRiskSession(new Date(now).toISOString());
-    const histories: SectorHistory[] = [];
-    for (const etf of SECTOR_ETFS) {
-      histories.push(await fetchSectorHistory(etf.symbol, apiKey, fetcher, cutoff));
-      if (histories.length < SECTOR_ETFS.length) await sleep(ALPHA_VANTAGE_REQUEST_DELAY_MS);
+export type SectorBatch = {
+  snapshot: SectorEtfsResult;
+  sources: {symbol:string;sha256:string;raw:string;first:string;last:string;observations:number}[];
+  start:string;
+  end:string;
+  observations:number;
+};
+export async function acquireSectorBatch(options: SectorLoadOptions & {apiKey:string;delayMs?:number;beforeRequest?:()=>void;transportRetry?:boolean}):Promise<SectorBatch>{
+  const now=options.now??Date.now();
+  const cutoff=latestRiskSession(new Date(now).toISOString());
+  const histories:SectorHistory[]=[];
+  const sources:SectorBatch['sources']=[];
+  const sleep=options.sleep??(ms=>new Promise(resolve=>setTimeout(resolve,ms)));
+  let canRetry=options.transportRetry===true;
+  for(const etf of SECTOR_ETFS) {
+    let raw:Uint8Array|undefined;
+    const fetchOne=()=>{
+      options.beforeRequest?.();
+      return fetchSectorHistory(etf.symbol,options.apiKey,options.fetcher??fetch,cutoff,(_,bytes)=>{raw=bytes;});
+    };
+    let history:SectorHistory;
+    try{history=await fetchOne();}
+    catch(error){
+      if(!canRetry || !(error instanceof SectorDataUnavailableError) || !/transport unavailable|timeout|HTTP 502|HTTP 504/.test(error.message))throw error;
+      canRetry=false;
+      await sleep(options.delayMs??ALPHA_VANTAGE_REQUEST_DELAY_MS);
+      history=await fetchOne();
     }
-    try {
-      return buildSectorResult(histories, now);
-    } catch (error) {
-      // These are the existing core's explicit source-history validation failures.
-      if (error instanceof Error && error.constructor === Error && !("digest" in error) &&
-          /^(sector coverage \d+\/\d+|common sector history \d+\/\d+|latest common sector session is unavailable|latest common sector session is stale: \d{4}-\d{2}-\d{2})$/.test(error.message)) {
-        throw new SectorDataUnavailableError(error.message);
-      }
-      throw error;
-    }
-  } catch (error) {
-    if (!(error instanceof SectorDataUnavailableError)) throw error;
+    if(!raw)throw new SectorDataUnavailableError('Sector source bytes unavailable');
+    histories.push(history);
+    sources.push({symbol:etf.symbol,sha256:createHash('sha256').update(raw).digest('hex'),
+      raw:Buffer.from(raw).toString('base64'),first:history.prices[0].date,last:history.latestDate,observations:history.prices.length});
+    if(histories.length<SECTOR_ETFS.length)await sleep(options.delayMs??ALPHA_VANTAGE_REQUEST_DELAY_MS);
+  }
+  const snapshot=buildSectorResult(histories,now);
+  const start=sources.map(s=>s.first).sort().at(-1)!;
+  return {snapshot,sources,start,end:cutoff,observations:riskSessionDates(start,cutoff).length};
+}
+
+// Explicitly injected source for conformity and offline diagnostics. Public readers have no provider transport.
+export async function loadSectorEtfsData(options:SectorLoadOptions={}):Promise<SectorEtfsResult>{
+  if(!options.apiKey || !options.fetcher)return buildUnavailableSectorResult('credencial o transporte de diagnóstico ausentes');
+  try{return (await acquireSectorBatch({...options,apiKey:options.apiKey})).snapshot;}
+  catch(error){
+    if(!(error instanceof SectorDataUnavailableError))throw error;
     return buildUnavailableSectorResult(error.message);
   }
 }
@@ -217,17 +242,9 @@ export function requireCompleteSectorSnapshot(result: SectorEtfsResult, now = Da
   return result;
 }
 
-const getPersistentSectorSnapshot = unstable_cache(
-  async () => requireCompleteSectorSnapshot(await loadSectorEtfsData()),
-  ["dashboard-sector-snapshot-v3-valid-only"],
-  { revalidate: REVALIDATE_SECONDS, tags: ["dashboard-sector-snapshot"] },
-);
-
-const seed={...buildUnavailableSectorResult("Historical sector rankings unavailable"),quantRisk:publishedRisk.quantRisk} as SectorEtfsResult;
-const getPublication=createPrivateSectorPublication({seed,
-  load:()=>loadSectorEtfsData(),readLegacy:getPersistentSectorSnapshot,
-  validate:requireCompleteSectorSnapshot,isSourceError:error=>error instanceof SectorDataUnavailableError,
-});
+export const sectorModelSeed={...buildUnavailableSectorResult("Historical sector rankings unavailable"),quantRisk:publishedRisk.quantRisk} as SectorEtfsResult;
+const getPublication=createPrivateSectorPublication({seed:sectorModelSeed,validate:requireCompleteSectorSnapshot,
+  isSourceError:error=>error instanceof SectorDataUnavailableError});
 
 export async function getStrictSectorEtfsData() {
   const snapshot=await getPublication();

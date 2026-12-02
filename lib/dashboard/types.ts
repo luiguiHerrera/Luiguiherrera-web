@@ -91,6 +91,7 @@ export type SectorRotationData = DashboardDataSource & {
 };
 
 export type QuantRiskData = DashboardDataSource & {
+  sectorPublicationHash?: string;
   historicalRisk?: HistoricalRiskMetrics;
   unavailabilityReason?: string;
   ewmaVolAnnualized: number | null;
