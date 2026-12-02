@@ -7,23 +7,28 @@ import {launchLoopbackBrowser} from './qa-dashboard-loopback.mjs';
 import {readVisibilityMarker} from '../lib/operations/supervisor-visible.ts';
 
 const baseline = '30ff623875c0e557b92f6ff99a0318bf3f85bba0';
-const [engine, output] = process.argv.slice(2);
+const [engine, output, oraclePath] = process.argv.slice(2);
 assert.ok(['chromium','firefox','webkit'].includes(engine));
 assert.match(process.env.GITHUB_SHA, /^[a-f0-9]{40}$/);
 const qa = createRequire(path.join(process.env.WEB02_TOOLS, 'package.json'));
 const browser = await launchLoopbackBrowser(qa('playwright')[engine]);
 const sha256 = value => createHash('sha256').update(value).digest('hex');
 const receipts = [];
+const transitions = [];
+const axeReceipts = [];
+const oracle = JSON.parse(await readFile(oraclePath,'utf8'));
 
 async function accessibility(page, scope) {
   const result = await page.evaluate(async selector => {
-    const {violations, passes} = await window.axe.run(document.querySelector(selector), {
+    const {violations, passes, incomplete, inapplicable} = await window.axe.run(document.querySelector(selector), {
       runOnly:{type:'tag', values:['wcag2a','wcag2aa','wcag21a','wcag21aa']},
     });
-    return {violations:violations.map(r => [r.id, r.nodes.length]), passCount:passes.length};
+    const ids = items => items.map(r => ({rule:r.id,nodes:r.nodes.length,targets:r.nodes.slice(0,6).map(n=>n.target)}));
+    return {violations:ids(violations), incomplete:ids(incomplete), inapplicable:inapplicable.map(r=>r.id),
+      passCount:passes.length,version:window.axe.version};
   }, scope);
-  assert.ok(result.passCount > 0);
-  assert.deepEqual(result.violations, []);
+  const location = new URL(page.url());
+  axeReceipts.push({port:location.port,path:location.pathname,scope,...result});
   return result;
 }
 
@@ -47,6 +52,11 @@ async function capture(page, route, sha) {
     result.modules[id] = {n:tokens.length, hash:sha256(JSON.stringify(tokens))};
   }
   for (const id of ['price-participation','flows','vix']) assert.ok(result.modules[id].n > 0);
+  result.ofr = await captureOfr(page,result.observations['ofr-fsi'].date);
+  return result;
+}
+
+async function captureOfr(page,date) {
   const card = page.locator('[data-financial-environment]');
   await card.evaluate(el => {for (let p = el.parentElement; p; p = p.parentElement) if (p.matches('details')) p.open = true;});
   const toggle = card.locator('button[aria-expanded][aria-controls$="-details"]');
@@ -61,15 +71,46 @@ async function capture(page, route, sha) {
   const [download] = await Promise.all([page.waitForEvent('download'), csvButton.press('Enter')]);
   const bytes = await readFile(await download.path());
   const lines = bytes.toString('utf8').trimEnd().split(/\r?\n/);
-  const ofr = result.observations['ofr-fsi'];
-  assert.match(lines.at(-1), new RegExp('^' + ofr.date + ','));
+  assert.match(lines.at(-1), new RegExp('^' + date + ','));
   assert.ok(lines.length > 2);
   assert.ok(summary.replace(/\D/g,'').includes(String(lines.length - 1)));
-  result.ofr = {rows:lines.length-1,bytes:bytes.length,filename:download.suggestedFilename(),
+  return {rows:lines.length-1,bytes:bytes.length,filename:download.suggestedFilename(),
     sha256:sha256(bytes),table:sha256(await table.locator('table').innerText()),
     states:await card.locator('[role=status]').allInnerTexts(),range:await range.isChecked(),summary,
     expanded:await toggle.getAttribute('aria-expanded'),axe:await accessibility(page,'[data-financial-environment]')};
-  return result;
+}
+
+async function cycle(context,variant,port,locale) {
+  const page = await context.newPage();
+  const states = [];
+  for (const phase of ['verified','outage','recovery','revision']) {
+    const expected = oracle[phase];
+    const record = {phase,locale,variant};
+    states.push(record);
+    try {
+      const prefix = locale === 'en' ? '/en' : '';
+      const response = await page.goto('http://127.0.0.1:' + port + prefix + '/qa-web031-state/' + phase);
+      assert.equal(response.status(),200);
+      const card = page.locator('[data-financial-environment]');
+      await page.evaluate(qa('axe-core').source);
+      const shown = await card.locator('time').first().getAttribute('datetime');
+      assert.equal(shown,expected.last);
+      const number = new Intl.NumberFormat(locale,{minimumFractionDigits:3,maximumFractionDigits:3})
+        .format(expected.value).replace(/-/g,'−');
+      assert.ok(await card.getByText(number,{exact:true}).count() > 0);
+      const actual = await captureOfr(page,shown);
+      assert.equal(actual.sha256,expected.sha256);
+      assert.equal(actual.rows,expected.rows);
+      assert.equal(actual.bytes,expected.bytes);
+      assert.equal(actual.states.includes(expected.retainedNotice[locale]),expected.status === 'retained');
+      record.result = {cut:shown,displayed:number,csv:actual.sha256,rows:actual.rows,
+        status:expected.status,observedNotices:actual.states,axe:actual.axe,sourceHash:expected.sourceHash};
+    } catch (error) {
+      record.error = String(error.message).split('\n')[0].slice(0,240);
+    }
+  }
+  await page.close();
+  return states;
 }
 
 try {
@@ -92,6 +133,17 @@ try {
       } finally { await context.close(); }
     }
   }
+  for (const [variant,port] of [['baseline',31903],['candidate',31902]]) {
+    for (const locale of ['es','en']) {
+      const context = await browser.newContext({locale:locale==='en'?'en-US':'es-ES',timezoneId:'Europe/Madrid',serviceWorkers:'block'});
+      try { transitions.push(...await cycle(context,variant,port,locale)); } finally { await context.close(); }
+    }
+  }
+  assert.deepEqual(axeReceipts.filter(row=>!row.passCount || row.violations.length).map(row=>[row.path,row.scope,row.violations]),[]);
+  assert.deepEqual(transitions.filter(r => r.error).map(r=>[r.variant,r.locale,r.phase,r.error]),[]);
+  for (const t of transitions.filter(r=>r.variant==='candidate')) {
+    assert.deepEqual(t.result,transitions.find(r=>r.variant==='baseline' && r.locale===t.locale && r.phase===t.phase).result);
+  }
   assert.deepEqual(receipts.filter(r => r.error).map(r => [r.variant,r.route,r.error]), []);
   for (const row of receipts.filter(r => r.variant === 'candidate')) {
     assert.deepEqual(row.result, receipts.find(r => r.variant === 'baseline' && r.route === row.route).result, row.route);
@@ -102,6 +154,6 @@ try {
     assert.equal(dashboards[0].result.ofr.sha256, dashboards[1].result.ofr.sha256);
   }
 } finally {
-  await writeFile(output,JSON.stringify({engine,version:browser.version(),receipts},null,2));
+  await writeFile(output,JSON.stringify({engine,version:browser.version(),receipts,transitions,axeReceipts},null,2));
   await browser.close();
 }
