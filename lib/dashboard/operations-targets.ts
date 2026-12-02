@@ -27,3 +27,8 @@ export function ofrWithinReleaseWindow(cut: string, asOf: string) {
   const day = new Date(expectedOfrObservation(asOf) + "T12:00Z");
   return cut >= previousBusinessDay(day);
 }
+
+export function ofrObservationStatus(cut: string, asOf = new Date().toISOString()) {
+  if (cut >= expectedOfrObservation(asOf)) return 'current';
+  return ofrWithinReleaseWindow(cut, asOf) ? 'pending' : 'delayed';
+}

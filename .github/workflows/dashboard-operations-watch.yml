@@ -2,7 +2,7 @@ name: Dashboard operational supervision
 on:
   workflow_dispatch:
   schedule:
-    - cron: '47 9 * * *'
+    - cron: '47 18 * * *'
 permissions:
   contents: read
   actions: read

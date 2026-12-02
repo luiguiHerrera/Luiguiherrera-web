@@ -86,7 +86,7 @@ export async function publishEdition<T>(store: EditionStore<T>, options: {
     // Another process may have advanced the authority during acquisition.
     let latest;
     try { latest = await store.read(); } catch { latest = null; }
-    stages.readBack = Boolean(latest);
+    stages.readBack = !!latest && latest.etag === stored.etag;
     if (!latest || latest.etag !== stored.etag) return {...facts(latest?.edition ?? prior),status:"VERIFICATION_FAILED",error:latest ? "CONFLICT" : "STORAGE"};
     return {...facts(latest.edition), status:inWindow ? "PENDING_SOURCE" : "UNCHANGED", error:inWindow ? "NOT_DUE" : null};
   }
@@ -99,7 +99,8 @@ export async function publishEdition<T>(store: EditionStore<T>, options: {
   try { read = await store.read(); } catch { read = null; }
   stages.readBack = Boolean(read);
   if (!read) return {...facts(prior), status:"VERIFICATION_FAILED", error:"STORAGE"};
-  if (read.edition.hash !== candidate.hash || read.edition.date !== candidate.date) {
+  if (read.edition.hash !== candidate.hash || read.edition.date !== candidate.date || read.edition.revision !== candidate.revision) {
+    stages.readBack = false;
     return {...facts(read.edition),status:read.edition.hash === prior?.hash ? "RETAINED" : "VERIFICATION_FAILED",error:acknowledged ? "READER" : (read.edition.hash === prior?.hash ? "STORAGE" : "CONFLICT")};
   }
   stages.persisted = true;

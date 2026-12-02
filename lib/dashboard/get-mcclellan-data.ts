@@ -28,11 +28,13 @@ export async function getMcClellanData() {
     if (!published || published === "unavailable") {
       const {legacySlot} = await import("./legacy-operation-slot");
       const previous = await legacySlot<Awaited<ReturnType<typeof fetchMcClellanSource>>>([MCCLELLAN_CACHE_TAG,"closed-sessions"],MCCLELLAN_CACHE_TAG).catch(() => null);
-      return previous ? buildMcClellanData(previous) : null;
+      return previous ? {...buildMcClellanData(previous), retained:true} : null;
     }
     if (published) {
       const {latestRiskSession} = await import("./risk-history-source");
-      return {...published.value, publicationHash:published.hash, stale:published.date < latestRiskSession()};
+      const {publishedOperationState} = await import("./public-operation-status");
+      const state = await publishedOperationState("mcclellan", published.date, published.hash);
+      return {...published.value, retained:!!published.retained || state !== "verified", publicationHash:published.hash, stale:published.date < latestRiskSession()};
     }
   }
   try {

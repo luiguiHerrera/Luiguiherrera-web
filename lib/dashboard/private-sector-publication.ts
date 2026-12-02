@@ -34,6 +34,28 @@ export function createPrivateSectorStore(environment:'production'|'preview', tra
 
 export function createPrivateSectorPublication(options:Omit<Parameters<typeof createSectorReadView>[0],'store'|'cache'>){
   const environment=process.env.VERCEL_ENV==='production'?'production':'preview';
-  return createSectorReadView({...options,store:createPrivateSectorStore(environment),
+  const store = createPrivateSectorStore(environment);
+  const readStore = environment === 'production' ? {...store, read:async () => {
+    const {unstable_cache} = await import('next/cache.js');
+    const {operationStatusTag} = await import('../operations/status-tag.ts');
+    return unstable_cache(store.read.bind(store), ['sector-public-archive-v1'],
+      {revalidate:86400,tags:[operationStatusTag('sector-models')]})();
+  }} : store;
+  const read = createSectorReadView({...options,store:readStore,
     cache:getCache({namespace:`dashboard-sectors-${environment}-v1`})});
+
+  return async () => {
+    const snapshot = await read();
+    const model = snapshot.quantRisk;
+    if (environment !== 'production' || model.refreshStatus !== 'current' || !model.sectorPublicationHash) return snapshot;
+    const {publishedOperationState} = await import('./public-operation-status');
+    const {sectorObservationDate} = await import('./adapters/sector-data-core.ts');
+    const date = sectorObservationDate(model.lastUpdated);
+    const state = date && await publishedOperationState('sector-models', date, model.sectorPublicationHash);
+    if (state === 'verified' || state === 'pending') return snapshot;
+    const held = {dataStatus:'delayed' as const, refreshStatus:'retained' as const,
+      lastRefreshError:'Latest scheduled check could not be verified'};
+    return {...snapshot, module:{...snapshot.module,...held}, quantRisk:{...model,...held},
+      rotation:snapshot.rotation && {...snapshot.rotation,...held}};
+  };
 }

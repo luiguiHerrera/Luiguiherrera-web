@@ -33,7 +33,9 @@ export async function getHistoricalRiskMetrics(): Promise<HistoricalRiskMetrics>
     }
     if (published) {
       const {latestRiskSession} = await import("./risk-history-source");
-      return {...published.value, publicationHash:published.hash, updateStatus:!published.retained && published.date === latestRiskSession() ? "current" : "retained"};
+      const {publishedOperationState} = await import("./public-operation-status");
+      const state = await publishedOperationState("historical-risk", published.date, published.hash);
+      return {...published.value, publicationHash:published.hash, updateStatus:state === "verified" && !published.retained && published.date === latestRiskSession() ? "current" : "retained"};
     }
   }
   try { return metricsFromRiskHistory(await getCachedHistoricalRiskSource()); }

@@ -17,13 +17,23 @@ export const ofrSeed: OfrFsiSnapshot = {
 export async function getOfrFsiData(): Promise<OfrFsiSnapshot> {
   if (process.env.VERCEL_ENV === "production") {
     const {getPublishedModel} = await import("./private-operation-edition");
+    const {ofrObservationStatus} = await import("./operations-targets");
+    const asOf = new Date().toISOString();
     const published = await getPublishedModel("ofr-fsi");
     if (!published || published === "unavailable") {
       const { legacySlot } = await import("./legacy-operation-slot");
       const previous = await legacySlot<OfrFsiSnapshot>([OFR_FSI_CACHE_TAG,"full-history"],OFR_FSI_CACHE_TAG).catch(() => null);
-      return {...(previous ?? ofrSeed), refreshStatus:"retained",lastRefreshError:"Hosted publication could not be verified"};
+      const snapshot = previous ?? ofrSeed;
+      const cut = snapshot.dataset.observations.filter(point => point.fsi !== null).at(-1)?.date;
+      return {...snapshot, observationStatus:cut && ofrObservationStatus(cut, asOf) || undefined, refreshStatus:"retained",lastRefreshError:"Hosted publication could not be verified"};
     }
-    if (published) return published.retained ? {...published.value,refreshStatus:"retained",lastRefreshError:"Hosted publication could not be verified"} : published.value;
+    const {publishedOperationState} = await import("./public-operation-status");
+    const state = await publishedOperationState("ofr-fsi", published.date, published.hash);
+    const observationStatus = ofrObservationStatus(published.date, asOf);
+    if (published.retained || state === "retained" || state === "unverified") {
+      return {...published.value, observationStatus, refreshStatus:"retained", lastRefreshError:"Latest update could not be verified"};
+    }
+    return {...published.value, observationStatus, refreshStatus:observationStatus};
   }
   return getLegacyOfrFsi();
 }

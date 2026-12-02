@@ -104,6 +104,7 @@ export function McClellanPreviewModule({ data, localPreview = false, locale = "e
       <div>
         <h3 className={dashboardModuleTitleClassName}>{t("Amplitud interna del ")}<span className={styles.indexName}>S&amp;P 500</span></h3>
         <p>{t("El oscilador sigue el impulso de la participación; el índice de suma, su trayectoria de fondo.")}</p>
+        {data.retained && <p className={styles.snapshotNote} role="status">{locale === "en" ? "The latest update could not be verified. The last validated close is shown." : "La última actualización no pudo verificarse. Se muestra el último cierre validado."}</p>}
         <p className={styles.snapshotNote}>{t("Datos reales · ")}<span>{data.stale ? t("Actualización pendiente · Corte disponible") : t("Último cierre utilizado")}: </span><time dateTime={data.cutoffDate}>{dateLabel(data.cutoffDate, true)}</time>{localPreview ? t(" · Vista previa local") : ""}</p>
       </div>
     </div>

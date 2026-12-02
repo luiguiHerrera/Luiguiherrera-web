@@ -150,3 +150,33 @@ test('Hobby may invoke before the configured minute within the specified hour', 
     assert.equal(row.checks?.lateStartSeconds,0);
   }
 });
+
+test('BTC waiting before second sync, missing after deadline, and unresolved incident in next cycle', () => {
+  const priorDay='2026-12-01', currentDay='2026-12-02';
+  const items=(['sp500','gold','btc','eth','ewj'] as const).map(id=>({
+    id,previousDate:priorDay,effectiveDate:id==='btc'?priorDay:currentDay,dataHash:sha,
+    sourceRevision:null,stages:good.stages,error:null,status:id==='btc'?'PENDING_SOURCE' as const:'PUBLISHED' as const,
+  }));
+  const r:OperationReceipt={...good,process:'capital-flows',runId:'today',scheduledDate:'2026-12-03',targetSession:currentDay,
+    startedAt:'2026-12-03T07:25:00.000Z',finishedAt:'2026-12-03T07:26:00.000Z',items,status:'PENDING_SOURCE'};
+  const obs={...data,btc:{...data.btc,date:priorDay}}, pages={es:obs,en:obs};
+  const earlier:OperationReceipt={...r,runId:'yesterday',scheduledDate:currentDay,targetSession:priorDay,
+    startedAt:'2026-12-02T17:15:00.000Z',finishedAt:'2026-12-02T17:16:00.000Z',
+    status:'PARTIAL',error:'TRANSPORT',items:items.map(i=>i.id==='ewj'?{...i,status:'RETAINED',error:'TRANSPORT'}:i)};
+  const check=(at:string,openIncident:OperationReceipt|null,current=r)=>operationalCheck(r.process,new Date(at),since,
+    {...journal(earlier,current),openIncident},pages);
+  assert.equal(check('2026-12-03T09:59:59Z',null).intervention,false);
+  const overdue=check('2026-12-03T10:00:00Z',null);
+  assert.equal(overdue.cause,'STALE');assert.deepEqual(overdue.affected,['btc']);
+  for (const current of [r,{...r,status:'RUNNING' as const,finishedAt:null}]) {
+    const row=check('2026-12-03T07:27:00Z',earlier,current);
+    assert.equal(row.cause,'TRANSPORT');assert.deepEqual(row.affected,['ewj']);assert.equal(row.intervention,true);
+    assert.equal(row.checks?.producerStatus,current.status);
+    assert.equal(row.checks?.openIncident?.runId,earlier.runId);
+  }
+  const schedule=readFileSync(new URL('../../.github/workflows/dashboard-operations-watch.yml',import.meta.url),'utf8');
+  const match=schedule.match(/cron: '(\d+) (\d+) \* \* \*'/);
+  assert.ok(match);
+  const scanMinute=Number(match[2])*60+Number(match[1]);
+  assert.ok(scanMinute>18*60+20 && scanMinute<23*60,'single daily check after recovery window and before the next night slot');
+});

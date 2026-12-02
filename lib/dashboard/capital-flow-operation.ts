@@ -1,5 +1,4 @@
-import {createHash} from 'node:crypto';
-import {flowIds} from '../operations/receipts.ts';
+import {flowEvidenceHash, flowIds} from '../operations/receipts.ts';
 import type {FlowId, OperationalOutcome, OutcomeFacts} from '../operations/receipts';
 
 type AssetReceipt = OutcomeFacts & {id:FlowId};
@@ -30,9 +29,9 @@ export async function collectFlowOutcomes(
   const statuses = new Set(items.map(item => item.status));
   const healthy = items.every(item => item.status === 'PUBLISHED' || item.status === 'UNCHANGED');
   const didPublish = attempted.some(item => item.stages?.published === true);
-  const status = healthy ? (didPublish ? 'PUBLISHED' : 'UNCHANGED') : statuses.size === 1 ? items[0].status :
-    items.every(item => item.status === 'PENDING_SOURCE' || item.status === 'UNCHANGED' || (!fresh.has(item.id) && item.status === 'PUBLISHED'))
-      ? 'PENDING_SOURCE' : 'PARTIAL';
+  const failed = items.filter(item => !['PUBLISHED','UNCHANGED','PENDING_SOURCE'].includes(item.status));
+  const status = healthy ? (didPublish ? 'PUBLISHED' : 'UNCHANGED') :
+    !failed.length ? 'PENDING_SOURCE' : statuses.size === 1 ? items[0].status : 'PARTIAL';
   const stages = {
     sourceChecked:attempted.every(item => item.stages?.sourceChecked === true),
     acquired:attempted.every(item => item.stages?.acquired === true),
@@ -45,8 +44,7 @@ export async function collectFlowOutcomes(
     dates.every((date):date is string => !!date) ? dates.sort()[0] : null;
   const effectiveDate = commonFloor(items.map(item => item.effectiveDate));
   const previousDate = commonFloor(items.map(item => fresh.has(item.id) ? item.previousDate : item.effectiveDate));
-  const dataHash = items.every(item => item.dataHash)
-    ? createHash('sha256').update(JSON.stringify(items.map(item => [item.id,item.effectiveDate,item.dataHash]))).digest('hex') : null;
+  const dataHash = flowEvidenceHash(items);
   return {status:status === 'RETAINED' && !effectiveDate ? 'PARTIAL' : status, previousDate, effectiveDate, dataHash, stages, items,
-    error:healthy || status === 'PENDING_SOURCE' ? null : items.find(item => item.error)?.error ?? 'PARTIAL_SOURCE'};
+    error:failed.length ? failed.find(item => item.error)?.error ?? 'PARTIAL_SOURCE' : null};
 }

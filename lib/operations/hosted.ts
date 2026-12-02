@@ -1,3 +1,5 @@
+import {revalidateTag} from 'next/cache.js';
+import {operationStatusTag} from './status-tag.ts';
 import {createHash, timingSafeEqual} from 'node:crypto';
 import {BlobError, BlobPreconditionFailedError, get, put} from '@vercel/blob';
 import {JournalIntegrityError, isOperationJournal, makeInitialReceipt, recoverOperationalFlows, runOperationalProcess, unverified} from './journal.ts';
@@ -83,7 +85,9 @@ export async function executeHostedProcess(id:ProcessId,targetSession:string|nul
   const options={process:id,targetSession,commit:sha && /^[a-f0-9]{40}$/.test(sha)?sha:null,
     schedulerClaim:request.headers.get('user-agent')==='vercel-cron/1.0'};
   if(authorizeProductionCron(request)) return unverified(makeInitialReceipt(options),'AUTHORIZATION',new Date());
-  return runOperationalProcess({...options,store},work);
+  const result = await runOperationalProcess({...options,store},work);
+  expirePublicStatus(result);
+  return result;
 }
 export async function runHostedProcess(id:ProcessId,targetSession:string|null,request:Request,work:Work):Promise<Response> {
   const denied=authorizeProductionCron(request);
@@ -103,8 +107,19 @@ export async function recoverHostedFlows(request:Request, work:FlowRecoveryWork)
   if(!options.schedulerClaim || !withinOperationSlot('ofr-fsi', day, now.getTime())) return null;
   try {
     const first=(await readHostedJournal('capital-flows'))?.recent.find(r=>r.scheduledDate===day);
-    return first ? await recoverOperationalFlows({...options,store},first.runId,work) : null;
+    const result = first ? await recoverOperationalFlows({...options,store},first.runId,work) : null;
+    if (result) expirePublicStatus(result);
+    return result;
   } catch (e) {
     return unverified(makeInitialReceipt(options),e instanceof JournalIntegrityError?'INTEGRITY':'STORAGE',now);
+  }
+}
+
+function expirePublicStatus(result: RunResult) {
+  if (result.duplicate) return;
+  try { revalidateTag(operationStatusTag(result.process), {expire:0}); }
+  catch {
+    // The durable receipt already exists. Cache delivery is verified separately by the supervisor.
+    console.warn('[dashboard:operations] Public status cache invalidation failed', {process:result.process});
   }
 }

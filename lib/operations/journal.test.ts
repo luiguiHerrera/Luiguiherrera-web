@@ -4,11 +4,12 @@ import {createHash} from 'node:crypto';
 import {isOperationJournal, operationLeaseMs, recoverOperationalFlows, runOperationalProcess} from './journal.ts';
 import type {OperationStore} from './journal.ts';
 import {authorizeProductionCron, decodeJournal, encodeJournal, executeHostedProcess, matchesBearer, readHostedJournal} from './hosted.ts';
-import {recordedOutcome, scheduledDateFor, statusHttpCode, withinOperationSlot} from './receipts.ts';
+import {flowEvidenceHash, recordedOutcome, scheduledDateFor, statusHttpCode, withinOperationSlot} from './receipts.ts';
 import type {OperationJournal, OperationalOutcome, ProcessId} from './receipts.ts';
 
 const sample:OperationalOutcome={status:'PUBLISHED',effectiveDate:'2026-12-01',previousDate:'2026-11-30',
   dataHash:'a'.repeat(64),stages:{sourceChecked:true,acquired:true,validated:true,persisted:true,published:true,readBack:true}};
+const unchanged:OperationalOutcome={...sample,status:'UNCHANGED',stages:{...sample.stages,published:false,persisted:false}};
 const conflict=Symbol('ETag conflict');
 function setup(){
   let ms=Date.parse('2026-12-02T23:15:00Z');
@@ -123,7 +124,7 @@ test('recent evidence is bounded while an outstanding incident and the last qual
   assert.equal(h.journal().recent.length,40);assert.equal(h.journal().openIncident?.runId,incident.runId);
   assert.equal(h.journal().lastPublished?.runId,first.runId);
   h.advance(day);
-  const recovered=await h.run(async()=>({status:'UNCHANGED',effectiveDate:'2026-12-01',stages:{sourceChecked:true,validated:true}}));
+  const recovered=await h.run(async()=>unchanged);
   assert.equal(h.journal().openIncident,null);assert.equal(h.journal().recoveries[0].recovered.runId,recovered.runId);
   for(let n=0;n<10;n++){
     h.advance(day);await h.run(async()=>({status:'FAILED',error:'STORAGE'}));
@@ -145,6 +146,74 @@ test('malformed dates, unverifiable successes, secrets in unexpected fields and 
   const x=setup();
   assert.equal((await x.run(async()=>{throw Error('https://invalid/?key=NEVERSTORE');})).status,'FAILED');
   assert.doesNotMatch(x.raw()!,/NEVERSTORE/);
+});
+test('incomplete financial evidence cannot close an incident, including inside flow receipts',async()=>{
+  for (const bad of [
+    {...sample,stages:{...sample.stages,readBack:undefined}},
+    {...sample,stages:{...sample.stages,readBack:false}},
+    {...unchanged,dataHash:null},
+    {...unchanged,stages:{...unchanged.stages,readBack:null}},
+    {...unchanged,stages:{...unchanged.stages,readBack:false}},
+  ]) {
+    const h=setup();
+    const opened=await h.run(async()=>({status:'FAILED',error:'INTEGRITY'}));
+    h.advance(86_400_000);
+    const attempt=await h.run(async()=>bad);
+    assert.equal(attempt.status,'VERIFICATION_FAILED');
+    assert.equal(attempt.error,'INTEGRITY');
+    assert.equal(h.journal().lastVerified,null);
+    assert.equal(h.journal().openIncident?.runId,opened.runId);
+    assert.deepEqual(h.journal().recoveries,[]);
+    assert.throws(()=>recordedOutcome({status:'PARTIAL',items:[{...bad,id:'btc'}]},'capital-flows'));
+    const cold=h.journal();
+    cold.recent[1]={...cold.recent[1],...bad,stages:{...cold.recent[1].stages,...bad.stages},error:null} as typeof cold.recent[number];
+    assert.throws(()=>decodeJournal(encodeJournal(cold),h.id));
+  }
+});
+test('successful flow receipts require five individually successful vehicles and the actual common cut',()=>{
+  const items=(['sp500','gold','btc','eth','ewj'] as const).map(id=>({...sample,id}));
+  const published={...sample,items,dataHash:flowEvidenceHash(items)};
+  const equal={...unchanged,items,dataHash:published.dataHash};
+  for (const group of [sample,{...published,items:items.slice(1)},equal,
+    {...published,dataHash:'b'.repeat(64)},
+    {...published,items:[...items.slice(0,4),{...items[4],status:'PENDING_SOURCE' as const}]},
+    {...published,items:items.map(item=>({...item,effectiveDate:'2026-11-30'}))}]) {
+    assert.throws(()=>recordedOutcome(group,'capital-flows'));
+  }
+  assert.doesNotThrow(()=>recordedOutcome(published,'capital-flows'));
+  const selective=[...items.slice(0,4),{...unchanged,id:'ewj' as const}];
+  assert.doesNotThrow(()=>recordedOutcome({...equal,items:selective},'capital-flows',['ewj']));
+  assert.throws(()=>recordedOutcome({...published,items:selective},'capital-flows',['ewj']));
+});
+test('pending flow group cannot hide a missing, invalid, duplicated or failed member',()=>{
+  const items=(['sp500','gold','btc','eth'] as const).map(id=>({...sample,id}));
+  const waiting={id:'ewj' as const,status:'PENDING_SOURCE' as const,effectiveDate:'2026-11-30'};
+  const pending:OperationalOutcome={status:'PENDING_SOURCE',items:[...items,waiting]};
+  assert.doesNotThrow(()=>recordedOutcome(pending,'capital-flows'));
+  for(const subset of [undefined,items,[...items,{...sample,id:'ewj' as const}],
+    [...items,items[0]],[...items,{...waiting,error:'INTEGRITY' as const}],
+    [...items.slice(1),{id:'sp500' as const,status:'FAILED' as const},waiting]]) {
+    assert.throws(()=>recordedOutcome({...pending,items:subset},'capital-flows'));
+  }
+});
+test('outdated readback and manual requests cannot resolve a later scheduled incident',async()=>{
+  for(const manual of [true,false]){
+    const h=setup();
+    const opened=await h.run(async()=>({status:'RETAINED',error:'STALE',effectiveDate:'2026-11-30'}));
+    h.advance(86_400_000);
+    const valid=await runOperationalProcess({...h.options,schedulerClaim:!manual},
+      async()=>({...unchanged,effectiveDate:manual?'2026-12-01':'2026-11-30'}));
+    assert.equal(valid.status,'UNCHANGED');
+    assert.equal(h.journal().openIncident?.runId,opened.runId);
+    assert.equal(h.journal().recoveries.length,0);
+    h.advance(86_400_000);
+    const recovery=await h.run(async()=>unchanged);
+    assert.equal(h.journal().openIncident,null);
+    assert.equal(h.journal().recoveries[0].recovered.runId,recovery.runId);
+    const cold=h.journal();
+    cold.recoveries[0].recovered=cold.recent[1];
+    assert.throws(()=>decodeJournal(encodeJournal(cold),h.id));
+  }
 });
 test('item evidence preserves separate data dates and never upgrades the aggregate',()=>{
   const partial=recordedOutcome({status:'PARTIAL',items:[{id:'sp500',...sample},
@@ -301,7 +370,9 @@ test('healthy, unauthorised or integrity-blocked morning members do not qualify;
     assert.equal(called,Number(permitted));assert.equal(Boolean(r),permitted);assert.equal(h.journal().recent.length,permitted?2:1);
   }
   const {options,afternoon,items}=flowRecoveryTest();
-  const good=await runOperationalProcess(options,async()=>({...sample,items:items.map(i=>({...sample,id:i.id}))}));
+  const successes=items.map(i=>({...sample,id:i.id}));
+  const good=await runOperationalProcess(options,async()=>({...sample,items:successes,dataHash:flowEvidenceHash(successes)}));
+  assert.equal(good.status,'PUBLISHED');
   afternoon();
   assert.equal(await recoverOperationalFlows(options,good.runId,async()=>{assert.fail();}),null);
 });
@@ -319,4 +390,18 @@ test('selective recovery accepts early Hobby invocations and the existing grace,
     assert.equal(calls,Number(allowed),clock);
     assert.equal(run?.retryOf??null,allowed?morning.runId:null,clock);
   }
+});
+
+test('a selective retry cannot replace a nonretryable failed item with fabricated financial proof',async()=>{
+  const {h,options,first,afternoon,items}=flowRecoveryTest();
+  const morning=await first();afternoon();
+  const fabricated=items.map(item=>({...sample,id:item.id}));
+  const recovery=await recoverOperationalFlows(options,morning.runId,async(_start,_previous,ids)=>{
+    assert.deepEqual(ids,['ewj']);
+    return {...sample,items:fabricated,dataHash:flowEvidenceHash(fabricated)};
+  });
+  assert.equal(recovery?.status,'VERIFICATION_FAILED');
+  assert.equal(recovery?.error,'INTEGRITY');
+  assert.equal(h.journal().openIncident?.runId,morning.runId);
+  assert.equal(h.journal().recoveries.length,0);
 });

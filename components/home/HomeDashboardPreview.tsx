@@ -167,6 +167,11 @@ export function HomeDashboardPreview({
   const dashboardHref = locale === "en" ? "/en/dashboard" : "/dashboard";
   const financial = financialEnvironment && financialEnvironment.refreshStatus !== "unavailable"
     ? buildOfrFsiSummary(financialEnvironment.dataset) : null;
+  const ofrNotices = [
+    financialEnvironment?.refreshStatus === "retained" ? t.retained : null,
+    financialEnvironment?.observationStatus === "pending" ? t.pending : null,
+    financialEnvironment?.observationStatus === "delayed" ? t.delayed : null,
+  ].filter(Boolean);
   const ofr = ofrFsiCopy[locale];
   const indexValue = financial?.latest?.fsi;
   const indexAvailable = typeof indexValue === "number" && Number.isFinite(indexValue);
@@ -239,7 +244,7 @@ export function HomeDashboardPreview({
                 <p className="text-sm font-medium text-ink">{indexAvailable && financial ? ofr.average[financial.state] : t.unavailable}</p>
                 <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                   {indexAvailable ? <SourceDate value={financial?.latest?.date} locale={locale} /> : null}
-                  <p className="text-[11px] text-muted">{financialEnvironment?.refreshStatus === "retained" ? t.retained : t.source}</p>
+                  <p className="text-[11px] text-muted">{ofrNotices.join(" · ") || t.source}</p>
                 </div>
               </div>
             </article>

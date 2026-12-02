@@ -21,7 +21,8 @@ export interface OfrFsiSnapshot {
   dataset: OfrFsiDataset;
   retrievedAt: string;
   sourceHash: string;
-  refreshStatus: "current" | "retained" | "unavailable";
+  observationStatus?: "current" | "pending" | "delayed";
+  refreshStatus: "current" | "retained" | "unavailable" | "pending" | "delayed";
   lastRefreshError?: string;
   changes?: { previousHash: string; added: number; revised: number; redated: number };
 }

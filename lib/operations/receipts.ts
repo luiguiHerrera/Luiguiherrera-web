@@ -1,3 +1,5 @@
+import {createHash} from 'node:crypto';
+
 /** Operational evidence for dashboard producers. The underlying financial publication remains authoritative. */
 export const operationProcesses = ['ofr-fsi', 'mcclellan', 'capital-flows', 'historical-risk', 'sector-models'] as const;
 export type ProcessId = typeof operationProcesses[number];
@@ -25,6 +27,13 @@ export interface OutcomeFacts {
 }
 export interface OperationalOutcome extends OutcomeFacts {
   items?: Array<OutcomeFacts & { id: FlowId }>;
+}
+/** Canonical vehicle order, independent of the order in a selective attempt. */
+export function flowEvidenceHash(items: readonly (OutcomeFacts & {id:FlowId})[]): string | null {
+  const members = flowIds.map(id => items.find(item => item.id === id));
+  if (!members.every(item => item?.dataHash && item.effectiveDate)) return null;
+  const evidence = members.map(item => [item!.id,item!.effectiveDate,item!.dataHash]);
+  return createHash('sha256').update(JSON.stringify(evidence)).digest('hex');
 }
 interface RecordedFacts extends Required<Omit<OutcomeFacts, 'status' | 'stages'>> {
   stages: OperationStages;
@@ -90,24 +99,40 @@ function recordFacts(v: OutcomeFacts) {
     stages[key] = value ?? null;
   }
   if (v.status === 'PUBLISHED' && (!v.effectiveDate || !v.dataHash || v.error ||
-      !(['sourceChecked','acquired','validated','persisted','published'] as const).every(k => stages[k] === true))) {
+      !stageNames.every(k => stages[k] === true))) {
     throw new Error('Publication is not evidenced');
   }
-  if (v.status === 'UNCHANGED' && (stages.sourceChecked !== true || stages.validated !== true || !v.effectiveDate ||
-      v.error || stages.published === true)) throw new Error('Unchanged source not evidenced');
+  if (v.status === 'UNCHANGED' && (!v.effectiveDate || !v.dataHash || v.error || stages.sourceChecked !== true ||
+      stages.validated !== true || stages.readBack !== true || stages.published !== false)) throw new Error('Unchanged source not evidenced');
   if (v.status === 'RETAINED' && !v.effectiveDate) throw new Error('Retained cut missing');
   return {status:v.status, previousDate:v.previousDate ?? null, effectiveDate:v.effectiveDate ?? null,
     dataHash:v.dataHash ?? null, sourceRevision:v.sourceRevision ?? null, stages, error:v.error ?? null};
 }
 /** Copy only enumerated fields. No provider URLs, authorization headers, exception strings or user-agent values. */
-export function recordedOutcome(v: OperationalOutcome, process: ProcessId): RecordedFacts & {status:FinalStatus; items?:OperationReceipt['items']} {
+export function recordedOutcome(v: OperationalOutcome, process: ProcessId, retriedItems?: readonly FlowId[]): RecordedFacts & {status:FinalStatus; items?:OperationReceipt['items']} {
   const facts = recordFacts(v);
+  const flowSuccess = process === 'capital-flows' && (v.status === 'PUBLISHED' || v.status === 'UNCHANGED');
+  const flowPending = process === 'capital-flows' && v.status === 'PENDING_SOURCE';
+  if ((flowSuccess || flowPending) && v.items?.length !== flowIds.length) throw new Error('Flow set is incomplete');
   if (!v.items) return facts;
   if (process !== 'capital-flows' || !Array.isArray(v.items) || v.items.length > flowIds.length
       || new Set(v.items.map(x => x.id)).size !== v.items.length || !v.items.every(x => flowIds.includes(x.id))) {
     throw new Error('Invalid flow evidence');
   }
-  return {...facts, items:v.items.map(x => ({ id:x.id, ...recordFacts(x) }))};
+  const items = v.items.map(x => ({ id:x.id, ...recordFacts(x) }));
+  if (flowPending && (facts.error && facts.error !== 'NOT_DUE' ||
+      !items.some(item => item.status === 'PENDING_SOURCE') ||
+      items.some(item => !['PUBLISHED','UNCHANGED','PENDING_SOURCE'].includes(item.status) ||
+        item.status === 'PENDING_SOURCE' && item.error && item.error !== 'NOT_DUE'))) {
+    throw new Error('Pending aggregate contradicts individual evidence');
+  }
+  const freshPublication = items.some(item => item.status === 'PUBLISHED' && (!retriedItems || retriedItems.includes(item.id)));
+  if (flowSuccess && (!items.every(item => item.status === 'PUBLISHED' || item.status === 'UNCHANGED') ||
+      (v.status === 'PUBLISHED') !== freshPublication ||
+      facts.effectiveDate !== items.map(item => item.effectiveDate!).sort()[0] || facts.dataHash !== flowEvidenceHash(items))) {
+    throw new Error('Successful flow aggregate contradicts individual evidence');
+  }
+  return {...facts, items};
 }
 // Minutes of the existing Vercel cron expressions, UTC. Sector models run within the risk slot.
 const nominalMinute: Record<ProcessId, number> = {

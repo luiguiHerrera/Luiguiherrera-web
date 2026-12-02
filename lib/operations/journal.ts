@@ -8,6 +8,18 @@ const maxRecoveries = 8;
 const maxCasAttempts = 4;
 const retryable = new Set<OperationError>(['TIMEOUT','TRANSPORT','STORAGE','INTERRUPTED','CONFLICT','READER']);
 const healthy = (s: OperationReceipt['status']) => s === 'PUBLISHED' || s === 'UNCHANGED';
+function incident(r:OperationReceipt) {
+  return !healthy(r.status) && r.status !== 'PENDING_SOURCE' && r.status !== 'RUNNING';
+}
+// Both receipts must already have passed the financial evidence contract.
+// Public language parity is assessed independently by the supervisor.
+function recovers(opened:OperationReceipt, later:OperationReceipt):boolean {
+  return incident(opened) && healthy(later.status) && !!later.effectiveDate &&
+    later.runId !== opened.runId && !!opened.finishedAt && later.startedAt >= opened.finishedAt &&
+    (!opened.schedulerClaim || later.schedulerClaim) &&
+    [opened.effectiveDate, opened.targetSession, later.targetSession].every(
+      floor => !floor || later.effectiveDate! >= floor);
+}
 export class JournalIntegrityError extends Error {}
 function storageError(error:unknown):OperationError {
   return error instanceof JournalIntegrityError ? 'INTEGRITY' : 'STORAGE';
@@ -66,16 +78,16 @@ export function isOperationJournal(value: unknown, process: ProcessId): value is
       r.previousDate === null && r.dataHash === null && r.sourceRevision === null && !r.items &&
       !!r.stages && Object.entries(blankStages()).every(([k]) => r.stages[k as keyof typeof r.stages]===null);
     if (!r.finishedAt || !finiteInstant(r.finishedAt) || Date.parse(r.finishedAt)<Date.parse(r.startedAt)) return false;
-    try { recordedOutcome({...r, status:r.status}, process); return true; } catch { return false; }
+    try { recordedOutcome({...r, status:r.status}, process, r.retriedItems); return true; } catch { return false; }
   }
   return onlyKnown(j,['version','process','recent','lastPublished','lastVerified','openIncident','recoveries']) && j.version === 1 && j.process === process && Array.isArray(j.recent) && j.recent.length <= maxRecent &&
     j.recent.every(valid) && new Set(j.recent.map(r=>r.runId)).size === j.recent.length &&
     j.recent.filter(r=>r.status==='RUNNING').length <= 1 &&
     (j.lastPublished===null || valid(j.lastPublished) && j.lastPublished.status==='PUBLISHED') &&
     (j.lastVerified===null || valid(j.lastVerified) && healthy(j.lastVerified.status)) &&
-    (j.openIncident===null || valid(j.openIncident) && !healthy(j.openIncident.status) && !['PENDING_SOURCE','RUNNING'].includes(j.openIncident.status)) &&
+    (j.openIncident===null || valid(j.openIncident) && incident(j.openIncident)) &&
     Array.isArray(j.recoveries) && j.recoveries.length <= maxRecoveries &&
-    j.recoveries.every(x => onlyKnown(x,['opened','recovered']) && valid(x.opened) && valid(x.recovered) && healthy(x.recovered.status));
+    j.recoveries.every(x => onlyKnown(x,['opened','recovered']) && valid(x.opened) && valid(x.recovered) && recovers(x.opened,x.recovered));
 }
 function remember(journal:OperationJournal, result:OperationReceipt): OperationJournal {
   const prior = journal.recent.findIndex(x=>x.runId===result.runId);
@@ -87,8 +99,10 @@ function remember(journal:OperationJournal, result:OperationReceipt): OperationJ
   if (result.status==='PUBLISHED') next.lastPublished=result;
   if (healthy(result.status)) {
     next.lastVerified=result;
-    if (next.openIncident) next.recoveries=[...journal.recoveries,{opened:next.openIncident,recovered:result}].slice(-maxRecoveries);
-    next.openIncident=null;
+    if (next.openIncident && recovers(next.openIncident,result)) {
+      next.recoveries=[...journal.recoveries,{opened:next.openIncident,recovered:result}].slice(-maxRecoveries);
+      next.openIncident=null;
+    }
   } else if (!next.openIncident) next.openIncident=result;
   return next;
 }
@@ -188,7 +202,17 @@ async function performOperation(options:RunOptions, work:Work|null, recovery?:Re
     const value = recovery
       ? await recovery.work(started, previous!, [...started.retriedItems!])
       : await work!(started);
-    try {facts=recordedOutcome(value,process);}
+    try {
+      facts=recordedOutcome(value,process,started.retriedItems);
+      if (previous?.items && facts.items && started.retriedItems) {
+        const {items:original}=recordedOutcome({status:'PARTIAL',items:previous.items},process);
+        for (const before of original!) {
+          if (started.retriedItems.includes(before.id)) continue;
+          const after=facts.items.find(item=>item.id===before.id);
+          if (JSON.stringify(before)!==JSON.stringify(after)) throw new Error('Unattempted flow evidence changed');
+        }
+      }
+    }
     catch {facts=recordedOutcome({status:'VERIFICATION_FAILED',error:'INTEGRITY'},process);}
   } catch {
     // The adapter must classify known exceptions. Never log the exception message: it can contain a signed URL.

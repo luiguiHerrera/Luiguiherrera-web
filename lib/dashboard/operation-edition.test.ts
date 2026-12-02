@@ -92,3 +92,15 @@ test("an unchanged candidate cannot attest to an older archive after a concurren
   assert.equal(r.status,"VERIFICATION_FAILED");assert.equal(r.error,"CONFLICT");
   assert.equal(r.dataHash,hashData("revision"));assert.equal(r.stages?.published,false);
 });
+
+test("a cold read with identical economics and a different source revision cannot certify the write",async()=>{
+  const store=memory(), write=store.write;
+  const candidate={...fresh,revision:"a".repeat(40)};
+  store.write=(value,etag)=>write({...value,revision:"b".repeat(40)},etag);
+  const result=await publishEdition(store,{...options,fetch:async()=>candidate});
+  assert.equal(result.status,"VERIFICATION_FAILED");
+  assert.equal(result.error,"READER");
+  assert.equal(result.sourceRevision,"b".repeat(40));
+  assert.equal(result.stages?.readBack,false);
+  assert.equal(result.stages?.published,false);
+});

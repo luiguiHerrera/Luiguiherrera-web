@@ -19,5 +19,6 @@ export type McClellanPreviewData = {
   closedCandidates: number;
   excludedDates: string[];
   stale: boolean;
+  retained?: boolean;
 };
 

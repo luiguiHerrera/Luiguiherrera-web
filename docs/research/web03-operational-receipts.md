@@ -15,7 +15,7 @@ Cada adquisición programada de OFR, McClellan, flujos, riesgo histórico y mode
 | `startedAt`, `finishedAt`, `error` | Instantes UTC y categoría cerrada del error. Se excluyen cuerpos de respuesta, cabeceras, claves de acceso y mensajes libres. |
 | `receiptPersisted`, `duplicate` | En la respuesta, la primera marca exige que el diario privado haya sido releído. La segunda identifica una solicitud que encontró otra ejecución en curso o un resultado del turno. Para contar ejecuciones se utiliza el UUID. |
 
-`PUBLISHED` exige fecha efectiva, SHA-256 y evidencia positiva de consulta, adquisición, validación, persistencia y publicación. `UNCHANGED` exige haber consultado y validado la fuente y conocer la fecha efectiva. Las revisiones históricas se identifican con las huellas y el protocolo financiero de cada fuente, incluso al conservar la misma fecha económica.
+`PUBLISHED` exige fecha efectiva, SHA-256 y evidencia positiva de consulta, adquisición, validación, persistencia, publicación y relectura de la edición financiera. `UNCHANGED` exige consulta y validación de la fuente, fecha efectiva, SHA-256, relectura verificada y ausencia de nueva publicación. En flujos, un éxito requiere cinco resultados individuales acreditados y el corte común más antiguo. La recuperación de una incidencia requiere una ejecución posterior que cubra la fecha efectiva y las sesiones exigibles. Una incidencia del turno programado requiere otra ejecución con marca del programador. La visibilidad ES/EN se verifica leyendo las páginas. Las revisiones históricas se identifican con las huellas y el protocolo financiero de cada fuente, incluso al conservar la misma fecha económica.
 
 | HTTP de los productores | Resultado |
 |---|---|

@@ -2,7 +2,7 @@ import { expectedOfrObservation, ofrWithinReleaseWindow } from '../dashboard/ope
 import { isClosed } from '../research/mcclellan-core.mjs';
 import { expectedEthFlowSession } from '../dashboard/eth-capital-flows-source.mjs';
 import { btcFlowRefreshStatus, overnightFlowAvailability } from '../dashboard/capital-flows-source.mjs';
-import { scheduledDateFor, type ProcessId, type OperationJournal, type OperationStatus } from './receipts.ts';
+import { scheduledDateFor, type ProcessId, type OperationJournal, type OperationReceipt, type OperationStatus } from './receipts.ts';
 import { flowKeys, type ObservationKey, type PublicObservations } from './supervisor-visible.ts';
 
 const day = 86_400_000;
@@ -23,7 +23,8 @@ export type CheckResult = {
   visible: string | null;
   impact: string;
   intervention: boolean;
-  checks?: { executionClaim: boolean; runId: string | null; startedAt: string | null; finishedAt: string | null;
+  checks?: { openIncident: {runId:string; scheduledDate:string; status:OperationStatus; cause:string|null; affected:string[]} | null;
+    executionClaim: boolean; runId: string | null; startedAt: string | null; finishedAt: string | null;
     producerStatus: OperationStatus | null; stages: OperationJournal['recent'][number]['stages'] | null;
     initialRunId: string | null; retryOf: string | null; retryStartedAt: string | null; manualReceipts: number; lateStartSeconds: number | null; nativeSchedulerIdentityVerified: false; visibleParity: boolean | null; visibleEdition: boolean | null; scheduledDate: string; attempts: number };
   affected?: string[];
@@ -62,7 +63,12 @@ export function operationalCheck(process: ProcessId, now: Date, enabledSince: Da
   const keys: ObservationKey[] = process === 'capital-flows' ? [...flowKeys] : [process];
   const visibleDates = keys.map(k => pages.es?.[k].date);
   const visible = visibleDates.every(d => typeof d === 'string') ? (visibleDates as string[]).sort()[0] : null;
+  const failedVehicles = (r:OperationReceipt) => r.items?.filter(i =>
+    !['PUBLISHED','UNCHANGED','PENDING_SOURCE'].includes(i.status)).map(i => i.id) ?? [];
+  const incident = journal?.openIncident;
   const checks: NonNullable<CheckResult['checks']> = {
+    openIncident:incident ? {runId:incident.runId,scheduledDate:incident.scheduledDate,status:incident.status,
+      cause:incident.error,affected:failedVehicles(incident)} : null,
     executionClaim: !!primary, initialRunId:primary?.runId ?? null, retryOf:receipt?.retryOf ?? null,
     retryStartedAt:receipt?.retryOf ? receipt.startedAt : null, manualReceipts:recorded.length-attempts.length, runId: receipt?.runId ?? null, startedAt: receipt?.startedAt ?? null,
     finishedAt: receipt?.finishedAt ?? null, producerStatus:receipt?.status ?? null, stages:receipt?.stages ?? null,
@@ -70,8 +76,13 @@ export function operationalCheck(process: ProcessId, now: Date, enabledSince: Da
     nativeSchedulerIdentityVerified:false, visibleParity:null, visibleEdition:null, scheduledDate: new Date(slot).toISOString().slice(0,10), attempts:attempts.length,
   };
   const expected = target(process, slot);
-  const result = (status:OperationStatus, cause:string|null, impact:string, intervention=false, affected?:string[]): CheckResult =>
-    ({process, status, cause, expected, visible, impact, intervention, checks, ...(affected?.length ? {affected} : {})});
+  const result = (status:OperationStatus, cause:string|null, impact:string, intervention=false, affected?:string[]): CheckResult => {
+    if (!intervention && incident && incident.runId !== receipt?.runId) {
+      return {process,status:incident.status,cause:incident.error ?? 'PRODUCER_REPORTED_INCIDENT',expected,visible,
+        impact:'An earlier producer incident still lacks verified recovery.',intervention:true,checks,affected:failedVehicles(incident)};
+    }
+    return {process,status,cause,expected,visible,impact,intervention,checks,...(affected?.length ? {affected} : {})};
+  };
   if (journal === undefined) return result('VERIFICATION_FAILED','RECEIPT_STORE_UNREADABLE','Execution evidence could not be read.',true);
   if (slot < enabledSince.getTime() && !receipt) return result('PENDING_SOURCE','BEFORE_FIRST_SLOT','Awaiting first eligible scheduled run.');
   if (!primary && attempts.some(r => r.retryOf)) return result('VERIFICATION_FAILED','PRIMARY_EXECUTION_UNVERIFIED','A retry cannot establish the initial scheduled run.',true);
@@ -112,7 +123,7 @@ export function operationalCheck(process: ProcessId, now: Date, enabledSince: Da
   }
   if (!['PUBLISHED','UNCHANGED','PENDING_SOURCE'].includes(receipt.status)) {
     return result(receipt.status,receipt.error ?? 'PRODUCER_REPORTED_INCIDENT','See the last visible date and producer stages.',
-      receipt.error !== 'NOT_DUE',receipt.items?.filter(i => !['PUBLISHED','UNCHANGED','PENDING_SOURCE'].includes(i.status)).map(i => i.id));
+      receipt.error !== 'NOT_DUE',failedVehicles(receipt));
   }
   if (!pages.es || !pages.en) return result('VERIFICATION_FAILED','PUBLIC_READ_UNAVAILABLE','At least one language could not be verified.',true);
   if (!checks.visibleParity) return result('VERIFICATION_FAILED','LOCALE_MISMATCH','The public language editions disagree.',true);

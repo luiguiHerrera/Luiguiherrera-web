@@ -63,7 +63,7 @@ export async function getPublishedModel<K extends PublicationId>(id: K): Promise
   const memory = warm.get(id);
   const known = deployment && memory?.deployment === deployment ? memory.edition as Edition<ModelPublications[K]> : null;
   const read = unstable_cache(hostedCacheLoader(async () => (await productionEditionStore(id).read())?.edition ?? null),
-    [editionTag(id)], {revalidate:300,tags:[editionTag(id)]});
+    [editionTag(id)], {revalidate:86400,tags:[editionTag(id)]});
   try {
     const current = await read();
     if (known && (!current || current.date < known.date || current.date === known.date && current.acquiredAt < known.acquiredAt)) {
