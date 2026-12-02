@@ -99,7 +99,7 @@ async function captureOfr(page,date) {
   const toggle = card.locator('button[aria-expanded][aria-controls$="-details"]');
   if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.press('Enter');
   const range = card.locator('input[value="all"]');
-  await range.locator('..').click();
+  await range.press('Space');
   await card.locator('input[value="all"]:checked').waitFor({state:'attached'});
   const table = card.locator('details').filter({has:page.locator('table')}).first();
   if (!await table.evaluate(el => el.open)) await table.locator('summary').press('Enter');
@@ -111,10 +111,31 @@ async function captureOfr(page,date) {
   assert.match(lines.at(-1), new RegExp('^' + date + ','));
   assert.ok(lines.length > 2);
   assert.ok(summary.replace(/\D/g,'').includes(String(lines.length - 1)));
+  // The graph uses pointerleave to unmount its hover labels. A full-page WebKit
+  // screenshot may scroll through the graph. Exercise the neutral and pinned
+  // states deliberately so the same visible glyphs exist throughout each audit.
+  const surface = card.locator('[data-ofr-history-inspection]');
+  const tipScope = '[data-financial-environment] [data-ofr-history-inspection] [role=tooltip]';
+  const tip = page.locator(tipScope);
+  await page.mouse.move(0, 0);
+  await surface.press('Escape');
+  await tip.waitFor({state:'detached'});
+  const audit = await accessibility(page,'[data-financial-environment]');
+  await surface.click();
+  await tip.waitFor({state:'visible'});
+  const pinnedDate = await surface.getAttribute('data-selected-date');
+  assert.match(pinnedDate ?? '', /^\d{4}-\d{2}-\d{2}$/);
+  await page.mouse.move(0, 0);
+  assert.equal(await tip.locator('time').getAttribute('datetime'), pinnedDate);
+  const pinned = await accessibility(page,tipScope);
+  assert.equal(await tip.locator('time').getAttribute('datetime'), pinnedDate);
+  assert.ok(pinned.passCount > 0);
+  await surface.press('Escape');
+  await tip.waitFor({state:'detached'});
   return {rows:lines.length-1,bytes:bytes.length,filename:download.suggestedFilename(),
     sha256:sha256(bytes),table:sha256(await table.locator('table').innerText()),
     states:await card.locator('[role=status]').allInnerTexts(),range:await range.isChecked(),summary,
-    expanded:await toggle.getAttribute('aria-expanded'),axe:await accessibility(page,'[data-financial-environment]')};
+    expanded:await toggle.getAttribute('aria-expanded'),axe:audit};
 }
 
 async function cycle(context,variant,port,locale) {

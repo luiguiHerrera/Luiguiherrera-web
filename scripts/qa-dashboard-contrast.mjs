@@ -13,7 +13,7 @@ export function textGeometry(targets) {
   return targets.map(target => {
     const {selector, original} = typeof target === "string" ? {selector:target} : target;
     const el = document.querySelector(selector);
-    if (!el) throw Error(`Missing contrast target ${selector}`);
+    if (!el) throw Error(`Missing contrast target ${selector} original=${original ?? selector}`);
     const changes = [];
     const walker = document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
