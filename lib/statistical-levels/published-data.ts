@@ -340,7 +340,7 @@ export async function loadPublishedPageOrProjection<T = never>(
   }
   const publication = evidence(null, null, null);
   // A dashboard projection may serve only this already-selected bundled fallback.
-  // Hosted discovery, signed-receipt checks and checkpoint priority precede it.
+  // Hosted discovery, producer-receipt checks and checkpoint priority precede it.
   if (readBundledProjection) {
     const projection = await readBundledProjection(publication);
     if (projection !== null) return projection;
