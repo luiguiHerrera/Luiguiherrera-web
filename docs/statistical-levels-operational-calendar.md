@@ -11,4 +11,6 @@ El calendario de mercado 2024–2027 cubre las sesiones regulares de Nueva York,
 
 Referencias del calendario: [NYSE, horarios y festivos](https://www.nyse.com/markets/hours-calendars), [Nasdaq, calendario de negociación](https://www.nasdaqtrader.com/Trader.aspx?id=Calendar) y [NYSE, cierre extraordinario de 2025](https://ir.theice.com/press/news-details/2024/The-New-York-Stock-Exchange-Will-Close-Markets-on-January-9-to-Honor-the-Passing-of-Former-President-Jimmy-Carter-on-National-Day-of-Mourning/default.aspx).
 
-Prueba local: `node --test scripts/statistical-levels-candidate-sessions.test.mjs`.
+El productor tiene dos horarios de entrega, de martes a sábado a las 08:30 y 12:17 UTC. Ambos utilizan la misma selección diaria duradera. El registro del paso «Inspect completed spot sessions» permite revisar la fecha exigida a BTCUSD y ETHUSD y qué obtuvo el proveedor. En un candidato preparado o un `GENERATED_NOOP` lee los dos archivos locales ya verificados contra la adquisición sellada. Un `PUBLISHED_NOOP` carece de esa relectura y así se indica. Este diagnóstico se puede consultar en el log del productor. La publicación continúa requiriendo que el guard compruebe los 40 cierres y que el protocolo emita su recibo independiente.
+
+Se pueden repetir las pruebas con `node --test scripts/statistical-levels-candidate-sessions.test.mjs scripts/statistical-levels-spot-delivery-diagnostic.test.mjs`. Las pruebas del 28 de noviembre y del 2 de diciembre de 2026 leen las dos publicaciones originales de Git y verifican sus huellas.

@@ -122,9 +122,12 @@ test('both delivery slots share admission, session checks and serial publication
   const commands = [...workflow.matchAll(/^        run: node (scripts\/statistical-levels[^\n]+)$/gm)].map(match => match[1]);
   assert.deepEqual(commands, [
     'scripts/statistical-levels-hosted.mjs prepare',
+    'scripts/statistical-levels-spot-delivery-diagnostic.mjs',
     'scripts/statistical-levels-candidate-sessions.mjs',
     'scripts/statistical-levels-hosted.mjs publish',
     'scripts/statistical-levels-ci/producer-receipt.mjs',
   ]);
-  assert.match(workflow, /if: steps\.prepare\.outputs\.mode == 'PREPARED'\n        run: node scripts\/statistical-levels-candidate-sessions\.mjs/);
+  const preparedOnly = "if: steps.prepare.outputs.mode == 'PREPARED'\n        run: node ";
+  for (const command of commands.slice(2)) assert.ok(workflow.includes(preparedOnly + command));
+  assert.ok(workflow.includes("if: steps.prepare.outputs.mode == 'PREPARED' || steps.prepare.outputs.mode == 'NOOP'\n        run: node " + commands[1]));
 });

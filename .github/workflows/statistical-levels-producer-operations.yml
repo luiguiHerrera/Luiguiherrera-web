@@ -6,6 +6,7 @@ on:
       - '.github/workflows/statistical-levels-producer-operations.yml'
       - '.github/workflows/update-statistical-levels.yml'
       - 'scripts/statistical-levels-candidate-sessions*.mjs'
+      - 'scripts/statistical-levels-spot-delivery-diagnostic*.mjs'
       - 'lib/statistical-levels/operational-freshness.ts'
 permissions:
   contents: read
@@ -28,7 +29,7 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           mkdir -p "$RUNNER_TEMP/producer-operations"
-          node --test --test-reporter=tap scripts/statistical-levels-candidate-sessions.test.mjs scripts/statistical-levels-ci/producer-receipt.test.mjs scripts/statistical-levels-daily.test.mjs scripts/statistical-levels-provider-durability.test.mjs | tee "$RUNNER_TEMP/producer-operations/operational.tap"
+          node --test --test-reporter=tap scripts/statistical-levels-candidate-sessions.test.mjs scripts/statistical-levels-spot-delivery-diagnostic.test.mjs scripts/statistical-levels-ci/producer-receipt.test.mjs scripts/statistical-levels-daily.test.mjs scripts/statistical-levels-provider-durability.test.mjs | tee "$RUNNER_TEMP/producer-operations/operational.tap"
           git rev-parse HEAD > "$RUNNER_TEMP/producer-operations/source-sha"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: always()

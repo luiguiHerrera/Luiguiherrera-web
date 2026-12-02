@@ -67,6 +67,10 @@ jobs:
         id: prepare
         run: node scripts/statistical-levels-hosted.mjs prepare
 
+      - name: Inspect completed spot sessions in the already verified local input
+        if: steps.prepare.outputs.mode == 'PREPARED' || steps.prepare.outputs.mode == 'NOOP'
+        run: node scripts/statistical-levels-spot-delivery-diagnostic.mjs
+
       - name: Verify the expected completed daily sessions for all 40 instruments
         if: steps.prepare.outputs.mode == 'PREPARED'
         run: node scripts/statistical-levels-candidate-sessions.mjs
