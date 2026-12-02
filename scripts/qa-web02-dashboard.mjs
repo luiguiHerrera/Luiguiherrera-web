@@ -458,7 +458,24 @@ async function scenario(language,width){
     await step('expanded-accessibility',async()=>{
       await checkAxe(page,'main','dashboard-expanded',report);
       if(engine==='chromium') {
-        const families={'price-reference-60':'[data-price-participation-chart] span[class*="chartReferenceLabel"]','overview-date':'[data-overview-item="vix"] dd[class*="_date"]','flow-samples':'[data-flow-preview="sp500"] [data-comparison-window] small','flow-observation':'[data-flow-preview="sp500"] [data-flow-observation] p','flow-coverage':'[data-flow-preview="sp500"] [data-flow-window-coverage]','vix-spot-caption':'[data-vix-spot-chart] p.uppercase','vx-caption':'[data-vix-chart] p.uppercase'};
+        const vixItem = '[data-overview-item="vix"]';
+        const available = await page.locator(vixItem + ' dd[data-overview-available]').first().getAttribute('data-overview-available');
+        assert.ok(['true', 'false'].includes(available), 'Spot availability must be explicit');
+        const dateSelector = 'dd[class*="_date"]';
+        const vixDate = vixItem + ' ' + dateSelector;
+        assert.equal(await page.locator(vixDate).count(), available === 'true' ? 1 : 0, 'Only an observed VIX close has a date');
+        const overviewDate = available === 'true' ? vixDate
+          : '[data-overview-item="ewma-garch"]:has(dd[data-overview-available="true"]) ' + dateSelector;
+        assert.match(await page.locator(overviewDate).innerText(), /\d/, 'The displayed risk date must include a day');
+        const families = {
+          'price-reference-60': '[data-price-participation-chart] span[class*="chartReferenceLabel"]',
+          'overview-date': overviewDate,
+          'flow-samples': '[data-flow-preview="sp500"] [data-comparison-window] small',
+          'flow-observation': '[data-flow-preview="sp500"] [data-flow-observation] p',
+          'flow-coverage': '[data-flow-preview="sp500"] [data-flow-window-coverage]',
+          'vix-spot-caption': '[data-vix-spot-chart] p.uppercase',
+          'vx-caption': '[data-vix-chart] p.uppercase',
+        };
         for(const [label,selector] of Object.entries(families)) report.measuredContrast.push(await inspectTextContrast(page,page.locator(selector).first(),label));
       }
       const overflow=await page.evaluate(()=>{
