@@ -1,4 +1,5 @@
-import ExcelJS from "exceljs";
+import { createHash } from "node:crypto";
+import type ExcelJS from "exceljs";
 import type { GldFlowPressure, GldFlowPressurePoint, GldPressureState } from "@/lib/dashboard/types";
 
 const SOURCE_URL = "https://www.ssga.com/library-content/products/fund-data/etfs/us/navhist-us-en-gld.xlsx";
@@ -120,6 +121,82 @@ function stateCopy(state: GldPressureState) {
   return { label: "Dato pendiente", summary: "El proxy de presión de flujos en GLD está pendiente porque la fuente no está disponible o no contiene historial suficiente." };
 }
 
+// Only the latest validated derivative is retained per warm process. All
+// transport and size checks still run before lookup, including on failures.
+let lastEdition: { digest: string; value: GldFlowPressure } | undefined;
+let parsing: { digest: string; promise: Promise<GldFlowPressure> } | undefined;
+
+async function pressureFromWorkbook(buffer: Buffer): Promise<GldFlowPressure> {
+  const { default: ExcelJS } = await import("exceljs");
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(buffer);
+  const worksheet = workbook.worksheets[0];
+  if (!worksheet) return pendingResult("El archivo no contiene una hoja de datos.");
+  const points = parseWorksheet(worksheet);
+  const latest = points.at(-1);
+  if (!latest || points.length < MIN_OBSERVATIONS) return pendingResult("Historial insuficiente.", latest?.date ?? null);
+
+  const recent = points.slice(-MIN_OBSERVATIONS);
+  const inconsistent = recent.some((point) => Math.abs(point.nav * point.sharesOutstanding - point.totalNetAssets) / point.totalNetAssets > MAX_AUM_GAP_PCT);
+  if (inconsistent) return pendingResult("La comprobación entre NAV, participaciones y activos netos no es consistente.", latest.date);
+
+  const oneDay = windowMetrics(points, 1);
+  const fiveDay = windowMetrics(points, 5);
+  const twentyDay = windowMetrics(points, 20);
+  const pressureState = classify(fiveDay.changePct, twentyDay.changePct);
+  const copy = stateCopy(pressureState);
+
+  return {
+    asOf: latest.date,
+    source: SOURCE_NAME,
+    sourceUrl: SOURCE_URL,
+    dataStatus: "available",
+    nav: latest.nav,
+    sharesOutstanding: latest.sharesOutstanding,
+    totalNetAssets: latest.totalNetAssets,
+    oneDayShareChange: oneDay.change,
+    fiveDayShareChange: fiveDay.change,
+    twentyDayShareChange: twentyDay.change,
+    oneDayShareChangePct: oneDay.changePct,
+    fiveDayShareChangePct: fiveDay.changePct,
+    twentyDayShareChangePct: twentyDay.changePct,
+    oneDayImpliedPressureUsd: oneDay.impliedUsd,
+    fiveDayImpliedPressureUsd: fiveDay.impliedUsd,
+    twentyDayImpliedPressureUsd: twentyDay.impliedUsd,
+    pressureState,
+    pressureLabel: copy.label,
+    summary: copy.summary,
+    sourceNote,
+    reliabilityNote,
+    history: points.slice(-20),
+  };
+}
+
+async function readWorkbook(buffer: Buffer): Promise<GldFlowPressure> {
+  const digest = createHash("sha256").update(new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength)).digest("hex");
+  let value = lastEdition?.digest === digest ? lastEdition.value : undefined;
+  if (!value) {
+    if (parsing?.digest !== digest) {
+      const promise = pressureFromWorkbook(buffer);
+      parsing = { digest, promise };
+    }
+    const job = parsing;
+    try {
+      value = await job.promise;
+      if (job === parsing && value.dataStatus === "available") lastEdition = { digest, value };
+    } finally {
+      if (job === parsing) parsing = undefined;
+    }
+  }
+  if (value.asOf === null || value.dataStatus === "pending") return value;
+  const close = Date.parse(`${value.asOf}T23:59:59Z`);
+  return {
+    ...value,
+    dataStatus: Date.now() - close > STALE_AFTER_MS ? "delayed" : "available",
+    history: value.history.map(point => ({ ...point })),
+  };
+}
+
 export async function getGldFlowPressure(): Promise<GldFlowPressure> {
   try {
     const response = await fetch(SOURCE_URL, {
@@ -133,50 +210,7 @@ export async function getGldFlowPressure(): Promise<GldFlowPressure> {
     const buffer = Buffer.from(await response.arrayBuffer());
     if (buffer.byteLength === 0 || buffer.byteLength > MAX_FILE_BYTES) return pendingResult("El archivo recibido tiene un tamaño inválido.");
 
-    const workbook = new ExcelJS.Workbook();
-    await workbook.xlsx.load(buffer);
-    const worksheet = workbook.worksheets[0];
-    if (!worksheet) return pendingResult("El archivo no contiene una hoja de datos.");
-    const points = parseWorksheet(worksheet);
-    const latest = points.at(-1);
-    if (!latest || points.length < MIN_OBSERVATIONS) return pendingResult("Historial insuficiente.", latest?.date ?? null);
-
-    const recent = points.slice(-MIN_OBSERVATIONS);
-    const inconsistent = recent.some((point) => Math.abs(point.nav * point.sharesOutstanding - point.totalNetAssets) / point.totalNetAssets > MAX_AUM_GAP_PCT);
-    if (inconsistent) return pendingResult("La comprobación entre NAV, participaciones y activos netos no es consistente.", latest.date);
-
-    const oneDay = windowMetrics(points, 1);
-    const fiveDay = windowMetrics(points, 5);
-    const twentyDay = windowMetrics(points, 20);
-    const pressureState = classify(fiveDay.changePct, twentyDay.changePct);
-    const copy = stateCopy(pressureState);
-    const timestamp = Date.parse(`${latest.date}T23:59:59Z`);
-    const dataStatus = Date.now() - timestamp > STALE_AFTER_MS ? "delayed" : "available";
-
-    return {
-      asOf: latest.date,
-      source: SOURCE_NAME,
-      sourceUrl: SOURCE_URL,
-      dataStatus,
-      nav: latest.nav,
-      sharesOutstanding: latest.sharesOutstanding,
-      totalNetAssets: latest.totalNetAssets,
-      oneDayShareChange: oneDay.change,
-      fiveDayShareChange: fiveDay.change,
-      twentyDayShareChange: twentyDay.change,
-      oneDayShareChangePct: oneDay.changePct,
-      fiveDayShareChangePct: fiveDay.changePct,
-      twentyDayShareChangePct: twentyDay.changePct,
-      oneDayImpliedPressureUsd: oneDay.impliedUsd,
-      fiveDayImpliedPressureUsd: fiveDay.impliedUsd,
-      twentyDayImpliedPressureUsd: twentyDay.impliedUsd,
-      pressureState,
-      pressureLabel: copy.label,
-      summary: copy.summary,
-      sourceNote,
-      reliabilityNote,
-      history: points.slice(-20),
-    };
+    return await readWorkbook(buffer);
   } catch (error) {
     const reason = error instanceof Error ? error.message : "Error desconocido";
     console.warn("[dashboard:gld-flow-pressure]", { reason });
