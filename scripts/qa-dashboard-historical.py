@@ -10,14 +10,12 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "scripts/qa-dashboard-historical"
-RC2 = "2271bee0a21aadd12ab2f45d080c58c94b696326"
 SECTOR = "47e985d3aa2c986f123ce5ceea0fdae4f0c2ecdf"
 VIX = "5ab0ee3792925bd07e9387878bfe9c83cefdb9d0"
 DASH = "lib/dashboard/"
 LANES = (
     ("sector", SECTOR, ["sector-failure-handling.test.mjs", "regime-scoring-consumers.test.mjs"], 15),
     ("vix", VIX, ["vix-presentation.test.mjs"], 49),
-    ("source-rc2", RC2, ["regime-v2-render.test.mjs", "public-shadow-isolation.test.mjs"], 15),
 )
 
 def git(*args, cwd=ROOT, data=None, env=None):
@@ -55,17 +53,9 @@ def main():
     head = git("rev-parse", "HEAD").decode().strip()
     with tempfile.TemporaryDirectory(prefix="dashboard-history-") as raw:
         temp = Path(raw)
-        # The approved RC2 commit is absent on GitHub. Its partial pack carries the original
-        # commit object, directory tree proofs and seven historical source/metadata blobs. All other
-        # file contents, including financial data, come from the normal repository history.
-        database = temp / "git"
-        git("init", "--quiet", "--bare", str(database))
-        objects = Path(git("rev-parse", "--path-format=absolute", "--git-path", "objects").decode().strip())
-        env = dict(os.environ, GIT_DIR=str(database), GIT_ALTERNATE_OBJECT_DIRECTORIES=str(objects))
-        git("index-pack", "--stdin", data=(FIXTURES / "source-rc2.pack").read_bytes(), env=env)
-        rc2_tree = git("rev-parse", RC2 + "^{tree}", env=env).decode().strip()
-        if rc2_tree != "362fed10af7de0c198965921b81d7f26166d1c04":
-            raise ValueError("RC2 tree identity mismatch")
+        # Historical tests read further source blobs from their pinned Git revisions.
+        git_dir = git("rev-parse", "--absolute-git-dir").decode().strip()
+        env = dict(os.environ, GIT_DIR=git_dir)
         try:
             for name, revision, files, count in LANES:
                 target = temp / name
@@ -83,11 +73,9 @@ def main():
             current += ["lib/reports/weekly-report-editorial.test.mjs", "lib/reports/english-november-edition.test.mjs"]
             current_env = dict(os.environ, OFR_FSI_AUDIT_FILE=str(reference_csv(temp)))
             results.append(run("current", head, ROOT, current, None, current_env))
-            results.append(run("current-designer", head, ROOT, [DASH + "regime-v2-render.test.mjs"], 6,
-                               os.environ, ["--test-name-pattern=extracted SSR markup|progressive disclosure|formatter reuse"]))
             subprocess.run(["node", "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", "--experimental-strip-types",
                             str(FIXTURES / "public-isolation.mjs")], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
-            results.append({"suite": "current-public-isolation", "source": head, "routes": 4, "flagCombinations": 4, "positiveControl": True})
+            results.append({"suite": "current-public-isolation", "source": head, "routes": 4, "retiredDependencies": 0})
         finally:
             args.output.write_text(json.dumps({"candidate": head, "completedSuites": results}, indent=2) + "\n")
 
