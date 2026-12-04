@@ -112,7 +112,10 @@ const server = http.createServer(async (req, res) => {
       accept: req.headers.accept || "*/*",
       "accept-encoding": "identity",
     };
-    if (req.headers.rsc) headers.rsc = req.headers.rsc;
+    // Preserve Next's routing contract for legitimate page and segment prefetches.
+    for (const key of ["rsc", "next-url", "next-router-prefetch", "next-router-state-tree", "next-router-segment-prefetch"]) {
+      if (req.headers[key]) headers[key] = req.headers[key];
+    }
     const upstream = http.request(
       {
         hostname: "127.0.0.1",
