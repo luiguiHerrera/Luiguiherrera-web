@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 import { canonicalLinkHeader, indexableRoutePaths, seoCanonicalAliases, SITE_URL } from "./lib/seo/site.ts";
 
+import { tomDecayEditorial } from "./lib/research/tom-decay/editorial.ts";
+
 const securityHeaders = [
   {
     key: "Content-Security-Policy",
@@ -49,6 +51,10 @@ const nextConfig: NextConfig = {
         source: `/:pathname((?!(?:${exclusions}))[a-z0-9._/-]*[a-z0-9._-])($)`,
         headers: [{ key: "Link", value: `<${SITE_URL}/:pathname>; rel="canonical"` }],
       },
+      ...Object.entries(tomDecayEditorial).map(([locale, issue]) => ({
+        source: issue.pathname,
+        headers: [{ key: "Content-Language", value: locale }],
+      })),
       ...specialPaths.map((source) => ({
         source: source === "/" ? source : source + "($)",
         headers: [{ key: "Link", value: canonicalLinkHeader(source) }],
