@@ -250,14 +250,14 @@ const seoRouteContent: readonly Omit<SeoRouteDefinition, "alternatePathname">[] 
     language: "es",
     title: "Recursos para inversionistas | Scripts TradingView y herramientas",
     description:
-      "Herramientas open-source que he desarrollado para estudiar niveles estadísticos y contexto de mercado en TradingView.",
+      "Mis scripts open-source para TradingView y el paquete Stata-Python para reproducir la investigación El fantasma de una anomalía.",
   },
   {
     pathname: "/en/resources",
     language: "en",
     title: "Investor resources | TradingView scripts and tools",
     description:
-      "Open-source tools I have developed to study statistical levels and market context in TradingView.",
+      "My open-source TradingView scripts and the Stata–Python package for replicating the research in The Ghost of an Anomaly.",
   },
   {
     pathname: "/metodologia",
