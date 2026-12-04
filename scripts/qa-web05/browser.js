@@ -5,34 +5,21 @@
     !new URL(location.href).searchParams.has("web05")
   )
     return;
-  const delay = (ms) => new Promise((r) => setTimeout(r, ms)),
-    paths = [
-      "/",
-      "/en",
-      "/dashboard",
-      "/en/dashboard",
-      "/analisiscuantitativo",
-      "/en/quantitative-analysis",
-      "/diagnostico",
-      "/en/diagnostic",
-      "/presupuesto",
-      "/en/budget",
-      "/deudas",
-      "/en/debt",
-      "/simuladordedecisiones",
-      "/en/financial-decision-simulator",
-      "/fragilidad-de-portafolio",
-      "/en/portfolio-fragility",
-      "/analisisyperpectivas",
-      "/en/reports",
-      "/recursos",
-      "/en/resources",
-      "/investigacion/el-fantasma-de-una-anomalia",
-      "/en/research/the-ghost-of-an-anomaly",
-    ];
+  const delay = (ms) => new Promise((r) => setTimeout(r, ms));
+  const p = location.pathname;
+  const phase = new URL(location.href).searchParams.get("web05");
+  const privacy = phase === "privacy";
+  const financialPaths = [
+    "/diagnostico", "/en/diagnostic", "/presupuesto", "/en/budget", "/deudas", "/en/debt",
+    "/simuladordedecisiones", "/en/financial-decision-simulator",
+    "/fragilidad-de-portafolio", "/en/portfolio-fragility",
+  ];
+  const paths = privacy ? financialPaths : [
+    "/", "/en", "/dashboard", "/en/dashboard", "/analisiscuantitativo", "/en/quantitative-analysis",
+    ...financialPaths, "/analisisyperpectivas", "/en/reports", "/recursos", "/en/resources",
+    "/investigacion/el-fantasma-de-una-anomalia", "/en/research/the-ghost-of-an-anomaly",
+  ];
   const brokerFixture = "__WEB05_BROKER_FIXTURE__";
-  const p = location.pathname,
-    phase = new URL(location.href).searchParams.get("web05");
   const engine = /Firefox\//.test(navigator.userAgent)
     ? "Firefox"
     : /(Chrome|Chromium)\//.test(navigator.userAgent)
@@ -52,8 +39,37 @@
     consoleMarked: 0,
   };
   const marked = (x) => /WEB05QA7317|731748/.test(String(x));
-  const audit = (url, body) => {
+  let interacting = false;
+  const beforeCookies = document.cookie;
+  const beforeStorage = JSON.stringify([localStorage, sessionStorage]);
+  if (privacy) Object.assign(rec, { interactionRequests: 0, storageWrites: 0 });
+  const audit = (url, body, method = "GET", headers) => {
     const u = new URL(url, location.href);
+    if (privacy && interacting) {
+      rec.interactionRequests++;
+      const h = new Headers(headers);
+      const navigation = h.get("rsc") === "1" || u.pathname.endsWith(".rsc");
+      const queryKeys = [...u.searchParams.keys()];
+      const diagnostic = ["/diagnostico", "/en/diagnostic"].includes(u.pathname);
+      const navigationQuery = [...u.searchParams].every(([key, value]) =>
+        (key === "_rsc" && /^[a-z0-9_-]{1,32}$/i.test(value)) ||
+        (diagnostic && key === "web05" && value === "privacy") ||
+        (diagnostic && key === "mode" && ["quick", "complete"].includes(value)),
+      );
+      const kind = navigation && u.origin === location.origin && method === "GET" && !body
+        && navigationQuery ? "nextNavigation" : "other";
+      if (kind === "nextNavigation") {
+        rec.navigationPaths ??= [];
+        if (!rec.navigationPaths.includes(u.pathname)) rec.navigationPaths.push(u.pathname);
+        if (u.searchParams.has("mode")) rec.navigationMode = u.searchParams.get("mode");
+      }
+      rec[kind] = (rec[kind] || 0) + 1;
+      if (kind === "other") {
+        rec.otherShapes ??= [];
+        const shape = [method, u.pathname, queryKeys.join(","), Boolean(body)].join(" ");
+        if (!rec.otherShapes.includes(shape) && rec.otherShapes.length < 6) rec.otherShapes.push(shape);
+      }
+    }
     if (
       u.origin !== location.origin &&
       !["data:", "blob:"].includes(u.protocol)
@@ -65,14 +81,15 @@
   window.fetch = (input, init) => {
     audit(
       typeof input === "object" && input.url ? input.url : input,
-      init?.body,
+      init?.body ?? input?.body, init?.method ?? input?.method ?? "GET",
+      init?.headers ?? input?.headers,
     );
     return send(input, init);
   };
   const open = XMLHttpRequest.prototype.open,
     transmit = XMLHttpRequest.prototype.send;
   XMLHttpRequest.prototype.open = function (method, url, ...rest) {
-    audit(url);
+    audit(url, null, method);
     return open.call(this, method, url, ...rest);
   };
   XMLHttpRequest.prototype.send = function (body) {
@@ -82,7 +99,7 @@
   if (navigator.sendBeacon) {
     const b = navigator.sendBeacon.bind(navigator);
     navigator.sendBeacon = (u, v) => {
-      audit(u, v);
+      audit(u, v, "POST");
       return b(u, v);
     };
   }
@@ -97,6 +114,7 @@
   }
   const sw = Storage.prototype.setItem;
   Storage.prototype.setItem = function (k, v) {
+    if (privacy && interacting) rec.storageWrites++;
     if (marked(v) || marked(k)) rec.stored++;
     return sw.call(this, k, v);
   };
@@ -158,6 +176,7 @@
       el.dispatchEvent(new Event("input", { bubbles: true }));
       el.dispatchEvent(new Event("change", { bubbles: true }));
     };
+    interacting = true;
     if (p.endsWith("dashboard")) {
       const sec = ck(
         q('details[data-dashboard-section="price-participation"]'),
@@ -216,8 +235,21 @@
       const v = String(min + Math.floor((max - min) / 2));
       edit(range, v);
       rec.range = range.value === v;
+      if (privacy) {
+        ck(q("[data-decision]"), "decision").click();
+        await delay(50);
+        rec.decision = !!q("[data-selected-result]");
+      }
     }
     if (/fragilidad-de-portafolio|portfolio-fragility/.test(p)) {
+      if (privacy) {
+        ck(q("[data-pfl-entry-mode=manual]"), "manual").click();
+        await delay(80);
+        const asset = ck(q("[data-pfl-simple-row] [data-field=asset]"), "manual asset");
+        edit(asset, "WEB05QA7317");
+        await delay(50);
+        rec.manual = asset.value === "WEB05QA7317";
+      }
       ck(q("[data-pfl-entry-mode=broker]"), "broker").click();
       await delay(70);
       const e = ck(q("#pfl-broker-file"), "file"),
@@ -286,6 +318,11 @@
       [localStorage, sessionStorage].some((s) =>
         Object.keys(s).some((k) => marked(k) || marked(s.getItem(k))),
       ) || marked(document.cookie);
+    if (privacy) {
+      await delay(300);
+      rec.cookiesChanged = document.cookie !== beforeCookies;
+      rec.storageChanged = JSON.stringify([localStorage, sessionStorage]) !== beforeStorage;
+    }
     rec.externalResources = performance
       .getEntriesByType("resource")
       .filter(
@@ -304,7 +341,7 @@
   let index = paths.indexOf(p) + 1,
     nextPhase = phase;
   if (index === paths.length) {
-    if (phase === "wide") {
+    if (phase === "wide" || privacy) {
       location.replace("/__qa/done");
       return;
     }

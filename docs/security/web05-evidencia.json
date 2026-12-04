@@ -145,7 +145,7 @@
   "operationalMatrix": {"testTransport": "controlled data source and storage doubles", "node": {"tests": 82, "pass": 82, "fail": 0, "cancelled": 0, "skipped": 0}, "pythonPassed": 9, "suitesSHA256": {"lib/dashboard/operation-edition.test.ts": "d6cce30a985aa78b0624a12ed7989e25e192e53cf69f71b5b98e928317481ba7", "lib/dashboard/private-operation-edition.test.mjs": "5a2fe8ce239968f44f84e7a87cf19f3cdb295c4015e1e87507c5761aed23bb05", "lib/dashboard/model-cron-integration.test.mjs": "06539fd18a61fa66e058c8460cdaee3ecd08c404376c6bf4b9af0f4cc4ab4b4a", "lib/dashboard/flow-operation.test.mjs": "820cf08194fdc4b63c48bdaca92696ced21b4d0d1fb8284e4099e401fff51841", "lib/dashboard/sector-scheduled.test.ts": "14347420a00c3db79543ad6d203cbb2fd97b04c0aa8ab149fa1f98b66ca10088", "scripts/qa-web03-lifecycle.test.mjs": "f51849b90fba9205f9ac0ca70803bea8f7524c05cc75d43fa6ab0bcc1feec192", "lib/operations/journal.test.ts": "84b263f62a40defc41393c5436225f9a74d2ab8234bbe23495233b6fb3c26ba6", "lib/operations/supervisor-service.test.ts": "2a63591ef86a79d7461551cef62d4a90340aeabbb1f5400033ba2f21c0a0222d", "lib/operations/supervisor.test.ts": "837cc8334eb1da23b5e601dddb42d0d35daf22bd1bace4e372597a739e2f412b", "scripts/test-dashboard-operations-watch.py": "3204ec676ff0e65855201e697c36bfc426fbbcd487e5214dd81d14c70d063da9"}, "scenarioCount": 20},
   "tests": {"toolsResearchStatisticalLevels": {"passed": 478, "failed": 0}, "providerAndAdmission": {"passed": 45, "failed": 0}, "additionalMixed": {"passed": 113, "skipped": 1}, "eslintWarnings": 26},
   "npm": {"metadata": {"vulnerabilities": {"info": 0, "low": 0, "moderate": 2, "high": 0, "critical": 0, "total": 2}, "dependencies": {"prod": 148, "dev": 395, "optional": 69, "peer": 3, "peerOptional": 0, "total": 580}}, "advisory": "GHSA-w5hq-g745-h8pq", "exceljs": "4.4.0", "uuid": "8.3.2"},
-  "safariAdditionalManual": {"locale":"es","quickFinalQuestion":28,"summaryVisible":true,"textDownloadControlVisible":true,"downloadBytesVerified":false},
+  "safariAdditionalManual": {"locale":"es","quickFinalQuestion":28,"summaryVisible":true,"textDownloadControlVisible":true,"downloadBytesVerified":true,"verificationSource":"closingReview.safariDownload"},
   "browser": {
     "widths": {"Chromium": [375, 1728], "Firefox": [390, 1350], "WebKit": [390, 1350]},
     "total": 132,
@@ -286,5 +286,143 @@
       {"p": "/simuladordedecisiones", "phase": "wide", "engine": "WebKit", "width": 1350, "utc": "2026-12-04T12:35:32.136Z", "errors": 0, "violations": [], "external": 0, "marked": 0, "stored": 0, "consoleMarked": 0, "idbCalls": 0, "height": 868, "initialMarker": false, "lang": "es", "title": true, "svg": 0, "tables": 0, "range": true, "details": true, "persisted": false, "externalResources": 0}
     ]
   },
-  "beforeAfter": {"publicFlowError": {"base": "Source HTTP 503", "candidate": "Latest scheduled check could not be verified"}, "wholeBodyReadsForValidWorkbook": {"base": 1, "candidate": 0}, "safariDashboardErrorsES_EN": {"base": [1, 1], "candidate": [0, 0]}}
+  "beforeAfter": {"publicFlowError": {"base": "Source HTTP 503", "candidate": "Latest scheduled check could not be verified"}, "wholeBodyReadsForValidWorkbook": {"base": 1, "candidate": 0}, "safariDashboardErrorsES_EN": {"base": [1, 1], "candidate": [0, 0]}},
+  "closingReview": {
+    "reviewedCommit": "ae07083937df9eab480e5e2a9a31c0d5f7a9129f",
+    "observedUTC": "2026-12-04T13:25:26+00:00",
+    "staticCsp": {
+      "httpDocuments": 13,
+      "headerBytesDeltaBeforeCompression": {
+        "/methodology/segundo-informe-septiembre-2026-datos.html": 54,
+        "/methodology/segundo-informe-septiembre-2026-regimen.html": 54,
+        "/pfl/ibkr-private-check.html": -33,
+        "/reports/primer-informe-agosto-2026.html": 108,
+        "/reports/primer-informe-julio-2026.html": 108,
+        "/reports/primer-informe-noviembre-2026.html": 117,
+        "/reports/primer-informe-octubre-2026.html": 117,
+        "/reports/primer-informe-septiembre-2026.html": 117,
+        "/reports/segundo-informe-agosto-2026.html": 108,
+        "/reports/segundo-informe-julio-2026.html": 108,
+        "/reports/segundo-informe-noviembre-2026.html": 108,
+        "/reports/segundo-informe-octubre-2026.html": 108,
+        "/reports/segundo-informe-septiembre-2026.html": 117
+      },
+      "worksheetBodyBytesDelta": 38,
+      "differentExecutableHashSetsAfterRebuild": 99,
+      "hashSamples": {
+        "/presupuesto": {"executableInlineBlocks": 24, "distinctHashes": 24, "setSHA256": "7b44bdece1e914adf292453eda3eeb3ccbd77b8a0ce2d44a7dc1ed283353119a"},
+        "/en/budget": {"executableInlineBlocks": 26, "distinctHashes": 26, "setSHA256": "f34c9f71915156430891aa773f26bab74e43ef1dd59b0b87b8b041f5c5ca854b"},
+        "/diagnostico": {"executableInlineBlocks": 11, "distinctHashes": 11, "setSHA256": "b12f25a231430fd5ab626b45279f4428bbbf85414f6d49608c763e1707f89adc"},
+        "/diagnostico?mode=quick": {"executableInlineBlocks": 11, "distinctHashes": 11, "setSHA256": "b0a9be79e9457970aeee796525ab2e5d84fba56035c7da18737d02646d1a8e14"},
+        "/en/diagnostic?mode=quick": {"executableInlineBlocks": 11, "distinctHashes": 11, "setSHA256": "fbb9f7b2928dd1c8f45c62781e1d6fd6f458e991c708a2299ab2ba52bb77575b"}
+      },
+      "staticRouteCount": 103,
+      "dynamicPatternCount": 4,
+      "middlewareAndFunctionManifestsByteIdentical": true,
+      "prerenderedHTMLCompared": 99,
+      "nativeBrowsers": {
+        "Chromium": {"ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36", "documents": 13, "stylesheetsApplied": 13, "explicitStyleAttributesChecked": 29, "worksheetSwitchedToEnglish": true},
+        "Firefox": {"ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:161.0) Gecko/20100101 Firefox/161.0", "documents": 13, "stylesheetsApplied": 13, "explicitStyleAttributesChecked": 29, "worksheetSwitchedToEnglish": true},
+        "Safari": {"ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15", "documents": 13, "stylesheetsApplied": 13, "explicitStyleAttributesChecked": 29, "worksheetSwitchedToEnglish": true}
+      }
+    },
+    "privacy": {
+      "baselineFinancialBrowserReceipts": 60,
+      "additionalChromiumReceipts": [
+        {"p": "/diagnostico", "phase": "privacy", "engine": "Chromium", "width": 1728, "utc": "2026-12-04T13:23:51.718Z", "errors": 0, "violations": [], "external": 0, "marked": 0, "stored": 0, "consoleMarked": 0, "interactionRequests": 6, "storageWrites": 0, "idbCalls": 0, "height": 1003, "initialMarker": false, "lang": "es", "title": true, "svg": 0, "tables": 0, "navigationPaths": ["/metodologia", "/legal", "/diagnostico", "/en/diagnostic"], "nextNavigation": 6, "navigationMode": "quick", "answers": 28, "result": true, "exportBlob": true, "details": true, "persisted": false, "cookiesChanged": false, "storageChanged": false, "externalResources": 0},
+        {"p": "/en/diagnostic", "phase": "privacy", "engine": "Chromium", "width": 1728, "utc": "2026-12-04T13:23:54.368Z", "errors": 0, "violations": [], "external": 0, "marked": 0, "stored": 0, "consoleMarked": 0, "interactionRequests": 6, "storageWrites": 0, "idbCalls": 0, "height": 1003, "initialMarker": false, "lang": "en", "title": true, "svg": 0, "tables": 0, "navigationPaths": ["/en/methodology", "/en/legal", "/diagnostico", "/en/diagnostic"], "nextNavigation": 6, "navigationMode": "quick", "answers": 28, "result": true, "exportBlob": true, "details": true, "persisted": false, "cookiesChanged": false, "storageChanged": false, "externalResources": 0},
+        {"p": "/presupuesto", "phase": "privacy", "engine": "Chromium", "width": 1728, "utc": "2026-12-04T13:23:57.001Z", "errors": 0, "violations": [], "external": 0, "marked": 0, "stored": 0, "consoleMarked": 0, "interactionRequests": 0, "storageWrites": 0, "idbCalls": 0, "height": 1003, "initialMarker": false, "lang": "es", "title": true, "svg": 0, "tables": 0, "entered": true, "details": true, "persisted": false, "cookiesChanged": false, "storageChanged": false, "externalResources": 0},
+        {"p": "/en/budget", "phase": "privacy", "engine": "Chromium", "width": 1728, "utc": "2026-12-04T13:23:57.626Z", "errors": 0, "violations": [], "external": 0, "marked": 0, "stored": 0, "consoleMarked": 0, "interactionRequests": 0, "storageWrites": 0, "idbCalls": 0, "height": 1003, "initialMarker": false, "lang": "en", "title": true, "svg": 0, "tables": 0, "entered": true, "details": true, "persisted": false, "cookiesChanged": false, "storageChanged": false, "externalResources": 0},
+        {"p": "/deudas", "phase": "privacy", "engine": "Chromium", "width": 1728, "utc": "2026-12-04T13:23:58.242Z", "errors": 0, "violations": [], "external": 0, "marked": 0, "stored": 0, "consoleMarked": 0, "interactionRequests": 0, "storageWrites": 0, "idbCalls": 0, "height": 1003, "initialMarker": false, "lang": "es", "title": true, "svg": 0, "tables": 0, "entered": true, "details": true, "persisted": false, "cookiesChanged": false, "storageChanged": false, "externalResources": 0},
+        {"p": "/en/debt", "phase": "privacy", "engine": "Chromium", "width": 1728, "utc": "2026-12-04T13:23:58.865Z", "errors": 0, "violations": [], "external": 0, "marked": 0, "stored": 0, "consoleMarked": 0, "interactionRequests": 0, "storageWrites": 0, "idbCalls": 0, "height": 1003, "initialMarker": false, "lang": "en", "title": true, "svg": 0, "tables": 0, "entered": true, "details": true, "persisted": false, "cookiesChanged": false, "storageChanged": false, "externalResources": 0},
+        {"p": "/simuladordedecisiones", "phase": "privacy", "engine": "Chromium", "width": 1728, "utc": "2026-12-04T13:23:59.496Z", "errors": 0, "violations": [], "external": 0, "marked": 0, "stored": 0, "consoleMarked": 0, "interactionRequests": 0, "storageWrites": 0, "idbCalls": 0, "height": 1003, "initialMarker": false, "lang": "es", "title": true, "svg": 0, "tables": 0, "range": true, "decision": true, "details": true, "persisted": false, "cookiesChanged": false, "storageChanged": false, "externalResources": 0},
+        {"p": "/en/financial-decision-simulator", "phase": "privacy", "engine": "Chromium", "width": 1728, "utc": "2026-12-04T13:24:00.200Z", "errors": 0, "violations": [], "external": 0, "marked": 0, "stored": 0, "consoleMarked": 0, "interactionRequests": 0, "storageWrites": 0, "idbCalls": 0, "height": 1003, "initialMarker": false, "lang": "en", "title": true, "svg": 0, "tables": 0, "range": true, "decision": true, "details": true, "persisted": false, "cookiesChanged": false, "storageChanged": false, "externalResources": 0},
+        {"p": "/fragilidad-de-portafolio", "phase": "privacy", "engine": "Chromium", "width": 1728, "utc": "2026-12-04T13:24:00.911Z", "errors": 0, "violations": [], "external": 0, "marked": 0, "stored": 0, "consoleMarked": 0, "interactionRequests": 0, "storageWrites": 0, "idbCalls": 0, "height": 1003, "initialMarker": false, "lang": "es", "title": true, "svg": 0, "tables": 0, "manual": true, "fileRead": true, "details": true, "persisted": false, "cookiesChanged": false, "storageChanged": false, "externalResources": 0},
+        {"p": "/en/portfolio-fragility", "phase": "privacy", "engine": "Chromium", "width": 1728, "utc": "2026-12-04T13:24:01.857Z", "errors": 0, "violations": [], "external": 0, "marked": 0, "stored": 0, "consoleMarked": 0, "interactionRequests": 0, "storageWrites": 0, "idbCalls": 0, "height": 1003, "initialMarker": false, "lang": "en", "title": true, "svg": 0, "tables": 0, "manual": true, "fileRead": true, "details": true, "persisted": false, "cookiesChanged": false, "storageChanged": false, "externalResources": 0}
+      ],
+      "sourceReview": {
+        "diagnostico": {"ownModules": 36, "networkStorageFormOrHistorySites": ["components/diagnostic/DiagnosticFlow.tsx:749"]},
+        "presupuesto": {"ownModules": 56, "networkStorageFormOrHistorySites": []},
+        "deudas": {"ownModules": 42, "networkStorageFormOrHistorySites": []},
+        "simulador": {"ownModules": 32, "networkStorageFormOrHistorySites": []},
+        "pfl": {
+          "ownModules": 68,
+          "networkStorageFormOrHistorySites": [
+            "components/portfolio-fragility/PortfolioFragilityLab.tsx:186",
+            "lib/portfolio-fragility/public-history.ts:70",
+            "components/portfolio-fragility/HistorySeriesImport.tsx:119"
+          ]
+        }
+      }
+    },
+    "safariDownload": {
+      "locale": "es",
+      "mode": "quick",
+      "agent": "Safari",
+      "downloadUTC": "2026-12-04T12:50:52.099891Z",
+      "sourceDocument": "http://127.0.0.1:48766/diagnostico?web05=wide&mode=quick",
+      "transport": "same-origin blob",
+      "bytes": 2042,
+      "sha256": "55d12ba3b29611f0944e1409f06658b3b3df6b88098df892bdbeb2213f7e06ca",
+      "reconstructedAnswers": 28,
+      "matchesReferenceBytes": true
+    },
+    "cronSimulatedProduction": {
+      "environments": {"NODE_ENV": "production", "VERCEL_ENV": "production"},
+      "scheduleRoutes": 5,
+      "casesPerRoute": 6,
+      "unauthorized401": 25,
+      "unexpectedDownstreamCallsOnDenial": 0,
+      "valid200": 5,
+      "realAcquisitions": 0,
+      "realWrites": 0
+    },
+    "dependency": {
+      "exceljs": "4.4.0",
+      "declaredUuid": "^8.3.0",
+      "installedUuid": "8.3.2",
+      "firstPatchedCommonJS": "11.1.1",
+      "xlsxReadTests": 2,
+      "uuidCallsOnReads": 0,
+      "formatWriterControlCalls": {"v4/0": 1},
+      "affectedFunctionsCalled": 0
+    },
+    "qtomdecaySHA256": "67032752e6707d0ec9e7bdc071b54284012ad11f34c5ffe0e7ddd4a47cc779cd",
+    "budgetComparison": {
+      "routes": ["/", "/en", "/dashboard", "/en/dashboard", "/recursos", "/en/resources", "/reports/primer-informe-julio-2026.html", "/api/dashboard/risk/status"],
+      "rounds": {
+        "base": [
+          {"cpuMs": 220.188, "wallMs": 166, "bytes": 2440074, "cspBytes": 2088},
+          {"cpuMs": 199.434, "wallMs": 153, "bytes": 2440074, "cspBytes": 2088},
+          {"cpuMs": 158.963, "wallMs": 146, "bytes": 2440074, "cspBytes": 2088},
+          {"cpuMs": 167.643, "wallMs": 148, "bytes": 2440074, "cspBytes": 2088},
+          {"cpuMs": 163.178, "wallMs": 143, "bytes": 2440074, "cspBytes": 2088},
+          {"cpuMs": 144.285, "wallMs": 140, "bytes": 2440074, "cspBytes": 2088},
+          {"cpuMs": 145.807, "wallMs": 140, "bytes": 2440074, "cspBytes": 2088}
+        ],
+        "candidate": [
+          {"cpuMs": 224.191, "wallMs": 162, "bytes": 2440074, "cspBytes": 2196},
+          {"cpuMs": 177.465, "wallMs": 147, "bytes": 2440074, "cspBytes": 2196},
+          {"cpuMs": 156.175, "wallMs": 143, "bytes": 2440074, "cspBytes": 2196},
+          {"cpuMs": 171.811, "wallMs": 144, "bytes": 2440074, "cspBytes": 2196},
+          {"cpuMs": 163.147, "wallMs": 145, "bytes": 2440074, "cspBytes": 2196},
+          {"cpuMs": 179.318, "wallMs": 142, "bytes": 2440074, "cspBytes": 2196},
+          {"cpuMs": 142.356, "wallMs": 141, "bytes": 2440074, "cspBytes": 2196}
+        ]
+      },
+      "environment": "Alternating warmed, separate production Next processes on IPv4 loopback, identical eight-route batch, seven rounds per commit. CPU is process CPU, not billed Vercel CPU."
+    },
+    "checks": {
+      "productionTurbopack": true,
+      "typescript": true,
+      "eslintChangedFiles": true,
+      "seoRoutes": 87,
+      "seoBilingualPairs": 38,
+      "editorialReportCount": 10,
+      "diagnosticAndPflHistory": 19,
+      "supervisorSeparate": 1,
+      "gldExisting": 2,
+      "newProducerAndUuidTests": 6
+    }
+  }
 }
