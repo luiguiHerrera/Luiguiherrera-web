@@ -1,3 +1,4 @@
+import { readLimitedBytes } from "../read-limited-bytes.ts";
 import { latestRiskSession, riskSessionDates } from "../risk-history-source.ts";
 import { createHash } from "node:crypto";
 import {createPrivateSectorPublication} from "../private-sector-publication.ts";
@@ -88,9 +89,12 @@ async function fetchSectorHistory(
 
   let payload: AlphaVantageDailyResponse;
   try {
-    if (Number(response.headers.get('content-length'))>600_000) throw new SectorDataUnavailableError('Sector response exceeds compact size');
-    const bytes=new Uint8Array(await response.arrayBuffer());
-    if(bytes.length>600_000)throw new SectorDataUnavailableError('Sector response exceeds compact size');
+    if (Number(response.headers.get('content-length')) > 600_000) {
+      await response.body?.cancel();
+      throw new SectorDataUnavailableError('Sector response exceeds compact size');
+    }
+    const bytes = await readLimitedBytes(response, 600_000);
+    if (bytes === null) throw new SectorDataUnavailableError('Sector response exceeds compact size');
     const original=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
     if(bytes.length>0 && apiKey.length>=12 && original.includes(apiKey)) throw new SectorDataUnavailableError('Sector response echoed credential');
     payload = JSON.parse(original);

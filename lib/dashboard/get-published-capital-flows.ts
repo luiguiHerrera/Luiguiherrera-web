@@ -56,6 +56,8 @@ export async function getCachedCapitalFlow(id:string) {
   return process.env.NODE_ENV === 'development' ? getDevelopmentCapitalFlow(id) : readPersistentCapitalFlow(id);
 }
 
+const publicRefreshError = 'Latest scheduled check could not be verified';
+
 export async function getPublishedCapitalFlows(): Promise<CapitalFlowAssetPreview[]> {
   const asOf = new Date().toISOString();
   const availability = (model: CapitalFlowAssetPreview) => {
@@ -67,14 +69,16 @@ export async function getPublishedCapitalFlows(): Promise<CapitalFlowAssetPrevie
     try {
       const model = await getCachedCapitalFlow(id);
       const state = availability(model);
-      return { ...model, ...state, refreshStatus: model.lastRefreshError ? 'unavailable' as const : state.refreshStatus };
+      return model.lastRefreshError
+        ? { ...model, ...state, refreshStatus: 'unavailable' as const, lastRefreshError: publicRefreshError }
+        : { ...model, ...state };
     } catch (error) {
       if (!(error instanceof CapitalFlowSourceError)) throw error;
-      console.warn('[dashboard:capital-flows] Retained bundled validated cut', { asset: id, reason: error.message });
+      console.warn('[dashboard:capital-flows] Retained bundled validated cut', { asset: id });
       const fallback = id === 'ewj' ? ewjSnapshot as CapitalFlowAssetPreview
         : id === 'sp500' || id === 'gold' || id === 'btc' ? await rollingFlowFallback(id)
         : (snapshot as CapitalFlowAssetPreview[]).find(model => model.id === id)!;
-      return { ...fallback, ...availability(fallback), refreshMode: 'automatic' as const, refreshStatus: 'unavailable' as const, lastRefreshError: error.message };
+      return { ...fallback, ...availability(fallback), refreshMode: 'automatic' as const, refreshStatus: 'unavailable' as const, lastRefreshError: publicRefreshError };
     }
   }));
 }

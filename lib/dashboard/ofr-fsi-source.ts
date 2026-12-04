@@ -1,3 +1,4 @@
+import { readLimitedBytes } from "./read-limited-bytes.ts";
 import { createHash } from "node:crypto";
 import { OFR_SERIES_COLUMNS, OfrFsiDataError, parseOfrFsiCsv, type OfrFsiDataset, type OfrFsiSnapshot, type OfrObservation, type OfrSeriesKey } from "./ofr-fsi.ts";
 
@@ -65,8 +66,13 @@ export async function refreshOfrFsiSnapshot(
     });
     if (!response.ok) return reject(response.status === 429 ? "RATE_LIMIT" :
       [401,403].includes(response.status) ? "AUTHORIZATION" : "TRANSPORT", false);
-    if (Number(response.headers.get("content-length")) > 4_000_000) return reject("INVALID_DATA", false);
-    csv = await response.text();
+    if (Number(response.headers.get("content-length")) > 4_000_000) {
+      await response.body?.cancel();
+      return reject("INVALID_DATA", false);
+    }
+    const bytes = await readLimitedBytes(response, 4_000_000);
+    if (bytes === null) return reject("INVALID_DATA", true);
+    csv = new TextDecoder().decode(bytes);
     if (Buffer.byteLength(csv) > 4_000_000) return reject("INVALID_DATA", true);
   } catch (error) {
     // Fetch's network errors and timeouts only; parsing/programming errors below

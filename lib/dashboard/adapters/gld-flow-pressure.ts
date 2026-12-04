@@ -1,3 +1,4 @@
+import { readLimitedBytes } from "../read-limited-bytes.ts";
 import { createHash } from "node:crypto";
 import type ExcelJS from "exceljs";
 import type { GldFlowPressure, GldFlowPressurePoint, GldPressureState } from "@/lib/dashboard/types";
@@ -206,11 +207,14 @@ export async function getGldFlowPressure(): Promise<GldFlowPressure> {
     if (!response.ok) return pendingResult(`La fuente respondió HTTP ${response.status}.`);
 
     const declaredSize = Number(response.headers.get("content-length"));
-    if (Number.isFinite(declaredSize) && declaredSize > MAX_FILE_BYTES) return pendingResult("El archivo supera el tamaño máximo permitido.");
-    const buffer = Buffer.from(await response.arrayBuffer());
-    if (buffer.byteLength === 0 || buffer.byteLength > MAX_FILE_BYTES) return pendingResult("El archivo recibido tiene un tamaño inválido.");
+    if (declaredSize > MAX_FILE_BYTES) {
+      await response.body?.cancel();
+      return pendingResult("El archivo supera el tamaño máximo permitido.");
+    }
+    const bytes = await readLimitedBytes(response, MAX_FILE_BYTES);
+    if (!bytes?.byteLength) return pendingResult("El archivo recibido tiene un tamaño inválido.");
 
-    return await readWorkbook(buffer);
+    return await readWorkbook(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength));
   } catch (error) {
     const reason = error instanceof Error ? error.message : "Error desconocido";
     console.warn("[dashboard:gld-flow-pressure]", { reason });
