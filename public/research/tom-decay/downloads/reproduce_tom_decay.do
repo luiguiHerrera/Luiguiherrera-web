@@ -1,41 +1,32 @@
-* TOM Anomaly Decay — public reproduction script
-* Frozen research tool: qtomdecay 0.3.1
-* Expected validation environment:
-*   StataNow 18.5 MP
-*   Python 3.11.16
-*   pandas 2.0.3
-*
-* This script intentionally uses relative output directories.
-* Install/add qtomdecay 0.3.1 to adopath before running.
+* El fantasma de una anomalía | Luigui Herrera
+* Reproducción del estudio con los cortes publicados en agosto de 2026.
+* Desde Stata: abre la carpeta descomprimida con cd y ejecuta do reproduce_tom_decay.do.
+* También puedes pasar la carpeta del paquete como primer argumento y el destino como segundo.
 
 version 18.5
-clear all
-set more off
+args package_dir output_dir
+if `"`package_dir'"' == "" {
+    local package_dir `"`c(pwd)'"'
+}
+if `"`output_dir'"' == "" {
+    local output_dir `"`c(pwd)'/tom_decay_outputs_v040"'
+}
 
-capture mkdir "tom_decay_outputs"
-capture mkdir "tom_decay_outputs/yahoo_sp500"
-capture mkdir "tom_decay_outputs/french_us_market_1950"
+confirm file `"`package_dir'/qtomdecay.ado"'
+confirm file `"`package_dir'/qtomdecay_core.py"'
+confirm file `"`package_dir'/inputs/yahoo.csv"'
+confirm file `"`package_dir'/inputs/french.csv"'
+python script `"`package_dir'/verificar.py"', args("--paquete" "`package_dir'")
+adopath ++ `"`package_dir'"'
+capture program drop qtomdecay
 
-which qtomdecay
+qtomdecay ^GSPC, source(yahoo) from("1950-01-01") to("2026-08-17") ///
+    data(`"`package_dir'/inputs/yahoo.csv"') ///
+    save(`"`output_dir'/yahoo_sp500"') replace
 
-display "=== TOM DECAY: YAHOO S&P 500 1950+ ==="
+qtomdecay USMKT, source(french) from("1950-01-01") to("2026-06-30") ///
+    data(`"`package_dir'/inputs/french.csv"') ///
+    save(`"`output_dir'/french_us_market"') replace
 
-qtomdecay ^GSPC, ///
-    source(yahoo) ///
-    from("1950-01-01") ///
-    rollingyears(10) ///
-    breakminyears(10) ///
-    save("tom_decay_outputs/yahoo_sp500") ///
-    replace
-
-display "=== TOM DECAY: KENNETH FRENCH US MARKET 1950+ MATCHED ==="
-
-qtomdecay USMKT, ///
-    source(french) ///
-    from("1950-01-01") ///
-    rollingyears(10) ///
-    breakminyears(10) ///
-    save("tom_decay_outputs/french_us_market_1950") ///
-    replace
-
-display "=== TOM DECAY REPRODUCTION COMPLETE ==="
+display as result "Estudio completo. Resultados en `output_dir'"
+python script `"`package_dir'/verificar.py"', args("--paquete" "`package_dir'" "--resultados" "`output_dir'")

@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { tomDecayEditorial } from "@/lib/research/tom-decay/editorial";
 import englishArchive from "@/lib/reports/english-archive-catalogue.json";
 import { absoluteUrl, indexableRoutePaths, languageAlternates } from "@/lib/seo/site";
 import { marketReports, reportHref } from "@/lib/reports/market-reports";
@@ -16,7 +17,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     const priority = pathname === "/" || pathname === "/en" ? 1 : highPriority.has(spanishPath) ? 0.9 : spanishPath === "/legal" ? 0.3 : educationalTools.has(spanishPath) ? 0.8 : 0.7;
     return {
       url: absoluteUrl(pathname),
-      lastModified,
+      lastModified: spanishPath === tomDecayEditorial.es.pathname ? new Date(tomDecayEditorial.es.modifiedAt) : lastModified,
       changeFrequency: highPriority.has(spanishPath) ? "weekly" as const : "monthly" as const,
       priority,
       ...(routeAlternates ? { alternates: { languages: routeAlternates } } : {}),

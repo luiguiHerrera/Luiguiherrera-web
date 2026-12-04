@@ -9,10 +9,10 @@ import type { TomDecayDataset } from "./types.ts";
 const { yahoo, french } = tomDecayData;
 const round = (value: number, digits: number) => Number(value.toFixed(digits));
 
-test("the frozen research tool version is qtomdecay 0.3.1", () => {
-  assert.equal(tomToolVersion, "0.3.1");
-  assert.equal(yahoo.toolVersion, "0.3.1");
-  assert.equal(french.toolVersion, "0.3.1");
+test("the frozen research tool version is qtomdecay 0.4.0", () => {
+  assert.equal(tomToolVersion, "0.4.0");
+  assert.equal(yahoo.toolVersion, "0.4.0");
+  assert.equal(french.toolVersion, "0.4.0");
 });
 
 test("the canonical TOM window is T, T+1, T+2, T+3 in both samples", () => {
@@ -29,7 +29,7 @@ test("both public samples start in 1950 and use a 10-year rolling window", () =>
 
 test("Yahoo regime premiums match the research freeze", () => {
   const expected: [Parameters<typeof regime>[1], number, number][] = [
-    ["PRE_PUBLICATION", 12.74, 2.553876e-8],
+    ["PRE_PUBLICATION", 12.84, 1.979326e-8],
     ["PUBLISHED_PRE_DECIMAL", 11.66, 0.008158],
     ["POST_DECIMAL_PRE_T2", 2.72, 0.529643],
     ["T2", 2.22, 0.763284],
@@ -44,11 +44,11 @@ test("Yahoo regime premiums match the research freeze", () => {
 
 test("French matched regime premiums match the research freeze", () => {
   const expected: [Parameters<typeof regime>[1], number, number][] = [
-    ["PRE_PUBLICATION", 12.58, 1.120814e-8],
+    ["PRE_PUBLICATION", 12.61, 9.775331e-9],
     ["PUBLISHED_PRE_DECIMAL", 14.43, 0.001014],
     ["POST_DECIMAL_PRE_T2", 2.97, 0.498579],
     ["T2", 1.84, 0.810307],
-    ["T1", -4.19, 0.69241],
+    ["T1", -3.35, 0.750274],
   ];
   for (const [id, bps, hacP] of expected) {
     const estimate = regime(french, id);
@@ -59,12 +59,12 @@ test("French matched regime premiums match the research freeze", () => {
 
 test("the publication-era transition shows no detected immediate collapse", () => {
   const yahooTest = adjacentTest(yahoo, "PRE_PUBLICATION", "PUBLISHED_PRE_DECIMAL");
-  assert.equal(round(yahooTest.changeDaily, 6), -0.000109);
-  assert.equal(round(yahooTest.changeHacP, 6), 0.829258);
+  assert.equal(round(yahooTest.changeDaily, 6), -0.000118);
+  assert.equal(round(yahooTest.changeHacP, 6), 0.814269);
 
   const frenchTest = adjacentTest(french, "PRE_PUBLICATION", "PUBLISHED_PRE_DECIMAL");
-  assert.equal(round(frenchTest.changeDaily, 6), 0.000185);
-  assert.equal(round(frenchTest.changeHacP, 6), 0.710647);
+  assert.equal(round(frenchTest.changeDaily, 6), 0.000182);
+  assert.equal(round(frenchTest.changeHacP, 6), 0.716019);
 
   for (const test_ of [yahooTest, frenchTest]) {
     assert.ok(test_.changeHacP > 0.05, "the publication-era change must remain non-significant");
@@ -82,18 +82,20 @@ test("the later adjacent decay matches the research freeze", () => {
 });
 
 test("cumulative break tests match the research freeze", () => {
-  assert.equal(round(breakTest(yahoo, "DECIMALIZATION_2001").changeHacP, 6), 0.015043);
-  assert.equal(round(breakTest(french, "DECIMALIZATION_2001").changeHacP, 6), 0.008128);
-  assert.equal(round(breakTest(yahoo, "SETTLEMENT_T5_TO_T3_1995").changeHacP, 6), 0.017666);
-  assert.equal(round(breakTest(french, "SETTLEMENT_T5_TO_T3_1995").changeHacP, 6), 0.012804);
+  assert.equal(round(breakTest(yahoo, "DECIMALIZATION_2001").changeHacP, 6), 0.014346);
+  assert.equal(round(breakTest(french, "DECIMALIZATION_2001").changeHacP, 6), 0.008347);
+  assert.equal(round(breakTest(yahoo, "SETTLEMENT_T5_TO_T3_1995").changeHacP, 6), 0.016712);
+  assert.equal(round(breakTest(french, "SETTLEMENT_T5_TO_T3_1995").changeHacP, 6), 0.013002);
 });
 
 test("recent rolling windows are statistically indistinguishable from zero", () => {
   const expected: [TomDecayDataset, number, number, number, number, number][] = [
     [yahoo, 2015, 0.000029, -0.001074, 0.001132, 0.958462],
     [yahoo, 2025, -0.000085, -0.001151, 0.000981, 0.876354],
+    [yahoo, 2026, 0.000164, -0.000918, 0.001245, 0.766859],
     [french, 2015, 0.000058, -0.001068, 0.001183, 0.920031],
     [french, 2025, -0.000134, -0.001242, 0.000975, 0.812929],
+    [french, 2026, 0.000002, -0.001111, 0.001116, 0.996740],
   ];
   for (const [dataset, year, premium, low, high, hacP] of expected) {
     const point = rollingAt(dataset, year);
@@ -147,24 +149,32 @@ test("the exploratory breakpoint disagrees across universes and stays explorator
   }
 });
 
-test("source provenance is preserved for both samples", () => {
-  assert.equal(yahoo.provenance.provider, "Yahoo Finance via yfinance");
+test("reconstructed inputs and final windows match the frozen source editions", () => {
+  assert.equal(yahoo.provenance.provider, "S&P 500 reconstructed close series");
   assert.equal(yahoo.provenance.symbol, "^GSPC");
-  assert.equal(french.provenance.provider, "Kenneth French Data Library");
-  assert.equal(french.provenance.dataset, "Fama/French 3 Factors [Daily]");
-  assert.equal(french.provenance.returnDefinition, "(Mkt-RF + RF) / 100");
-  assert.equal(
-    french.provenance.downloadSha256,
-    "39f9ae1d0e9f575024bc23145980ac270cea508fb67e592578b3f4d65f36d006",
-  );
+  assert.equal(french.provenance.provider, "Kenneth French Data Library, June 2026 vintage");
+  assert.equal(french.provenance.symbol, "USMKT");
+
+  for (const [dataset, end, filename, hash] of [
+    [yahoo, "2026-08-17", "yahoo.csv", "ff15fb4f05fca109635b8cd9fa49d0d84ce9aa93f9d1cc9984529e6ea064b443"],
+    [french, "2026-06-30", "french.csv", "6bcd52dccb93100ea6bb4ebc22e1868e1a28d90387c2498f33ad052cd597d81a"],
+  ] as const) {
+    const final = rollingAt(dataset, 2026);
+    assert.equal(dataset.end, end);
+    assert.equal(final.windowEnd, end);
+    assert.equal(final.windowStart, end.replace("2026", "2016"));
+    assert.equal(final.isPartialWindow, false);
+    assert.equal(dataset.provenance.snapshot, filename);
+    assert.equal(dataset.provenance.inputSha256, hash);
+  }
 });
 
 test("both locales publish the same frozen numbers in their own number format", () => {
   const es = buildTomDecayView(tomDecayContent.es);
   const en = buildTomDecayView(tomDecayContent.en);
 
-  assert.equal(es.findings[0].value, "12,74");
-  assert.equal(en.findings[0].value, "12.74");
+  assert.equal(es.findings[0].value, "12,84");
+  assert.equal(en.findings[0].value, "12.84");
   assert.equal(es.findings[2].value, "2,72");
   assert.equal(en.findings[2].value, "2.72");
 
@@ -173,8 +183,8 @@ test("both locales publish the same frozen numbers in their own number format", 
     en.publicationPairs.map((pair) => [round(pair.fromBps, 2), round(pair.toBps, 2), round(pair.changeHacP, 6)]),
   );
 
-  assert.ok(es.publicationBody.some((line) => line.includes("12,74") && line.includes("11,66")));
-  assert.ok(en.publicationBody.some((line) => line.includes("12.74") && line.includes("11.66")));
+  assert.ok(es.publicationBody.some((line) => line.includes("12,84") && line.includes("11,66")));
+  assert.ok(en.publicationBody.some((line) => line.includes("12.84") && line.includes("11.66")));
   assert.ok(es.rollingBody.some((line) => line.includes("2,72") && line.includes("2,97")));
   assert.ok(en.rollingBody.some((line) => line.includes("2.72") && line.includes("2.97")));
 
