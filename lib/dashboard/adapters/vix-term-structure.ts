@@ -4,7 +4,6 @@ import { coldVxPublication, keepVerifiedVx, readVerifiedVx, vxContractsDigest } 
 import type { OperationalOutcome } from "../../operations/receipts.ts";
 import { latestRiskSession } from "../risk-history-source.ts";
 import { privateVxStore } from "../private-vx-publication.ts";
-import { readObservedResponse } from "@/lib/regime-engine-v2/operations/pipeline-capture";
 import type { VixTermStructureClassification, VixTermStructureData, VixTermStructurePoint } from "@/lib/dashboard/types";
 
 export type CboeSettlementRow = {
@@ -338,8 +337,7 @@ async function fetchCboeCurve(scheduled = false): Promise<VixTermStructureData> 
       headers: {Accept:"text/html", "User-Agent":"LuiguiHerreraDashboard/1.0 (market context dashboard)"},
       ...sourceCache(scheduled), signal:AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
-    const html = await readObservedResponse(response, {sourceId:"VX_OFFICIAL",
-      sourceVersion:"cboe-cfe-dated-publication/2.0.0",sourceUrl:CBOE_SETTLEMENT_SOURCE_URL});
+    const html = await response.text();
     const retrievedAt = new Date().toISOString();
     if (!response.ok) throw new Error(`Cboe publication HTTP ${response.status}`);
     for (const publication of parseCboeDailyPublications(html, retrievedAt)) {
