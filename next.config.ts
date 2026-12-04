@@ -3,12 +3,22 @@ import { canonicalLinkHeader, indexableRoutePaths, seoCanonicalAliases, SITE_URL
 
 import { tomDecayEditorial } from "./lib/research/tom-decay/editorial.ts";
 
+// Production hydration uses inline script elements. Event handlers are bound by React.
+const pageScripts = process.env.NODE_ENV === "development"
+  ? "'self' 'unsafe-inline' 'unsafe-eval'"
+  : "'self' 'unsafe-inline'";
+
+function contentSecurityPolicy(scripts: string) {
+  return [
+    "default-src 'self'", "script-src " + scripts, "script-src-attr 'none'",
+    "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "font-src 'self' data:",
+    "connect-src 'self'", "object-src 'none'", "frame-ancestors 'none'",
+    "base-uri 'none'", "form-action 'none'",
+  ].join("; ") + ";";
+}
+
 const securityHeaders = [
-  {
-    key: "Content-Security-Policy",
-    value:
-      "default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self';",
-  },
+  { key: "Content-Security-Policy", value: contentSecurityPolicy(pageScripts) },
   {
     key: "X-Frame-Options",
     value: "DENY",
@@ -46,7 +56,8 @@ const nextConfig: NextConfig = {
     // Redirects precede Proxy in Next and historically have no canonical header.
     const exclusions = `api|_next(?:/|$)|.*[.]rsc$|favicon.ico|robots.txt|sitemap.xml|llms.txt|reports/|(?:${redirects})$`;
     const specialPaths = [...new Set([...indexableRoutePaths, ...Object.keys(seoCanonicalAliases)])];
-    return [
+    const rules = [
+      { source: "/:path*", headers: securityHeaders },
       {
         source: `/:pathname((?!(?:${exclusions}))[a-z0-9._/-]*[a-z0-9._-])($)`,
         headers: [{ key: "Link", value: `<${SITE_URL}/:pathname>; rel="canonical"` }],
@@ -139,10 +150,6 @@ const nextConfig: NextConfig = {
     }
   ]
 },
-      {
-        source: "/:path*",
-        headers: securityHeaders,
-      },
       {
         source: "/reports/primer-informe-julio-2026.html",
         headers: [
@@ -368,6 +375,14 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+    ];
+    // These standalone HTML files contain no executable scripts.
+    const inertDocument = { key: "Content-Security-Policy", value: contentSecurityPolicy("'none'") };
+    return [
+      ...rules.map(rule => rule.source.startsWith("/reports/") && rule.source.endsWith(".html")
+        ? { ...rule, headers: [...rule.headers, inertDocument] }
+        : rule),
+      { source: "/methodology/:document.html", headers: [inertDocument] },
     ];
   },
 };

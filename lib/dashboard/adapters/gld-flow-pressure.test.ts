@@ -48,3 +48,12 @@ test("GLD preserves source checks, concurrent reads, same-date corrections and c
   assert.deepEqual(await getGldFlowPressure(), revision);
   assert.equal(fetch.mock.callCount(), 7);
 });
+
+test("GLD admits a normal workbook through its limited stream reader", async t => {
+  const response = new Response(await book());
+  // Audit the read mode while returning a normal workbook with its original bytes.
+  const aggregate = t.mock.method(response, "arrayBuffer");
+  t.mock.method(globalThis, "fetch", async () => response);
+  assert.equal((await getGldFlowPressure()).nav, 100);
+  assert.equal(aggregate.mock.callCount(), 0);
+});
