@@ -1,0 +1,249 @@
+<main id="portada"><div class="hero"><div><div class="kicker">Does a market inefficiency persist after publication?</div>
+<h1>The ghost of<br><em>an anomaly</em></h1><p class="deck">Did the edge from investing around month-end disappear once researchers published it?</p>
+<p class="by"><b>Luigui Herrera</b> <span>·</span> 18 Aug 2026 · Revised 2 Dec 2026</p>
+</div>
+ <picture class="surface"><source media="(max-width: 720px)" srcset="/research/tom-decay/edition-040/surface-en-mobile.svg"><img src="/research/tom-decay/edition-040/surface-en-desktop.svg" width="618" height="362" alt="S&P 500. Mean returns from T−10 to T+10 in five periods. Height shows basis points per session. Ochre marks T through T+3."></picture>
+ <aside class="sample"><div class="kicker">The event window</div>
+<h2>Just four trading days</h2><p>The final trading day of one month and the first three of the next. Take the turn from June to July 2026 in the S&P 500, for example.</p>
+<div class="calendar"><div><small>JUN</small><strong>30</strong><small>T</small></div>
+<div><small>JUL</small><strong>01</strong><small>T+1</small></div>
+<div><small>JUL</small><strong>02</strong><small>T+2</small></div>
+<div><small>JUL</small><strong>06</strong><small>T+3</small></div>
+</div>
+<p class="calendar-note">Markets closed on Friday, July 3 for the US Independence Day holiday. After the weekend, Monday, July 6 was the third trading session. <a href="https://www.nyse.com/trade/hours-calendars" target="_blank" rel="noreferrer">NYSE calendar</a></p>
+</aside></div>
+ <nav class="section-nav" aria-label="Contents"><a href="#lectura">The publication</a><a href="#trayectoria">Historical evidence</a><a href="#regimenes">Market regimes</a><a href="#lectura-economica">My observation</a><a href="#metodo">Methods & files</a></nav><div class="body">
+ <section id="lectura" class="opening"><div class="margin-title">The publication</div>
+<div><h2>What was the finding?</h2><p>In <a class="citation" href="#ref-lakonishok"><cite>Are Seasonal Anomalies Real? A Ninety-Year Perspective</cite></a> (1988), Josef Lakonishok and Seymour Smidt found that the Dow Jones had higher average returns on the last trading day of the month and the first three of the next than on other trading days. Capturing all four close-to-close returns would mean buying at the close of the second-to-last session of one month and selling at the close of the third session of the next. That third session is where the authors’ return window ends. Selling earlier would give the return over a shorter window.</p>
+<p>The idea that it pays to invest around month-end still crops up online, so I compared the average daily return in those four sessions with the average for the rest of the month. Before 1987, the difference was 12.84 basis points per session in the S&P 500. I repeated the calculation with Kenneth French’s broader US market series. One basis point is 0.01 percentage points.</p>
+</div>
+</section>
+<section id="trayectoria" class="figure"><figure><div class="fig-head"><div class="kicker">Historical evidence</div>
+<h2>The premium over rolling decades</h2><p>Each point compares the four sessions with other trading days over the ten years ending on the date shown.</p>
+</div>
+ <div class="chart-controls"><label>Sample <select id="source"><option value="both">Both sources</option><option value="0">S&amp;P 500</option><option value="1">French US Market</option></select></label><label><input id="bands" type="checkbox" checked> 95% intervals</label></div>
+ <div class="legend"><span class="s0">S&amp;P 500</span><span class="s1">French US Market</span><span>Daily premium · bp</span></div>
+ <div id="plot" class="plot"></div>
+<label class="scrub" for="year">Inspect a window <input id="year" type="range" min="0" max="66" value="66"></label><div id="readout" class="readout" aria-live="polite"></div>
+ <figcaption>Sources: reconstructed S&P 500 closes and French’s CRSP-based US market. Overlapping ten-year windows ending annually from 1960; each final window ends at the actual sample cutoff. Bands are pointwise Newey–West intervals. The horizontal baseline marks zero premium. The vertical line marks October 1988, when the Lakonishok and Smidt article appeared in print.</figcaption>
+ <button class="link" data-table="rolling_premium">Inspect the data and download CSV</button></figure>
+</section>
+<section class="section" id="regimenes"><h2>The average hides a change in the market</h2><p>I use 1987 as the starting point. That year <a class="citation" href="#ref-ariel">Robert Ariel</a> published a study of returns in the first half of the month. Lakonishok and Smidt’s four-session study followed in 1988. The next cutoff is decimalization. On April 9, 2001, US markets completed the switch from quoting stocks in fractions of a dollar, such as a sixteenth (6.25 cents), to quoting them in cents. Did the edge survive that change in pricing and the later changes in settlement? To find out, I keep the same four trading sessions in every period.</p>
+<p>If publicising the pattern had been enough to erase it, we would expect to see an immediate drop. The premiums after 1987 are hard to square with that explanation. From 1987 to April 2001 they averaged 11.66 basis points per session in the S&P 500 and 14.43 in French’s US market. Comparing those premiums with the previous period gives p-values of 0.814 and 0.716, respectively. <a class="citation" href="#ref-mcconnell">McConnell and Xu (2008)</a> also found the pattern in US equities using data through 2005.</p>
+<div class="scrolltab" tabindex="0" role="region" aria-label="Premium by period and source"><table><thead><tr><th scope="col">Period</th><th scope="col">S&P 500 · bp/day</th><th scope="col">French US Market · bp/day</th></tr>
+</thead><tbody><tr><th scope="row">Before 1987</th><td>12.84</td><td>12.61</td></tr>
+<tr><th scope="row">1987 to decimal pricing</th><td>11.66</td><td>14.43</td></tr>
+<tr><th scope="row">T+3 settlement</th><td>2.72</td><td>2.97</td></tr>
+<tr><th scope="row">T+2 settlement</th><td>2.22</td><td>1.84</td></tr>
+<tr><th scope="row">T+1 settlement</th><td>1.21</td><td>−3.35</td></tr>
+</tbody></table>
+</div>
+<p class="caption"><strong>Keep in mind that the three settlement rows have different start dates.</strong> US markets twice shortened the time allowed to deliver shares to the buyer and cash to the seller. On <strong>September 5, 2017</strong>, the deadline went from three business days to two (T+2). On <strong>May 28, 2024</strong>, it fell to one (T+1). The T+3 row starts at decimalization on April 9, 2001, six years after three-day settlement took effect in 1995. Each purchase and each sale has its own settlement date. <a href="https://www.sec.gov/newsroom/press-releases/2017-163" target="_blank" rel="noreferrer">SEC, 2017</a> · <a href="https://www.investor.gov/introduction-investing/general-resources/news-alerts/alerts-bulletins/investor-bulletins/new-t1-settlement-cycle-what-investors-need-know-investor-bulletin" target="_blank" rel="noreferrer">SEC, 2024</a>.</p>
+<p class="caption"><strong>Why do I think settlement matters?</strong> Say the month ends on a Friday and a fund needs the cash that day. In a week without holidays, Tuesday is the last day it can sell under T+3. Under T+2 it can wait until Wednesday, and under T+1 until Thursday. If several funds need cash that Friday, some of their selling could shift closer to month-end.</p>
+<p>The <a href="#trayectoria">chart</a> already shows the decline by the end of 1998. Between the windows ending in 1997 and 1998, the S&P 500 premium falls from 13.35 to 5.46 basis points per session. French’s estimate falls from 16.47 to 8.90. The two windows share nine years, so the drop alone cannot date a break.</p>
+<p>In the table, both premiums average about 3 basis points between decimalization and the move to T+2. The p-values for the change from the previous period are 0.149 for the S&P 500 and 0.066 for French. My question here is whether the edge persisted or disappeared. Explaining why it weakened would take a separate study.</p>
+<details class="technical"><summary>Test of the change between adjacent regimes</summary><div class="detail-body"><p>Test of the interaction between the regime and the month-end indicator. The p-value measures evidence for a difference between the two premiums.</p>
+<div class="scrolltab" tabindex="0" role="region" aria-label="Change in premium between periods"><table><thead><tr><th scope="col">Transition</th><th scope="col">Source</th><th scope="col">Δ bp/day</th><th scope="col">p-value (HAC)</th><th scope="col">N</th></tr>
+</thead><tbody><tr><th scope="row">Before 1987 → 1987 to decimal pricing</th><td>S&P 500</td><td>−1.18</td><td>0.814</td><td>12900</td></tr>
+<tr><th scope="row">Before 1987 → 1987 to decimal pricing</th><td>French US Market</td><td>1.82</td><td>0.716</td><td>12988</td></tr>
+<tr><th scope="row">1987 to decimal pricing → T+3 settlement</th><td>S&P 500</td><td>−8.94</td><td>0.149</td><td>7732</td></tr>
+<tr><th scope="row">1987 to decimal pricing → T+3 settlement</th><td>French US Market</td><td>−11.45</td><td>0.066</td><td>7732</td></tr>
+<tr><th scope="row">T+3 settlement → T+2 settlement</th><td>S&P 500</td><td>−0.49</td><td>0.955</td><td>5819</td></tr>
+<tr><th scope="row">T+3 settlement → T+2 settlement</th><td>French US Market</td><td>−1.14</td><td>0.899</td><td>5819</td></tr>
+<tr><th scope="row">T+2 settlement → T+1 settlement</th><td>S&P 500</td><td>−1.01</td><td>0.934</td><td>2249</td></tr>
+<tr><th scope="row">T+2 settlement → T+1 settlement</th><td>French US Market</td><td>−5.19</td><td>0.687</td><td>2216</td></tr>
+</tbody></table>
+</div>
+</div>
+</details>
+</section>
+<section class="section" id="lectura-economica"><h2>Where does that leave us today?</h2><p>In the latest available decade, the S&P 500 premium was 1.64 basis points per day, with a 95% interval from −9.18 to 12.45. French comes in at 0.02, with an interval from −11.11 to 11.16. Both positive and negative premiums remain plausible.</p>
+<p>What does that mean in dollars? On $100,000 of exposure, one basis point is $10. Before 1987, the average difference between a month-end session and any other session was $128.42 in the S&P 500. In the last decade of the sample it was $16.36 per session. Translating that difference into a trade would require accounting for entry and exit costs, the return on cash between trades and the risk taken. Even so, <strong>it isn’t worth it. There’s no longer enough of an edge to justify the trade.</strong></p>
+<p class="pull">When an online guru shows me a profitable backtest, I tend to be skeptical. But when so many people follow him, I think it’s better to show how to check it. A strategy with a profitable backtest can lose money today, and the reverse is also true.</p>
+</section>
+<section class="section" id="metodo"><h2>How I arrived at the estimates</h2><p>The tables retain the original August cutoffs. You can trace an estimate from the figure back to the file that produced it.</p>
+<button id="all-details" type="button" class="link">Expand all technical sections</button><details class="technical"><summary>Samples, trading calendar and return definition</summary><div class="detail-body"><p>Both samples begin on 3 January 1950. The S&P 500 uses close-to-close changes in the price index. The first close supplies a base and has no return. Its last close is 17 August 2026. For French, I add Mkt−RF and RF, divide by 100, and retain the CRSP-based value-weighted US equity universe. Its final return is 30 June 2026. The samples share many stocks, giving two views of the same market.</p>
+<p>T is the last trading day of the month. I fixed T through T+3 before estimating the premium. Each usable return enters the daily comparison once. Monthly event calculations require eleven sessions through T, including T, and ten after it. The source details below document the input versions, overlaps and eight closes reconstructed with FRED.</p>
+<details class="technical"><summary>Detailed data provenance</summary><div class="detail-body"><h3>S&amp;P 500</h3><div class="scrolltab" tabindex="0" role="region" aria-label="Sources of S&P 500 closing prices"><table><thead><tr><th scope="col">Dates</th><th scope="col">What I used</th><th scope="col">Source</th></tr>
+</thead><tbody><tr><th scope="row">3 Jan 1950 – 28 Dec 2023</th><td>Adjusted index close.</td><td><a href="https://github.com/fja05680/stock_market_calendar/blob/7041e86bf1f3a18c7b0a24a2fbb27031dc1388c5/%5EGSPC.csv" target="_blank" rel="noreferrer">Yahoo Finance · CSV</a></td></tr>
+<tr><th scope="row">29 Dec 2023 – 26 Jun 2025</th><td>Index close. Prices match across all 2,263 sessions shared with the preceding file and all 106 shared with the following one.</td><td><a href="https://github.com/ratinicaterina1-hue/VP-analyticsLSE/blob/f8f5a99d4136ec71742a64f9c6131bd92621bfcf/data/sp500/sp500_prices.csv" target="_blank" rel="noreferrer">Yahoo Finance · CSV</a></td></tr>
+<tr><th scope="row">27 Jun 2025 – 17 Aug 2026</th><td>Adjusted index close, with the eight exceptions in the next row.</td><td><a href="https://github.com/SeedFlora/idx-daily-data/blob/e91a495d82a6286ea8f185e460c1ae2211dc6175/data/GSPC.csv" target="_blank" rel="noreferrer">Yahoo Finance · CSV</a></td></tr>
+<tr><th scope="row">31 Jul and 3–11 Aug 2026</th><td>I used S&P Dow Jones Indices closes from FRED. The previous file differed on July 31 and omitted seven August sessions.</td><td><a href="https://fred.stlouisfed.org/data/SP500" target="_blank" rel="noreferrer">FRED · SP500</a></td></tr>
+</tbody></table>
+</div>
+<h3>Kenneth French’s US market series</h3><p>I used daily factors from the June 2026 CRSP release, covering January 3, 1950 through June 30, 2026. I added Mkt−RF and RF and divided by 100 to convert percentages into decimal returns. <a href="https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html" target="_blank" rel="noreferrer">Original source</a> · <a href="https://github.com/anshhkrishna/vol-forecast-garch-vs-ml/blob/7bf7b507994532893b389e4866f737a459f21c96/data/F-F_Research_Data_Factors_daily.csv" target="_blank" rel="noreferrer">June 2026 CSV</a></p>
+<h3>How I checked the reconstruction</h3><p>In August I kept the code, output tables and the hash of the French ZIP. I recovered that release’s CSV and reconstructed the S&P 500 closes. Running version 0.3.1 on those inputs reproduced each sample’s thirteen August tables byte for byte. <a class="link" href="/research/tom-decay/downloads/tablas_anteriores.csv" download="tablas_anteriores.csv">Compare the hashes · CSV</a></p>
+<p>SHA-256 of the original August French ZIP · <code class="digest">39f9ae1d0e9f575024bc23145980ac270cea508fb67e592578b3f4d65f36d006</code></p>
+</div>
+</details>
+</div>
+</details>
+<details class="technical"><summary>Hypotheses, estimator and intervals</summary><div class="detail-body"><p>Within each regime I estimate the mean difference by ordinary least squares. D equals one in the four month-end sessions and zero otherwise. β is the daily premium. I test the two-sided null β = 0.</p>
+<div class="equation">rₜ = α + β Dₜ + εₜ</div>
+<p>For a direct regime comparison I add an indicator for the second period and its interaction with D, and test that the interaction coefficient is zero. I use the HAC standard errors of <a class="citation" href="#ref-newey">Newey and West (1987)</a> with Bartlett weights, L = ⌊4(n/100)^(2/9)⌋ and the n/(n−k) adjustment. P-values are two-sided normal approximations; intervals use β ± 1.96 standard errors. Rolling windows overlap and the intervals are pointwise.</p>
+</div>
+</details>
+<details class="technical"><summary>Robustness, break dates and selling pressure</summary><div class="detail-body"><p>A retrospective search for the largest absolute standardised change picks 1964 for the S&P 500 and 1991 for French. I required ten years on either side. The selected date’s p-value is unadjusted for the search. The disagreement is another reason to be cautious about naming a single break date.</p>
+<p>I also compared the cumulative T−3 to T−1 return following a decline in T−8 to T−4 with its counterpart after a flat or positive prior return. The extra rebound was 30.04 bp in the S&P 500 (919 months, p-value = 0.0148) and 23.44 bp in French (917 months, p-value = 0.0585). This is an association between returns; the series do not identify buyers or sellers. Direct calendar comparisons across regular, quarter-only and half-year ends all give p-values > 0.20 in both samples.</p>The explorer includes the settlement comparisons, fixed-cutoff tests and the full break-date grid.</div>
+</details>
+<details class="technical"><summary>What changed in December</summary><div class="detail-body"><p>The August edition (0.3.1) assigned some observations at the sample boundaries to the wrong group. I reclassified two S&P 500 returns and four French returns. The final rolling window now ends on each source’s actual cutoff. Before applying the fix, the reconstructed inputs reproduced all 26 August tables byte for byte. The table compares premiums in basis points per session.</p>
+<div class="scrolltab" tabindex="0" role="region" aria-label="Premiums in the two editions by source"><table><thead><tr><th scope="col">Source</th><th scope="col">Period</th><th scope="col"><time datetime="2026-08-18">18 Aug 2026</time></th><th scope="col"><time datetime="2026-12-02">2 Dec 2026</time></th></tr>
+</thead><tbody><tr><th scope="row">S&P 500</th><td>Before 1987</td><td>12.74</td><td>12.84</td></tr>
+<tr><th scope="row">S&P 500</th><td>1987 to decimal pricing</td><td>11.66</td><td>11.66</td></tr>
+<tr><th scope="row">S&P 500</th><td>T+3 settlement</td><td>2.72</td><td>2.72</td></tr>
+<tr><th scope="row">S&P 500</th><td>T+2 settlement</td><td>2.22</td><td>2.22</td></tr>
+<tr><th scope="row">S&P 500</th><td>T+1 settlement</td><td>1.21</td><td>1.21</td></tr>
+<tr><th scope="row">French US Market</th><td>Before 1987</td><td>12.58</td><td>12.61</td></tr>
+<tr><th scope="row">French US Market</th><td>1987 to decimal pricing</td><td>14.43</td><td>14.43</td></tr>
+<tr><th scope="row">French US Market</th><td>T+3 settlement</td><td>2.97</td><td>2.97</td></tr>
+<tr><th scope="row">French US Market</th><td>T+2 settlement</td><td>1.84</td><td>1.84</td></tr>
+<tr><th scope="row">French US Market</th><td>T+1 settlement</td><td>−4.19</td><td>−3.35</td></tr>
+</tbody></table>
+</div>
+<details class="technical"><summary>Revision note (English translation)</summary><div class="detail-body"><div class="revision-note"><h3>The ghost of an anomaly</h3><p>Luigui Herrera · Revision note · 2 December 2026</p>
+<p>June 30, 2026 was the last trading day of the month. In the first version of the study, I counted it among the days against which I compare month-end returns. The Kenneth French series ended there, and the code expected to see the July sessions before it could recognize the end of June. I found the same problem at the other end of the sample. The first sessions of January 1950 had also been left out of the group they belonged to.</p>
+<p>How much does reclassifying those sessions change the picture? The largest adjustment is in the most recent period for the French US market series. The premium moves from −4.19 to −3.35 basis points per day. The estimate is still negative, but its confidence interval includes both positive and negative values. Given the short history since the switch to T+1, I think it is too early to conclude that holding stocks over month-end carries a penalty today.</p>
+<p><strong>Daily turn-of-the-month premium</strong> · Basis points per session</p>
+<div class="scrolltab" tabindex="0" role="region" aria-label="Premium comparison in the original revision note"><table><thead><tr><th scope="col">Period</th><th scope="col">S&amp;P 500, original</th><th scope="col">S&amp;P 500, revised</th><th scope="col">US market, original</th><th scope="col">US market, revised</th></tr>
+</thead><tbody><tr><th scope="row">Before 1987</th><td>12.74</td><td>12.84</td><td>12.58</td><td>12.61</td></tr>
+<tr><th scope="row">1987 to decimalization</th><td>11.66</td><td>11.66</td><td>14.43</td><td>14.43</td></tr>
+<tr><th scope="row">Decimalization to T+2</th><td>2.72</td><td>2.72</td><td>2.97</td><td>2.97</td></tr>
+<tr><th scope="row">T+2</th><td>2.22</td><td>2.22</td><td>1.84</td><td>1.84</td></tr>
+<tr><th scope="row">T+1</th><td>1.21</td><td>1.21</td><td>−4.19</td><td>−3.35</td></tr>
+</tbody></table>
+</div>
+<p>The two middle rows interest me most. Once the effect was known, the premium still exceeded 11 basis points per day in both sources. In the period after 2001 it was around 3. That is a substantial economic difference. Comparing the two periods directly gives p-values of 0.149 for the S&amp;P 500 and 0.066 for French. I can describe the decline, but attributing it to decimalization would go beyond what the data support.</p>
+<p>I also adjusted the endpoint of the final rolling window. For the S&amp;P 500, the ten years ending August 17, 2026 yield a premium of 1.64 basis points per day, with a 95% interval from −9.18 to 12.45. For French, the ten years ending June 30 yield 0.02, with an interval from −11.11 to 11.16. If I had to assess this pattern using the latest information in the study, that uncertainty would carry more weight for me than the average over the past 75 years.</p>
+<p>To check the revision, I first repeated the original calculation with both reconstructed series. All 26 CSV tables matched the files saved in August byte for byte. I then applied the correction to the same series and checked all ten estimates against the Newey–West command in Stata. In total, two S&amp;P 500 returns and four French market returns changed groups. The first S&amp;P 500 session still has no return because its closing price is where the sample begins.</p>
+</div>
+</div>
+</details>
+</div>
+</details>
+<details class="technical" id="explorer"><summary>Explore all 26 output tables</summary><div class="detail-body"><p>Thirteen tables per sample. Column names match the code. Returns and their standard errors are decimals (multiply by 10,000 for bp). Hit rates and proportions are fractions.</p>
+<div class="chart-controls"><label>Source <select id="table-src"><option value="0">S&amp;P 500</option><option value="1">French US Market</option></select></label><label>Table <select id="tables"></select></label></div>
+<div id="grid"></div>
+<div class="pager"><button id="prev">Previous</button><span id="counts" aria-live="polite"></span><button id="next">Next</button></div>
+<a id="csv" class="link" href="/research/tom-decay/data/yahoo/publication_regime_summary.csv" download="yahoo_sp500-publication_regime_summary.csv">Download this table (CSV)</a></div>
+</details>
+<details class="technical"><summary>Replicate the study</summary><div class="detail-body"><p>The package contains the Stata do-file, the Python engine and the two series behind the tables. You can also download my outputs to check your own run.</p>
+<ul class="resource-list"><li><span>Distribution of the package containing the daily series is pending permission.</span></li>
+<li><a class="link" href="/research/tom-decay/downloads/resultados-0.4.0.zip" download="resultados-0.4.0.zip">Download outputs and manifests</a><small>ZIP</small></li>
+<li><a class="link" href="/research/tom-decay/downloads/PACKAGE_SHA256.json" download="PACKAGE_SHA256.json">Get the SHA-256 hashes</a><small>JSON</small></li>
+</ul><details class="technical"><summary>Full instructions</summary><div class="detail-body"><ol class="steps"><li>Unzip the entire package. In Stata, select the extracted directory under <b>File → Change working directory</b> or use <code>cd</code>.</li>
+<li>Run <code>python query</code> and check that Stata points to an interpreter with NumPy and pandas. To choose another, run <code>set python_exec "/path/to/python"</code> before starting Python in that session.</li>
+<li>Run <code>do reproduce_tom_decay.do</code>. It verifies the hashes, reads both bundled series and writes to <code>tom_decay_outputs_v040</code>. It checks all ten premiums and standard errors against the Stata reference. To use a different destination, pass the package directory and then the output directory to the do-file.</li>
+<li>From the terminal, recheck the outputs with <code>python verificar.py --resultados tom_decay_outputs_v040</code>. To run the engine tests, use <code>python -m unittest discover -s tests -v</code>.</li>
+</ol><h3>Where to find each result</h3><ul class="results-index"><li><code>publication_regime_summary.csv</code> · Premium, session count and HAC test for each period. Multiply returns by 10,000 for basis points.</li>
+<li><code>publication_adjacent_tests.csv</code> · Direct test of the difference between adjacent premiums.</li>
+<li><code>rolling_premium.csv</code> · Ten-year estimates through the last available session of each series.</li>
+<li><code>research_report.json</code> · Coverage, data origin and sessions with missing returns or uncertain labels.</li>
+<li><code>manifest.json</code> · Size and hash of each output file.</li>
+</ul><p>Both end dates are inclusive. Supply a complete trading calendar when using your own data. Sessions with ambiguous labels are excluded. A missing close leaves that day and the next without a return. Monthly comparisons require eleven sessions through month-end and ten after it.</p>
+<p>The do-file can be rerun in its output directory. The standalone command requires <code>replace</code> and an intact previous output to replace it. For fresh data use <code>source(yahoo)</code> (requires yfinance) or <code>source(french)</code>. To replicate this edition, use the bundled inputs.</p>
+<p class="caption">Versions used for this revision · StataNow 18.5 MP · Python 3.11.16 · NumPy 1.26.4 · pandas 2.0.3</p>
+</div>
+</details>
+</div>
+</details>
+<details class="technical"><summary>Code</summary><div class="detail-body"><details class="technical"><summary>Stata · Run both samples</summary><div class="detail-body"><p>The do-file calls the same command with different inputs and end dates. Each run writes to a separate directory.</p>
+<figure class="code-excerpt"><figcaption>reproduce_tom_decay.do · lines 23–29</figcaption><pre tabindex="0"><code>qtomdecay ^GSPC, source(yahoo) from(&quot;1950-01-01&quot;) to(&quot;2026-08-17&quot;) ///
+    data(`&quot;`package_dir&#x27;/inputs/yahoo.csv&quot;&#x27;) ///
+    save(`&quot;`output_dir&#x27;/yahoo_sp500&quot;&#x27;) replace
+
+qtomdecay USMKT, source(french) from(&quot;1950-01-01&quot;) to(&quot;2026-06-30&quot;) ///
+    data(`&quot;`package_dir&#x27;/inputs/french.csv&quot;&#x27;) ///
+    save(`&quot;`output_dir&#x27;/french_us_market&quot;&#x27;) replace</code></pre></figure>
+</div>
+</details>
+<details class="technical"><summary>Python · Read prices and factors</summary><div class="detail-body"><p>The engine checks the CSV hash and symbol. The S&P 500 starts with the adjusted index close. For French, it builds the daily market return by adding the excess market return and the risk-free rate.</p>
+<figure class="code-excerpt"><figcaption>qtomdecay_core.py · lines 203–215</figcaption><pre tabindex="0"><code>def load_snapshot(cfg):
+    filename = Path(cfg.data_file)
+    entry = SNAPSHOTS[cfg.source]
+    if _sha256(filename) != entry[&quot;sha256&quot;]:
+        raise QTOMDecayError(f&quot;Snapshot checksum mismatch: {filename.name}&quot;)
+    if cfg.symbol != entry[&quot;symbol&quot;]:
+        raise QTOMDecayError(f&quot;Snapshot is for {entry[&#x27;symbol&#x27;]}&quot;)
+    df = pd.read_csv(filename, parse_dates=[&quot;date&quot;], float_precision=&quot;round_trip&quot;)
+    if cfg.source == &quot;yahoo&quot;:
+        df[&quot;close&quot;] = df[&quot;adj_close&quot;]
+        df = _normalize(df)
+    else:
+        df[&quot;return&quot;] = (df[&quot;mkt_rf_pct&quot;] + df[&quot;rf_pct&quot;]) / 100</code></pre></figure>
+</div>
+</details>
+<details class="technical"><summary>Python · Mark the four trading days</summary><div class="detail-body"><p>The first three sessions receive a one. A change to the following month or a calendar month-end identifies the final session. Ambiguous observations are left unlabelled. The function also assigns the market regime.</p>
+<figure class="code-excerpt"><figcaption>qtomdecay_core.py · lines 298–313</figcaption><pre tabindex="0"><code>    early = position &lt; 3
+    known_first = months.isin(known_open) | (dates.dt.day &lt;= 3)
+    labels = pd.Series(0.0, index=out.index)
+    labels.loc[early &amp; ~known_first] = np.nan
+    labels.loc[early &amp; known_first] = 1
+    next_month = months.shift(-1)
+    following = df.attrs.get(&quot;next_session&quot;)
+    if following:
+        next_month.iloc[-1] = pd.Timestamp(following).to_period(&quot;M&quot;)
+    last_known = (next_month == months + 1) | dates.dt.is_month_end
+    unknown_end = (next_month.isna() | (next_month &gt; months + 1)) &amp; ~last_known
+    labels.loc[unknown_end &amp; (labels != 1)] = np.nan
+    labels.loc[last_known] = 1
+    out[&quot;tom_day&quot;] = labels
+    out[&quot;publication_regime&quot;]=out[&quot;date&quot;].map(publication_regime)
+    out[&quot;settlement_regime&quot;]=out[&quot;date&quot;].map(settlement_regime)</code></pre></figure>
+</div>
+</details>
+<details class="technical"><summary>Python · Estimate the premium and its uncertainty</summary><div class="detail-body"><p>Within each period, returns are regressed on a constant and the month-end indicator. The indicator coefficient is the daily mean difference. The ols_hac function computes its Newey–West standard error.</p>
+<figure class="code-excerpt"><figcaption>qtomdecay_core.py · lines 343–353</figcaption><pre tabindex="0"><code>def premium_summary(daily,col,hac_lags=-1):
+    rows=[]
+    for reg,z in daily.groupby(col,sort=False):
+        z=z.dropna(subset=[&quot;return&quot;]).copy()
+        if len(z)&lt;50: continue
+        y=z[&quot;return&quot;].to_numpy(float)
+        tom=z[&quot;tom_day&quot;].to_numpy(float)
+        b,se,L=ols_hac(y,np.column_stack([np.ones(len(z)),tom]),hac_lags)
+        zz=b[1]/se[1] if se[1]&gt;0 else np.nan
+        tr=z.loc[z.tom_day==1,&quot;return&quot;]
+        nr=z.loc[z.tom_day==0,&quot;return&quot;]</code></pre></figure>
+</div>
+</details>
+<details class="technical"><summary>Python · Build the rolling estimates</summary><div class="detail-body"><p>For each chart date, the engine looks back ten years and estimates the premium using that window’s sessions. It adds the last available observation when the sample ends before December.</p>
+<figure class="code-excerpt"><figcaption>qtomdecay_core.py · lines 555–567</figcaption><pre tabindex="0"><code>    if last not in endpoints and last - pd.DateOffset(years=years) &gt;= first:
+        endpoints = endpoints.append(pd.DatetimeIndex([last]))
+    rows=[]
+    for endpoint in endpoints:
+        start=endpoint-pd.DateOffset(years=years)
+        w=z[(z.date&gt;start)&amp;(z.date&lt;=endpoint)]
+        if len(w)&lt;years*200:
+            continue
+        y=w[&quot;return&quot;].to_numpy(float)
+        tom=w[&quot;tom_day&quot;].to_numpy(float)
+        b,se,L=ols_hac(y,np.column_stack([np.ones(len(w)),tom]),hac_lags)
+        zz=b[1]/se[1] if se[1]&gt;0 else np.nan
+        crit=ND.inv_cdf(.975)</code></pre></figure>
+</div>
+</details>
+<details class="technical"><summary>Stata · Cross-check the calculation</summary><div class="detail-body"><p>This separate do-file uses newey to estimate each source’s premium and standard error in each of the five periods. The main do-file checks its outputs against the saved newey_stata.csv reference.</p>
+<figure class="code-excerpt"><figcaption>newey_independiente.do · lines 29–37</figcaption><pre tabindex="0"><code>    forvalues i=1/5 {
+        qui count if regime == `i&#x27; &amp; !missing(ret)
+        local n = r(N)
+        local lag = floor(4*(`n&#x27;/100)^(2/9))
+        qui count if regime == `i&#x27; &amp; tom == 1 &amp; !missing(ret)
+        local nt = r(N)
+        qui newey ret tom if regime == `i&#x27;, lag(`lag&#x27;)
+        post `results&#x27; (&quot;`dataset&#x27;&quot;) (`i&#x27;) (`n&#x27;) (`nt&#x27;) (_b[tom]) (_se[tom])
+    }</code></pre></figure>
+</div>
+</details>
+<ul class="resource-list"><li><a class="link" href="/research/tom-decay/downloads/reproduce_tom_decay.do" data-code="reproduce_tom_decay.do">Read the main do-file</a><small>DO</small></li>
+<li><a class="link" href="/research/tom-decay/downloads/qtomdecay_core.py" data-code="qtomdecay_core.py">Read the Python engine</a><small>PY</small></li>
+<li><a class="link" href="/research/tom-decay/downloads/newey_independiente.do" data-code="newey_independiente.do">Read the independent Stata check</a><small>DO</small></li>
+</ul></div>
+</details>
+<details class="technical"><summary>References</summary><div class="detail-body"><ul class="bib"><li id="ref-ariel" tabindex="-1"><b>Ariel (1987).</b> <a href="https://doi.org/10.1016/0304-405X(87)90066-3" target="_blank" rel="noreferrer">A Monthly Effect in Stock Returns</a></li>
+<li id="ref-lakonishok" tabindex="-1"><b>Lakonishok & Smidt (1988).</b> <a href="https://doi.org/10.1093/rfs/1.4.403" target="_blank" rel="noreferrer">Are Seasonal Anomalies Real? A Ninety-Year Perspective</a></li>
+<li id="ref-mcconnell" tabindex="-1"><b>McConnell & Xu (2008).</b> <a href="https://doi.org/10.2469/faj.v64.n2.11" target="_blank" rel="noreferrer">Equity Returns at the Turn of the Month</a></li>
+<li id="ref-newey" tabindex="-1"><b>Newey & West (1987).</b> <a href="https://doi.org/10.2307/1913610" target="_blank" rel="noreferrer">A Simple, Positive Semi-Definite, Heteroskedasticity and Autocorrelation Consistent Covariance Matrix</a></li>
+</ul></div>
+</details>
+</section>
+</div>
+</main>

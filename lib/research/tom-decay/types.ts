@@ -90,7 +90,9 @@ export type DatasetProvenance = {
   provider: string;
   dataset?: string;
   symbol: string;
-  returnDefinition: string;
+  inputSha256?: string;
+  snapshot?: string;
+  returnDefinition?: string;
   downloadUrl?: string;
   downloadSha256?: string;
 };

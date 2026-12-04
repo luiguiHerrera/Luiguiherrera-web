@@ -1,20 +1,20 @@
 {
-  "schema": "qtomdecay-manifest-v0.3",
-  "version": "0.3.1",
-  "created_at_utc": "2026-08-17T23:11:41.614843+00:00",
+  "schema": "qtomdecay-manifest-v0.4",
+  "version": "0.4.0",
   "source_provenance": {
-    "provider": "Yahoo Finance via yfinance",
-    "symbol": "^GSPC",
-    "return_definition": "provider adjusted-close percentage change"
+    "provider": "S&P 500 reconstructed close series",
+    "input_sha256": "ff15fb4f05fca109635b8cd9fa49d0d84ce9aa93f9d1cc9984529e6ea064b443",
+    "snapshot": "yahoo.csv",
+    "version": "0.4.0"
   },
   "files": {
     "break_tests.csv": {
-      "bytes": 994,
-      "sha256": "1c6bddc54107c0bccf62ee47f736ce7dd5c63bc72f093444cfa6fee050214f95"
+      "bytes": 996,
+      "sha256": "83219b6a39f7d1b6b467c1bd926a0a4ef6e7d21662a672fc6c28d209a215a379"
     },
     "break_tests.dta": {
       "bytes": 7395,
-      "sha256": "1bd93f30b93089a26dc1536c165a53689ee999da7ab2351c2a34939bd53e4959"
+      "sha256": "fa52e6bd8bca044018ac5fe552a79296b6988bb41c9099ef84256b8f608ff9be"
     },
     "calendar_concentration.csv": {
       "bytes": 553,
@@ -22,7 +22,7 @@
     },
     "calendar_concentration.dta": {
       "bytes": 6522,
-      "sha256": "9c42bef7c481024444fcddef0ed3d2342eea117b53dfd33389c42754fd77c64c"
+      "sha256": "c374464fbc301ad5b0b2045553bc260ecabd90b6f5a4619c3434e888293a8832"
     },
     "calendar_pairwise_tests.csv": {
       "bytes": 571,
@@ -30,7 +30,7 @@
     },
     "calendar_pairwise_tests.dta": {
       "bytes": 7195,
-      "sha256": "5fdf5e7886bfb75f4773aade11cefd24384f7093165687745d1502286315fdb1"
+      "sha256": "14c49c563dd6921390fa7b22a6d9c65703a4bd6eeeb9a16267c7f2b31c0a7d0a"
     },
     "event_months.csv": {
       "bytes": 136989,
@@ -38,15 +38,15 @@
     },
     "event_months.dta": {
       "bytes": 86629,
-      "sha256": "9fddfa57e5441b876282b91634751037f7e2d4120a2baac702c69c3db2bc7430"
+      "sha256": "2674e8185f91c4f975d86f1f2bbb10106a20457edf736dc66ef071a19bb77c2f"
     },
     "exploratory_breakpoint_grid.csv": {
-      "bytes": 8607,
-      "sha256": "a7ce66f298167c89b2f26c9bcc5734e24283bfe877a7ad9926d4db153acbb5eb"
+      "bytes": 8591,
+      "sha256": "d6c36d0a8968fac1d354b2d42a08d090f8d75dce3737125a326725ad4db723da"
     },
     "exploratory_breakpoint_grid.dta": {
       "bytes": 9963,
-      "sha256": "ee4280079e49d17ea3774f6680d1462e4eac94eae19d0e8efe95a532adac7dea"
+      "sha256": "5885fb8257467e52ae0e154752813f259b9851f2df2ad31f6d62cada7531d47d"
     },
     "pressure_reversal_by_settlement.csv": {
       "bytes": 486,
@@ -54,23 +54,23 @@
     },
     "pressure_reversal_by_settlement.dta": {
       "bytes": 4547,
-      "sha256": "d23a128643d17925077997229955703fb7841170ab0497b4195ad30f75a55abb"
+      "sha256": "b7fac5918677d893a26e390b12a23f63de63a4ffd4b9f4f3297895f7976dcdbc"
     },
     "publication_adjacent_tests.csv": {
       "bytes": 872,
-      "sha256": "5e0917ef46b56865e543df9f12e563de59a8eb7852e0b812fdc4b0ed67eeb58c"
+      "sha256": "900216302cd6b32ca4e7c34fe2b589234453b28b3f1156c20eb5e59f015c7d06"
     },
     "publication_adjacent_tests.dta": {
       "bytes": 8059,
-      "sha256": "ef3ffac5f933dc095c3995787bedfaf4923fdd761c832735194735eabff3a451"
+      "sha256": "c4e89f0a7f1add85f61ffebd44669ac04efdc3c583b9fc35c29b814b2b80f952"
     },
     "publication_regime_summary.csv": {
-      "bytes": 1197,
-      "sha256": "443d967696d0f2cb34b49efca4711430aa6eee692bba6da637f7c30f70b5083a"
+      "bytes": 1199,
+      "sha256": "04772cd362015a5a45f9e91357f2bef6a63a2f8a70e94d795f61d7fa63d0c9fa"
     },
     "publication_regime_summary.dta": {
       "bytes": 9450,
-      "sha256": "c43d53c9eff4235f1fca7e1c51470c260f57d43c826c73fa6d7ad10cb315ac96"
+      "sha256": "48f48f4cabe9c0f5149401a322475744c687b3f360226c327bc61ab409af5b6f"
     },
     "relative_day_map.csv": {
       "bytes": 21766,
@@ -78,35 +78,35 @@
     },
     "relative_day_map.dta": {
       "bytes": 20606,
-      "sha256": "cc548a595ea849e31e4694681372902ddd86bb4dd04ead82c62125f94cc1dfbf"
+      "sha256": "b6adce595adeef03ca6af14923ab3275d4cc5a5621bf7df11b96921a589eec56"
     },
     "research_report.json": {
-      "bytes": 2833,
-      "sha256": "c7ed6a902c46939c6053637fb365e594964f270a67bcebda5557fd362c0acdff"
+      "bytes": 2953,
+      "sha256": "377d4bdea17a99eb36fd985241933aa2aff9f2c8295e6e2519bf4e74a074ed3f"
     },
     "rolling_premium.csv": {
       "bytes": 11062,
-      "sha256": "3ab6b8a2f206edbedc6d6065eeb7e0da2af91ef22cfaafac364e1776a2b054bd"
+      "sha256": "fdfe3050ccdd2baff760aa49e3e5d2515467ae2825030f5defef07651b108cd9"
     },
     "rolling_premium.dta": {
       "bytes": 13595,
-      "sha256": "1c9287845377d037ae1a79770d7fc5399883c2f42271b959c4705c587ae04f6c"
+      "sha256": "20d3c90d47d3daa138613b82ffe4043f006fea7136168838d3e05837cd2c8466"
     },
     "settlement_adjacent_tests.csv": {
       "bytes": 624,
-      "sha256": "bcaf9d77d7ffa7eb4bb8ccb0c31021bac4084338dc7ce93acf815cd43804e676"
+      "sha256": "af785a4bc095d555ae7c5a7ac95bc86d011c9ef266679b0c8451e17ee906b781"
     },
     "settlement_adjacent_tests.dta": {
       "bytes": 7826,
-      "sha256": "48becdf30d44716ad5c7648d47a985e76ab3136ac768b9e0867352468253e345"
+      "sha256": "089e70f12a736ceacc99f71907aeb929d79b33341f55f0e6df7aa85f3ffd5629"
     },
     "settlement_regime_summary.csv": {
-      "bytes": 945,
-      "sha256": "03d094aecc33696b3dc73b9660a93a87cecb7d55c10b987572f95e05178eb37e"
+      "bytes": 948,
+      "sha256": "b942ec5874fb8842a49139a9d59e3f7001264200ba575e24524f0d3cf53bf741"
     },
     "settlement_regime_summary.dta": {
       "bytes": 9255,
-      "sha256": "7e2b087d6c7bab85c7d8f8ce2c9a7dbe61f93410250d35de8fc8fede3b786bde"
+      "sha256": "16591b3bcdf3186862adc8b1a3fb6fb51e0296ee2c0f6a020de3860efcbd638b"
     },
     "settlement_timing_summary.csv": {
       "bytes": 347,
@@ -114,7 +114,7 @@
     },
     "settlement_timing_summary.dta": {
       "bytes": 4515,
-      "sha256": "003f8e60d07a32231a6a0ea1a220d19dff5f5944ba14c4b78664aa8db703d4e3"
+      "sha256": "630bec4bbe002268fc9f33a1b94b4d1323e8feb59c17abfac8305f1888fe448b"
     }
   }
 }

@@ -164,3 +164,12 @@ test("buildDataset fails loudly when the research report loses its provenance", 
     (error: unknown) => error instanceof TomDecayDataError && /source_provenance is not an object/.test((error as Error).message),
   );
 });
+
+test("a frozen 0.4.0 report identifies its reconstructed input", () => {
+  const report = JSON.parse(frozenTomDecaySources.yahoo.researchReport);
+  delete report.source_provenance.input_sha256;
+  assert.throws(
+    () => buildDataset("yahoo", { ...frozenTomDecaySources.yahoo, researchReport: JSON.stringify(report) }),
+    (error: unknown) => error instanceof TomDecayDataError && /input_sha256/.test(error.message),
+  );
+});

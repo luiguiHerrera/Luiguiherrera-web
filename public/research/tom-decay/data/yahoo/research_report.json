@@ -1,12 +1,13 @@
 {
-  "schema": "qtomdecay-v0.3",
-  "version": "0.3.1",
+  "schema": "qtomdecay-v0.4",
+  "version": "0.4.0",
   "symbol": "^GSPC",
   "source": "yahoo",
   "source_provenance": {
-    "provider": "Yahoo Finance via yfinance",
-    "symbol": "^GSPC",
-    "return_definition": "provider adjusted-close percentage change"
+    "provider": "S&P 500 reconstructed close series",
+    "input_sha256": "ff15fb4f05fca109635b8cd9fa49d0d84ce9aa93f9d1cc9984529e6ea064b443",
+    "snapshot": "yahoo.csv",
+    "version": "0.4.0"
   },
   "start": "1950-01-03",
   "end": "2026-08-17",
@@ -16,6 +17,8 @@
     2,
     3
   ],
+  "unknown_calendar_sessions": 0,
+  "sessions_without_return": 1,
   "event_time_definition": "T=0 is the last trading day of each month",
   "rolling_years": 10,
   "pressure_windows": {
@@ -49,11 +52,11 @@
     "minimum_years_each_side": 10,
     "selected_year": 1964,
     "selected_cutoff": "1964-01-01 00:00:00",
-    "tom_premium_pre": 0.0019459807385044969,
-    "tom_premium_post": 0.0006841487409949521,
-    "change_post_minus_pre": -0.0012618319975095447,
-    "change_hac_z": -3.5222145942034806,
-    "naive_hac_p_unadjusted": 0.00042795757058233796,
+    "tom_premium_pre": 0.001969621003584162,
+    "tom_premium_post": 0.0006841487409949502,
+    "change_post_minus_pre": -0.0012854722625892118,
+    "change_hac_z": -3.588678502770318,
+    "naive_hac_p_unadjusted": 0.00033235839531520206,
     "warning": "p-value is not multiplicity-adjusted and must not be read as a confirmatory test"
   },
   "methodology_notes": [

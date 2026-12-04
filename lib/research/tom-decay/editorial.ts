@@ -3,12 +3,12 @@ export const tomDecayEditorial = {
     pathname: "/investigacion/el-fantasma-de-una-anomalia",
     headline: "El fantasma de una anomalía",
     publishedAt: "2026-08-18",
-    modifiedAt: "2026-08-18",
+    modifiedAt: "2026-12-02",
   },
   en: {
     pathname: "/en/research/the-ghost-of-an-anomaly",
     headline: "The Ghost of an Anomaly",
     publishedAt: "2026-08-18",
-    modifiedAt: "2026-08-18",
+    modifiedAt: "2026-12-02",
   },
 } as const;
