@@ -13,7 +13,7 @@ test("Reports index and weekly report have separate canonicals and reciprocal in
   const alternates = { es: `${SITE_URL}/analisisyperpectivas`, en: `${SITE_URL}/en/reports`, "x-default": `${SITE_URL}/analisisyperpectivas` };
   assert.deepEqual(languageAlternates("/en/reports"), alternates);
   assert.deepEqual(languageAlternates("/analisisyperpectivas"), alternates);
-  assert.equal(languageAlternates("/en/weekly-report"), null);
+  assert.equal(languageAlternates("/en/weekly-report")?.es, SITE_URL + "/informes/segundo-informe-noviembre-2026");
   assert.equal(translatePathname("/analisisyperpectivas", "en"), "/en/reports");
   assert.equal(translatePathname("/en/reports", "es"), "/analisisyperpectivas");
 });

@@ -12,6 +12,7 @@ import {
   reportHref,
   reportMetadataTitle,
 } from "../lib/reports/market-reports.ts";
+import archive from "../lib/reports/english-archive-catalogue.json" with { type: "json" };
 import { bilingualRoutePairs } from "../lib/i18n/language-pairs.ts";
 import { translatePathname } from "../lib/i18n/routes.ts";
 import { trendCatalog, trendPath, trendsMethodologyPath } from "../lib/trends/catalog.ts";
@@ -77,6 +78,7 @@ const staticPathnames = seoRouteDefinitions.map(({ pathname }) => pathname);
 const pathnames = [
   ...staticPathnames,
   ...reportPathnames,
+  ...archive.map(report => report.href),
 ];
 const duplicates = pathnames.filter((pathname, index) => pathnames.indexOf(pathname) !== index);
 
@@ -110,8 +112,7 @@ for (const pathname of expectedStaticRoutes) {
   }
 
   if (route.alternatePathname) {
-    const alternate = getSeoRoute(route.alternatePathname);
-    if (!alternate || alternate.alternatePathname !== pathname) {
+    if (translatePathname(route.alternatePathname, route.language) !== pathname) {
       errors.push(`Non-reciprocal hreflang pair: ${pathname} -> ${route.alternatePathname}`);
     }
   } else if (languageAlternates(pathname)) {
@@ -126,20 +127,15 @@ if (unexpectedRoutes.length) {
   errors.push(`Unexpected indexable route definitions: ${unexpectedRoutes.join(", ")}`);
 }
 
-for (const pathname of ["/en/weekly-report"]) {
-  if (getSeoRoute(pathname)?.alternatePathname || languageAlternates(pathname)) {
-    errors.push(`${pathname} must not have a language alternate`);
-  }
+const expectedPairCount = 20 + trendCatalog.length + 1 + archive.length + 1;
+if (bilingualRoutePairs.length !== expectedPairCount) errors.push("Incorrect number of bilingual pairs");
+for (const report of archive) {
+  if (translatePathname(report.spanishHref, "en") !== report.href) errors.push("Archive pair mismatch: " + report.href);
 }
-
-const expectedPairCount = 20 + trendCatalog.length + 1;
-if (bilingualRoutePairs.length !== expectedPairCount) {
-  errors.push(`Expected ${expectedPairCount} bilingual route pairs, found ${bilingualRoutePairs.length}`);
-}
-
 for (const { es, en } of bilingualRoutePairs) {
-  if (getSeoRoute(es)?.alternatePathname !== en || getSeoRoute(en)?.alternatePathname !== es) {
-    errors.push(`SEO metadata does not consume the bilingual route pair: ${es} <-> ${en}`);
+  if (!pathnames.includes(es) || !pathnames.includes(en)
+      || languageAlternates(en)?.es !== absoluteUrl(es) || languageAlternates(es)?.en !== absoluteUrl(en)) {
+    errors.push(`Non-reciprocal pair: ${es} / ${en}`);
   }
 }
 
@@ -187,8 +183,8 @@ for (const report of marketReports) {
   if (metadata.alternates?.canonical?.toString() !== absoluteUrl(pathname)) {
     errors.push(`Canonical mismatch for report ${pathname}`);
   }
-  if (metadata.alternates?.languages) {
-    errors.push(`Spanish-only report received language alternates: ${pathname}`);
+  if (!metadata.alternates?.languages?.en) {
+    errors.push(`Missing report translation: ${pathname}`);
   }
 }
 
@@ -224,7 +220,7 @@ for (const report of marketReports) {
 }
 
 const headerRules = nextConfig.headers ? await nextConfig.headers() : [];
-const reportHeaderRules = headerRules.filter(({ source }) => source.startsWith("/reports/"));
+const reportHeaderRules = headerRules.filter(({ source }) => source.startsWith("/reports/") && source !== "/reports/:edition.en.:format(md|ics)");
 const expectedReportSources = new Set(expectedReportHeaders.keys());
 
 for (const rule of headerRules) {
@@ -306,5 +302,5 @@ if (errors.length) {
 
 console.log(
   `SEO validation passed: ${pathnames.length} indexable routes, `
-    + `${seoRouteDefinitions.filter(({ alternatePathname }) => alternatePathname).length / 2} reciprocal language pairs.`,
+    + `${bilingualRoutePairs.length} reciprocal language pairs.`,
 );

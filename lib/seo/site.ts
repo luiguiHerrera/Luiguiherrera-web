@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { trendCatalog, trendPath, trendsMethodologyPath } from "../trends/catalog.ts";
 import {
   bilingualRoutePairs,
+  findBilingualRoutePair,
   getTranslatedPathname,
 } from "../i18n/language-pairs.ts";
 
@@ -372,20 +373,9 @@ export function getSeoRoute(pathname: string) {
 }
 
 export function languageAlternates(pathname: string) {
-  const route = getSeoRoute(pathname);
-  if (!route?.alternatePathname) return null;
-
-  const alternate = getSeoRoute(route.alternatePathname);
-  if (!alternate) return null;
-
-  const esPathname = route.language === "es" ? route.pathname : alternate.pathname;
-  const enPathname = route.language === "en" ? route.pathname : alternate.pathname;
-
-  return {
-    es: absoluteUrl(esPathname),
-    en: absoluteUrl(enPathname),
-    "x-default": absoluteUrl(esPathname),
-  };
+  const pair = findBilingualRoutePair(pathname);
+  if (!pair) return null;
+  return { es: absoluteUrl(pair.es), en: absoluteUrl(pair.en), "x-default": absoluteUrl(pair.es) };
 }
 
 export const seoCanonicalAliases: Readonly<Record<string, string>> = {
@@ -393,8 +383,6 @@ export const seoCanonicalAliases: Readonly<Record<string, string>> = {
   "/en/quant-lab": "/en/research/td3",
   "/mercado": "/dashboard",
   "/quant-lab": "/investigacion/td3",
-  "/investigacion": "/investigacion/td3",
-  "/en/research": "/en/research/td3",
 };
 
 export function canonicalLinkHeader(pathname: string) {

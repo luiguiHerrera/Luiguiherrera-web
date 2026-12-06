@@ -730,8 +730,8 @@ assert(weeklyPage.includes("EnglishNovemberReportEdition"), "La ruta inglesa deb
 assert(weeklyPage.includes("secondNovember2026EnglishReport"), "La ruta inglesa debe usar el informe versionado de noviembre.");
 assert(!weeklyPage.includes("buildWeeklyReportData"), "La edición publicada no debe regenerarse con datos actuales.");
 assert(!weeklyPage.includes("export const revalidate"), "La edición histórica no debe convertirse en un informe vivo.");
-assert(!weeklyPage.includes("datePublished"));
-assert(!weeklyPage.includes("dateModified"));
+assert.match(weeklyPage, /datePublished: report\.publishedAt \?\? undefined/);
+assert.match(weeklyPage, /dateModified: report\.modifiedAt \?\? undefined/);
 assert(weeklyBuilder.includes("dataThrough"));
 assert(weeklyComponent.includes('generationDate: "Generated"'));
 assert(weeklyComponent.includes('dataDate: "Data through"'));

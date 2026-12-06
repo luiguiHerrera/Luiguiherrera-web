@@ -1,17 +1,24 @@
 "use client";
 
 import { PreserveReportLink as Link } from "./PreserveReportLink";
+import { Suspense } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { localeFromPathname, type Locale } from "@/lib/i18n/locales";
 import { translatePathname, withSearch } from "@/lib/i18n/routes";
-import { archivedReportSpanishPath, englishReportPath } from "@/lib/reports/english-report-paths";
 
 export function LanguageSwitcher() {
+  return <Suspense fallback={<LanguageLinks search="" />}><QueryLanguageLinks /></Suspense>;
+}
+
+function QueryLanguageLinks() {
+  const params = useSearchParams();
+  return <LanguageLinks search={params.toString()} />;
+}
+
+function LanguageLinks({ search }: { search: string }) {
   const pathname = usePathname();
   const prefetch = pathname === "/analisiscuantitativo" || pathname === "/en/quantitative-analysis" ? false : undefined;
-  const searchParams = useSearchParams();
   const currentLocale = localeFromPathname(pathname);
-  const search = searchParams.toString();
 
   function hrefFor(locale: Locale) {
     if (pathname === "/dashboard/preview-riesgo" || pathname === "/en/dashboard/risk-preview") {
@@ -23,13 +30,6 @@ export function LanguageSwitcher() {
     if (pathname === "/dashboard/preview-entorno-financiero" || pathname === "/en/dashboard/financial-environment-preview") {
       return withSearch(locale === "es" ? "/dashboard/preview-entorno-financiero" : "/en/dashboard/financial-environment-preview", search);
     }
-    if (pathname === "/en/weekly-report" && locale === "es") {
-      return withSearch("/informes/segundo-informe-noviembre-2026", search);
-    }
-    const archivedSpanishPath = locale === "es" ? archivedReportSpanishPath(pathname) : null;
-    if (archivedSpanishPath) return withSearch(archivedSpanishPath, search);
-    const englishPath = locale === "en" ? englishReportPath(pathname) : null;
-    if (englishPath) return withSearch(englishPath, search);
     return withSearch(translatePathname(pathname, locale), search);
   }
 

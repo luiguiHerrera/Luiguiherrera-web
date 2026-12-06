@@ -8,7 +8,10 @@ const highPriority = new Set(["/dashboard", "/analisisyperpectivas", "/en/weekly
 const educationalTools = new Set(["/presupuesto", "/deudas", "/diagnostico", "/protege-tu-dinero"]);
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const lastModified = new Date();
+  function alternates(pathname: string) {
+    const languages = languageAlternates(pathname);
+    return languages ? { alternates: { languages } } : {};
+  }
   const mainRoutes = indexableRoutePaths.map((pathname) => {
     const routeAlternates = languageAlternates(pathname);
     const spanishPath = routeAlternates
@@ -17,16 +20,17 @@ export default function sitemap(): MetadataRoute.Sitemap {
     const priority = pathname === "/" || pathname === "/en" ? 1 : highPriority.has(spanishPath) ? 0.9 : spanishPath === "/legal" ? 0.3 : educationalTools.has(spanishPath) ? 0.8 : 0.7;
     return {
       url: absoluteUrl(pathname),
-      lastModified: spanishPath === tomDecayEditorial.es.pathname ? new Date(tomDecayEditorial.es.modifiedAt) : lastModified,
+      ...(spanishPath === tomDecayEditorial.es.pathname ? { lastModified: new Date(tomDecayEditorial.es.modifiedAt) } : {}),
       changeFrequency: highPriority.has(spanishPath) ? "weekly" as const : "monthly" as const,
       priority,
       ...(routeAlternates ? { alternates: { languages: routeAlternates } } : {}),
     };
   });
 
-  const reportRoutes = marketReports.map((report) => ({
+  const reportRoutes = marketReports.filter(report => report.publishedAt).map((report) => ({
     url: absoluteUrl(reportHref(report)),
-    lastModified,
+    ...(report.modifiedAt ? { lastModified: new Date(report.modifiedAt) } : {}),
+    ...alternates(reportHref(report)),
     changeFrequency: "monthly" as const,
     priority: report.status === "actual" ? 0.85 : 0.65,
   }));
@@ -36,7 +40,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     lastModified: new Date(report.modifiedAt),
     changeFrequency: "monthly" as const,
     priority: 0.65,
-    alternates: { languages: { en: absoluteUrl(report.href), es: absoluteUrl(report.spanishHref) } },
+    ...alternates(report.href),
   }));
 
   return [...mainRoutes, ...reportRoutes, ...englishReportRoutes];

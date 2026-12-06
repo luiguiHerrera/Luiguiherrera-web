@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 import { canonicalLinkHeader, indexableRoutePaths, seoCanonicalAliases, SITE_URL } from "./lib/seo/site.ts";
 
+import { reportLanguagePairs } from "./lib/reports/english-report-paths.ts";
 import { tomDecayEditorial } from "./lib/research/tom-decay/editorial.ts";
 
 // Production hydration uses inline script elements. Event handlers are bound by React.
@@ -56,9 +57,11 @@ const nextConfig: NextConfig = {
     // Match canonical-safe ASCII paths, including unknown pages and public files.
     // Redirects precede Proxy in Next and historically have no canonical header.
     const exclusions = `api|_next(?:/|$)|.*[.]rsc$|favicon.ico|robots.txt|sitemap.xml|llms.txt|reports/|(?:${redirects})$`;
-    const specialPaths = [...new Set([...indexableRoutePaths, ...Object.keys(seoCanonicalAliases)])];
+    const specialPaths = [...new Set([...indexableRoutePaths, ...reportLanguagePairs.flatMap(pair => [pair.es, pair.en]), ...Object.keys(seoCanonicalAliases)])];
     const rules = [
       { source: "/:path*", headers: securityHeaders },
+      { source: "/api/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex" }] },
+      { source: "/reports/:edition.en.:format(md|ics)", headers: [{ key: "X-Robots-Tag", value: "noindex, follow" }] },
       {
         source: `/:pathname((?!(?:${exclusions}))[a-z0-9._/-]*[a-z0-9._-])($)`,
         headers: [{ key: "Link", value: `<${SITE_URL}/:pathname>; rel="canonical"` }],
