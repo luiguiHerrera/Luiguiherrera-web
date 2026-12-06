@@ -60,7 +60,7 @@ export default async function MarketReportPage({ params }: ReportPageProps) {
   const canonical = absoluteUrl(pathname);
 
   return (
-    <main className={report.id === "segundo-informe-noviembre-2026" ? premiumStyles.page : "mx-auto w-full max-w-7xl overflow-x-hidden px-4 py-8 md:px-5 md:py-14"}>
+    <div className={report.id === "segundo-informe-noviembre-2026" ? premiumStyles.page : "mx-auto w-full max-w-7xl overflow-x-hidden px-4 py-8 md:px-5 md:py-14"}>
       <JsonLd
         data={[
           buildWebPageJsonLd({
@@ -98,6 +98,6 @@ export default async function MarketReportPage({ params }: ReportPageProps) {
         previousReport={previousReport}
         report={report}
       />
-    </main>
+    </div>
   );
 }

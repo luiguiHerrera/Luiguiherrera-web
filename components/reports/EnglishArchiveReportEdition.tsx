@@ -51,7 +51,7 @@ export function EnglishArchiveReportEdition({ report, chapters, previous, next }
     ...(report.editorialCutoffAt ? [["Editorial cutoff", report.editorialCutoffAt]] : []),
     ...(report.marketCutoffAt ? [["Market cutoff", report.marketCutoffAt]] : []),
   ];
-  return <main className={premium.page}><ReportSourcePolicy newTab>
+  return <div className={premium.page}><ReportSourcePolicy newTab>
     <div className={premium.layout}>
       <ReportEditionRail sections={chapters} monthLabel={report.monthLabel} locale="en" editionLabel={report.editionLabel} />
       <article className={premium.edition} data-english-archive-edition={report.slug}>
@@ -59,7 +59,7 @@ export function EnglishArchiveReportEdition({ report, chapters, previous, next }
         <header className={premium.cover}>
           <p className={styles.eyebrow}>{report.label} <span>Archived report</span></p>
           <h1>{report.title}</h1>
-          <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs leading-5 text-muted"><p>By <Link className="font-semibold text-petrol underline underline-offset-4" href="/en">Luigui Herrera</Link></p>{dates.map(([label, date]) => <p key={label}>{label}: <time dateTime={date}>{formatEditorialDate(date, "en")}</time></p>)}</div>
+          <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs leading-5 text-muted"><p>By <Link className="font-semibold text-petrol underline underline-offset-4" href="/en/about">Luigui Herrera</Link></p>{dates.map(([label, date]) => <p key={label}>{label}: <time dateTime={date}>{formatEditorialDate(date, "en")}</time></p>)}</div>
           <p className="mt-4 text-base leading-7 text-muted">{report.subtitle}</p>
           {report.prospectivePeriod ? <p className="mt-3 text-sm text-muted">Prospective period: {report.prospectivePeriod}</p> : null}
           <div className={styles.exports}>{report.pdfHref ? <a href={report.pdfHref} download>Original PDF (Spanish)</a> : null}<a href={report.markdownHref} download>Markdown (English)</a><Link href={report.spanishHref}>Spanish edition ↗</Link></div>
@@ -75,5 +75,5 @@ export function EnglishArchiveReportEdition({ report, chapters, previous, next }
         </nav>
       </article>
     </div>
-  </ReportSourcePolicy></main>;
+  </ReportSourcePolicy></div>;
 }

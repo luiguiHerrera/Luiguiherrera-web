@@ -1,5 +1,5 @@
 export const td3Project = {
-  repoUrl: "https://github.com/luiguiHerrera/portfolio_drl_td3",
+  repoUrl: "https://github.com/luiguiHerrera/drl-portfolio-evaluation",
   title: "Robust TD3 Portfolio Allocation under Realistic Trading Frictions",
   description: "Master's thesis research code for TD3-based Deep Reinforcement Learning in portfolio allocation.",
   focus:

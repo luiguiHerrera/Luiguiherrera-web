@@ -58,7 +58,7 @@ export function PublishedEdition({ lang }: { lang: Lang }) {
       <a className="skip" href="#lectura">{es ? "Ir a la investigación" : "Skip to article"}</a>
       <div id="edition">
         <article id="portada" dangerouslySetInnerHTML={{ __html: article }} />
-        <footer><span>Luigui Herrera</span><span>qtomdecay 0.4.0 · {es ? "Revisión editorial" : "Editorial revision"}</span></footer>
+        <footer><span>Luigui Herrera</span><span>qtomdecay 0.4.0 · {es ? "Revisión editorial" : "Editorial revision"}</span><a href={es ? "/recursos#stata" : "/en/resources#stata"}>{es ? "qtomdecay en Recursos" : "qtomdecay in Resources"}</a></footer>
         <dialog id="code-dialog" aria-labelledby="code-title">
           <form method="dialog" className="dialog-top">
             <h2 id="code-title" /><button aria-label={es ? "Cerrar" : "Close"}>×</button>

@@ -51,7 +51,7 @@ Object.assign(enRoutes, {
   "/en/financial-decision-simulator": { name: "Financial decision simulator", description: "Educational financial-decision simulator covering liquidity, debt, products, real estate, ETFs and portfolios.", kind: "application", category: "FinanceApplication" },
   "/en/protect-your-money": { name: "Protect your money", description: "Investment due diligence and a response guide for suspected irregularities.", kind: "application", category: "FinanceApplication" },
   "/en/dashboard": { name: "Market Regime Dashboard", description: "Educational dashboard organizing market regime, volatility, rotation, breadth, BTC ETF flows and a GLD proxy.", kind: "application", category: "EducationalApplication" },
-  "/en/weekly-report": { name: "Weekly market report", description: "Multi-asset market-report archive.", kind: "collection" },
+  "/en/reports": { name: "Reports", description: "Multi-asset market-report archive.", kind: "collection" },
   "/en/quantitative-analysis": { name: "Quantitative analysis", description: "Educational analysis of price, historical levels, risk, seasonality, horizons and correlations across assets.", kind: "application", category: "EducationalApplication" },
   "/en/resources": { name: "Resources", description: "Open-source tools developed by Luigui Herrera to study statistical levels and market context.", kind: "collection" },
   "/en/methodology": { name: "Methodology", description: "My way of studying markets, building tools and putting my hypotheses to the test.", kind: "page" },

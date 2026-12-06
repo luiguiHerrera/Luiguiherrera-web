@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation";
+import { permanentRedirect } from "next/navigation";
 
 export default function LegacyInformeJulioPage() {
-  redirect("/informes/primer-informe-julio-2026");
+  permanentRedirect("/informes/primer-informe-julio-2026");
 }

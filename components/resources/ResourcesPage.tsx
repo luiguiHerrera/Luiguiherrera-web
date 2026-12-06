@@ -1,3 +1,5 @@
+import { JsonLd } from "@/components/seo/JsonLd";
+import { absoluteUrl, SITE_URL } from "@/lib/seo/site";
 import type { ReactNode } from "react";
 import Image from "next/image";
 import localFont from "next/font/local";
@@ -55,6 +57,13 @@ export function ResourcesPage({ locale }: { locale: "es" | "en" }) {
   const content = resourcesContent[locale];
   return (
     <div lang={locale} className={[display.variable, styles.page].join(" ")} data-resources-page={locale}>
+      <JsonLd data={{
+        "@context": "https://schema.org", "@type": "SoftwareSourceCode",
+        name: "qtomdecay", version: "0.4.0", programmingLanguage: ["Stata", "Python"],
+        author: { "@id": SITE_URL + "/#person" }, description: content.replication.description,
+        url: absoluteUrl((locale === "es" ? "/recursos" : "/en/resources") + "#stata"),
+        isPartOf: { "@id": absoluteUrl(tomDecayEditorial[locale].pathname) + "#technical-article" },
+      }} />
       <header className={styles.hero}>
         <div className={styles.heroVisual} aria-hidden="true">
           <Image src="/images/resources/computational-engineering-hero.webp" alt="" fill preload sizes="(max-width: 767px) 100vw, (min-width: 1440px) 1200px, 90vw" />

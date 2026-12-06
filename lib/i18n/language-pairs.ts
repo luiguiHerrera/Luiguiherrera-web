@@ -1,3 +1,4 @@
+import { reportLanguagePairs } from "../reports/english-report-paths.ts";
 import { trendCatalog, trendPath, trendsMethodologyPath } from "../trends/catalog.ts";
 
 export const bilingualRoutePairs = [
@@ -22,6 +23,7 @@ export const bilingualRoutePairs = [
   { es: "/investigacion", en: "/en/research" },
   { es: "/investigacion/td3", en: "/en/research/td3" },
   { es: "/investigacion/el-fantasma-de-una-anomalia", en: "/en/research/the-ghost-of-an-anomaly" },
+  ...reportLanguagePairs,
   { es: "/legal", en: "/en/legal" },
 ] as const;
 
