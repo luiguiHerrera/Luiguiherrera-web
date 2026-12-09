@@ -1,0 +1,953 @@
+{
+  "returns": [
+    [
+      "RSP",
+      -0.62
+    ],
+    [
+      "IWM",
+      -0.63
+    ],
+    [
+      "EWJ",
+      -1.09
+    ],
+    [
+      "GLD",
+      -2.4
+    ],
+    [
+      "SPY",
+      -3.49
+    ],
+    [
+      "QQQ",
+      -3.75
+    ],
+    [
+      "FXI",
+      -7.23
+    ],
+    [
+      "ETH",
+      -26.73
+    ],
+    [
+      "BTC",
+      -33.65
+    ]
+  ],
+  "sectors-week": [
+    [
+      "XLI",
+      3.07
+    ],
+    [
+      "XLE",
+      2.01
+    ],
+    [
+      "XLU",
+      1.55
+    ],
+    [
+      "XLB",
+      0.84
+    ],
+    [
+      "XLV",
+      0.64
+    ],
+    [
+      "XLC",
+      0.51
+    ],
+    [
+      "XLRE",
+      0.5
+    ],
+    [
+      "XLK",
+      0.41
+    ],
+    [
+      "XLY",
+      -0.02
+    ],
+    [
+      "XLP",
+      -0.06
+    ],
+    [
+      "XLF",
+      -1.24
+    ]
+  ],
+  "sectors-day": [
+    [
+      "XLV",
+      1.57
+    ],
+    [
+      "XLRE",
+      1.07
+    ],
+    [
+      "XLP",
+      1.0
+    ],
+    [
+      "XLB",
+      0.75
+    ],
+    [
+      "XLE",
+      0.13
+    ],
+    [
+      "XLF",
+      -0.27
+    ],
+    [
+      "XLU",
+      -0.54
+    ],
+    [
+      "XLC",
+      -0.55
+    ],
+    [
+      "XLY",
+      -0.68
+    ],
+    [
+      "XLI",
+      -0.96
+    ],
+    [
+      "XLK",
+      -3.76
+    ]
+  ],
+  "valuations": [
+    [
+      "Russell 2000",
+      21
+    ],
+    [
+      "Nasdaq 100",
+      19
+    ],
+    [
+      "S&P 500",
+      18
+    ],
+    [
+      "S&P 500 equipond.",
+      16
+    ],
+    [
+      "S&P MidCap 400",
+      14
+    ]
+  ],
+  "concentration": [
+    [
+      "Capitalización",
+      38
+    ],
+    [
+      "Beneficios esperados",
+      34
+    ]
+  ],
+  "bofa": [
+    [
+      "Flujos renta variable",
+      99
+    ],
+    [
+      "Gestores FMS",
+      98
+    ],
+    [
+      "Crédito",
+      54
+    ],
+    [
+      "Hedge funds",
+      49
+    ],
+    [
+      "Flujos renta fija",
+      27
+    ],
+    [
+      "Amplitud global",
+      14
+    ]
+  ],
+  "options": [
+    [
+      "Récord junio",
+      6700
+    ],
+    [
+      "Noviembre",
+      6200
+    ],
+    [
+      "Promedio citado",
+      3100
+    ],
+    [
+      "Puts noviembre",
+      1600
+    ]
+  ],
+  "inflation": {
+    "meses": [
+      "Abr",
+      "May",
+      "Jun",
+      "Jul",
+      "Ago",
+      "Sep",
+      "Oct"
+    ],
+    "CPI_MoM_pct": [
+      0.6,
+      0.5,
+      -0.4,
+      0.1,
+      0.4,
+      0.6,
+      0.4
+    ],
+    "Core_CPI_MoM_pct": [
+      0.4,
+      0.2,
+      0,
+      0.2,
+      0.3,
+      0.3,
+      0.3
+    ],
+    "fuente": "https://www.bls.gov/news.release/archives/cpi_11102026.htm",
+    "publicacion": "2026-11-10"
+  },
+  "eps": [
+    {
+      "periodo": "1T25",
+      "agregado_pct": 12,
+      "mediana_pct": 6.5,
+      "consenso": false
+    },
+    {
+      "periodo": "2T25",
+      "agregado_pct": 10,
+      "mediana_pct": 8,
+      "consenso": false
+    },
+    {
+      "periodo": "3T25",
+      "agregado_pct": 12,
+      "mediana_pct": 9.5,
+      "consenso": false
+    },
+    {
+      "periodo": "4T25",
+      "agregado_pct": 12,
+      "mediana_pct": 9.5,
+      "consenso": false
+    },
+    {
+      "periodo": "1T26",
+      "agregado_pct": 27,
+      "mediana_pct": 13,
+      "consenso": false
+    },
+    {
+      "periodo": "2T26",
+      "agregado_pct": 50,
+      "mediana_pct": 14,
+      "consenso": false
+    },
+    {
+      "periodo": "3T26*",
+      "agregado_pct": 32,
+      "mediana_pct": 14.5,
+      "consenso": true
+    },
+    {
+      "periodo": "4T26*",
+      "agregado_pct": 28,
+      "mediana_pct": 10,
+      "consenso": true
+    },
+    {
+      "periodo": "1T27*",
+      "agregado_pct": 21,
+      "mediana_pct": 9.5,
+      "consenso": true
+    },
+    {
+      "periodo": "2T27*",
+      "agregado_pct": 4,
+      "mediana_pct": 9,
+      "consenso": true
+    },
+    {
+      "periodo": "3T27*",
+      "agregado_pct": 19,
+      "mediana_pct": 9,
+      "consenso": true
+    },
+    {
+      "periodo": "4T27*",
+      "agregado_pct": 22,
+      "mediana_pct": 13.5,
+      "consenso": true
+    }
+  ],
+  "semiconductores": {
+    "actual": 10.5,
+    "media": 21.5,
+    "desv": 4.5,
+    "menos_1sigma": 17,
+    "mas_1sigma": 26,
+    "fuente": "https://www.sc.com/my/market-outlook/weekly-market-view-04-12-2026/",
+    "publicacion": "2026-12-04",
+    "universo": "Semiconductores globales; composición exacta no declarada",
+    "descuento_pct": 51.16,
+    "z_score": -2.4444
+  },
+  "pmi": [
+    [
+      "Manufactura",
+      49.4
+    ],
+    [
+      "Producción",
+      50.5
+    ],
+    [
+      "Nuevos pedidos",
+      49.4
+    ],
+    [
+      "Empleo",
+      48.3
+    ],
+    [
+      "No manufact.",
+      49.7
+    ],
+    [
+      "Compuesto",
+      50.0
+    ]
+  ],
+  "flows": [
+    {
+      "fecha": "30/11",
+      "BTC_MUSD": -423.5,
+      "ETH_MUSD": -130.7
+    },
+    {
+      "fecha": "01/12",
+      "BTC_MUSD": -314.4,
+      "ETH_MUSD": -0.5
+    },
+    {
+      "fecha": "02/12",
+      "BTC_MUSD": 190.2,
+      "ETH_MUSD": -8.2
+    },
+    {
+      "fecha": "03/12",
+      "BTC_MUSD": -715.6,
+      "ETH_MUSD": -155.3
+    },
+    {
+      "fecha": "04/12",
+      "BTC_MUSD": -535.7,
+      "ETH_MUSD": -70.0
+    }
+  ],
+  "buffett": [
+    {
+      "edad": 50,
+      "patrimonio_miles_millones_usd": 0.171,
+      "aproximado": true,
+      "procedencia": "Hito rotulado por Carson"
+    },
+    {
+      "edad": 51,
+      "patrimonio_miles_millones_usd": 0.5,
+      "aproximado": true,
+      "procedencia": "Lectura gráfica aproximada"
+    },
+    {
+      "edad": 52,
+      "patrimonio_miles_millones_usd": 0.4,
+      "aproximado": true,
+      "procedencia": "Lectura gráfica aproximada"
+    },
+    {
+      "edad": 53,
+      "patrimonio_miles_millones_usd": 0.6,
+      "aproximado": true,
+      "procedencia": "Lectura gráfica aproximada"
+    },
+    {
+      "edad": 54,
+      "patrimonio_miles_millones_usd": 0.7,
+      "aproximado": true,
+      "procedencia": "Lectura gráfica aproximada"
+    },
+    {
+      "edad": 55,
+      "patrimonio_miles_millones_usd": 1,
+      "aproximado": false,
+      "procedencia": "Hito rotulado por Carson"
+    },
+    {
+      "edad": 56,
+      "patrimonio_miles_millones_usd": 1.5,
+      "aproximado": true,
+      "procedencia": "Lectura gráfica aproximada"
+    },
+    {
+      "edad": 57,
+      "patrimonio_miles_millones_usd": 2.4,
+      "aproximado": true,
+      "procedencia": "Lectura gráfica aproximada"
+    },
+    {
+      "edad": 58,
+      "patrimonio_miles_millones_usd": 2.3,
+      "aproximado": true,
+      "procedencia": "Lectura gráfica aproximada"
+    },
+    {
+      "edad": 59,
+      "patrimonio_miles_millones_usd": 4.4,
+      "aproximado": true,
+      "procedencia": "Lectura gráfica aproximada"
+    },
+    {
+      "edad": 60,
+      "patrimonio_miles_millones_usd": 3.5,
+      "aproximado": true,
+      "procedencia": "Lectura gráfica aproximada"
+    },
+    {
+      "edad": 61,
+      "patrimonio_miles_millones_usd": 4.4,
+      "aproximado": true,
+      "procedencia": "Lectura gráfica aproximada"
+    },
+    {
+      "edad": 62,
+      "patrimonio_miles_millones_usd": 4.6,
+      "aproximado": true,
+      "procedencia": "Lectura gráfica aproximada"
+    },
+    {
+      "edad": 63,
+      "patrimonio_miles_millones_usd": 7.1,
+      "aproximado": true,
+      "procedencia": "Lectura gráfica aproximada"
+    },
+    {
+      "edad": 64,
+      "patrimonio_miles_millones_usd": 9.0,
+      "aproximado": true,
+      "procedencia": "Lectura gráfica aproximada"
+    },
+    {
+      "edad": 65,
+      "patrimonio_miles_millones_usd": 11,
+      "aproximado": false,
+      "procedencia": "Hito rotulado por Carson"
+    },
+    {
+      "edad": 66,
+      "patrimonio_miles_millones_usd": 18,
+      "aproximado": true,
+      "procedencia": "Lectura gráfica aproximada"
+    },
+    {
+      "edad": 67,
+      "patrimonio_miles_millones_usd": 26,
+      "aproximado": true,
+      "procedencia": "Lectura gráfica aproximada"
+    },
+    {
+      "edad": 68,
+      "patrimonio_miles_millones_usd": 34,
+      "aproximado": true,
+      "procedencia": "Lectura gráfica aproximada"
+    },
+    {
+      "edad": 69,
+      "patrimonio_miles_millones_usd": 33,
+      "aproximado": true,
+      "procedencia": "Lectura gráfica aproximada"
+    },
+    {
+      "edad": 70,
+      "patrimonio_miles_millones_usd": 29,
+      "aproximado": true,
+      "procedencia": "Lectura gráfica aproximada"
+    },
+    {
+      "edad": 71,
+      "patrimonio_miles_millones_usd": 34,
+      "aproximado": true,
+      "procedencia": "Lectura gráfica aproximada"
+    },
+    {
+      "edad": 72,
+      "patrimonio_miles_millones_usd": 32,
+      "aproximado": true,
+      "procedencia": "Lectura gráfica aproximada"
+    },
+    {
+      "edad": 73,
+      "patrimonio_miles_millones_usd": 39,
+      "aproximado": true,
+      "procedencia": "Lectura gráfica aproximada"
+    },
+    {
+      "edad": 74,
+      "patrimonio_miles_millones_usd": 44,
+      "aproximado": true,
+      "procedencia": "Lectura gráfica aproximada"
+    },
+    {
+      "edad": 75,
+      "patrimonio_miles_millones_usd": 43,
+      "aproximado": true,
+      "procedencia": "Lectura gráfica aproximada"
+    },
+    {
+      "edad": 76,
+      "patrimonio_miles_millones_usd": 49,
+      "aproximado": true,
+      "procedencia": "Lectura gráfica aproximada"
+    },
+    {
+      "edad": 77,
+      "patrimonio_miles_millones_usd": 62,
+      "aproximado": false,
+      "procedencia": "Hito rotulado por Carson"
+    },
+    {
+      "edad": 78,
+      "patrimonio_miles_millones_usd": 45,
+      "aproximado": true,
+      "procedencia": "Lectura gráfica aproximada"
+    },
+    {
+      "edad": 79,
+      "patrimonio_miles_millones_usd": 44,
+      "aproximado": true,
+      "procedencia": "Lectura gráfica aproximada"
+    },
+    {
+      "edad": 80,
+      "patrimonio_miles_millones_usd": 49,
+      "aproximado": true,
+      "procedencia": "Lectura gráfica aproximada"
+    },
+    {
+      "edad": 81,
+      "patrimonio_miles_millones_usd": 46,
+      "aproximado": true,
+      "procedencia": "Lectura gráfica aproximada"
+    },
+    {
+      "edad": 82,
+      "patrimonio_miles_millones_usd": 51,
+      "aproximado": true,
+      "procedencia": "Lectura gráfica aproximada"
+    },
+    {
+      "edad": 83,
+      "patrimonio_miles_millones_usd": 58,
+      "aproximado": true,
+      "procedencia": "Lectura gráfica aproximada"
+    },
+    {
+      "edad": 84,
+      "patrimonio_miles_millones_usd": 70,
+      "aproximado": true,
+      "procedencia": "Lectura gráfica aproximada"
+    },
+    {
+      "edad": 85,
+      "patrimonio_miles_millones_usd": 64,
+      "aproximado": true,
+      "procedencia": "Lectura gráfica aproximada"
+    },
+    {
+      "edad": 86,
+      "patrimonio_miles_millones_usd": 72,
+      "aproximado": true,
+      "procedencia": "Lectura gráfica aproximada"
+    },
+    {
+      "edad": 87,
+      "patrimonio_miles_millones_usd": 83,
+      "aproximado": true,
+      "procedencia": "Lectura gráfica aproximada"
+    },
+    {
+      "edad": 88,
+      "patrimonio_miles_millones_usd": 83,
+      "aproximado": true,
+      "procedencia": "Lectura gráfica aproximada"
+    },
+    {
+      "edad": 89,
+      "patrimonio_miles_millones_usd": 72,
+      "aproximado": true,
+      "procedencia": "Lectura gráfica aproximada"
+    },
+    {
+      "edad": 90,
+      "patrimonio_miles_millones_usd": 87,
+      "aproximado": true,
+      "procedencia": "Lectura gráfica aproximada"
+    },
+    {
+      "edad": 91,
+      "patrimonio_miles_millones_usd": 112,
+      "aproximado": true,
+      "procedencia": "Lectura gráfica aproximada"
+    },
+    {
+      "edad": 92,
+      "patrimonio_miles_millones_usd": 110,
+      "aproximado": true,
+      "procedencia": "Lectura gráfica aproximada"
+    },
+    {
+      "edad": 93,
+      "patrimonio_miles_millones_usd": 126,
+      "aproximado": true,
+      "procedencia": "Lectura gráfica aproximada"
+    },
+    {
+      "edad": 94,
+      "patrimonio_miles_millones_usd": 149,
+      "aproximado": true,
+      "procedencia": "Lectura gráfica aproximada"
+    },
+    {
+      "edad": 95,
+      "patrimonio_miles_millones_usd": 151,
+      "aproximado": true,
+      "procedencia": "Lectura gráfica aproximada"
+    },
+    {
+      "edad": 96,
+      "patrimonio_miles_millones_usd": 157.5,
+      "aproximado": false,
+      "procedencia": "Hito rotulado por Carson"
+    }
+  ],
+  "fedwatch": {
+    "3dic": {
+      "p_50bps_pct": 9,
+      "p_subidas_consecutivas_pct": 76,
+      "acumulado_nov2027_bps": 85
+    },
+    "4dic": {
+      "p_50bps_pct": 6,
+      "p_subidas_consecutivas_pct": 66,
+      "acumulado_nov2027_bps": 76
+    }
+  },
+  "income_consumption": {
+    "renta_real_mom_pct": 0.5,
+    "consumo_real_mom_pct": 0,
+    "tasa_ahorro_pct": 4.1,
+    "periodo": "octubre 2026"
+  },
+  "weekly_levels": {
+    "cutoff": "2026-12-04",
+    "weekStart": "2026-11-30",
+    "snapshot_commit": "7da026f4e8498a94310a2219c91380595bc3be19",
+    "provider": "Yahoo Finance · Statistical Levels",
+    "methodology": "Apertura de la semana y extensiones congeladas en la revisión del 5 de diciembre. Estimación excluye semana del 30/11. Cierre del 4/12 de frequencies.daily.recentPeriods; distancias = cierre / nivel - 1. Para cripto se excluye el mark del 5/12.",
+    "assets": {
+      "SPY": {
+        "open": 731.83,
+        "referenceClose": 728.08,
+        "editorialClose": 728.08,
+        "periods": 1766,
+        "lastCompletedWeek": "2026-11-27",
+        "levels": {
+          "WSLE": 705.38,
+          "WALE": 719.54,
+          "WAHE": 743.31,
+          "WSHE": 754.42
+        },
+        "distances_pct": {
+          "WSLE": 3.21812356,
+          "WALE": 1.18686939,
+          "WAHE": -2.04894324,
+          "WSHE": -3.49142388
+        },
+        "source": "https://github.com/luiguiHerrera/Luiguiherrera-web/blob/7da026f4e8498a94310a2219c91380595bc3be19/lib/statistical-levels/generated/assets/SPY.json",
+        "source_blob_sha": "e191bc62c6fd174f7eac4212853c751ed1d7e502"
+      },
+      "GLD": {
+        "open": 331.26,
+        "referenceClose": 346.91,
+        "editorialClose": 346.91,
+        "periods": 1150,
+        "lastCompletedWeek": "2026-11-27",
+        "levels": {
+          "WSLE": 319.89,
+          "WALE": 325.88,
+          "WAHE": 336.6,
+          "WSHE": 341.64
+        },
+        "distances_pct": {
+          "WSLE": 8.44665354,
+          "WALE": 6.45329569,
+          "WAHE": 3.06298277,
+          "WSHE": 1.54255942
+        },
+        "source": "https://github.com/luiguiHerrera/Luiguiherrera-web/blob/7da026f4e8498a94310a2219c91380595bc3be19/lib/statistical-levels/generated/assets/GLD.json",
+        "source_blob_sha": "b7c3ec7a98f7352358be8f909bdb573ed555fdba"
+      },
+      "FXI": {
+        "open": 31.98,
+        "referenceClose": 31.06,
+        "editorialClose": 31.06,
+        "periods": 1156,
+        "lastCompletedWeek": "2026-11-27",
+        "levels": {
+          "WSLE": 30.22,
+          "WALE": 31.15,
+          "WAHE": 32.75,
+          "WSHE": 33.57
+        },
+        "distances_pct": {
+          "WSLE": 2.77961615,
+          "WALE": -0.28892456,
+          "WAHE": -5.16030534,
+          "WSHE": -7.47691391
+        },
+        "source": "https://github.com/luiguiHerrera/Luiguiherrera-web/blob/7da026f4e8498a94310a2219c91380595bc3be19/lib/statistical-levels/generated/assets/FXI.json",
+        "source_blob_sha": "398bd69ab7d6b77cf870b6df00019f3de5d857f0"
+      },
+      "EWJ": {
+        "open": 89.95,
+        "referenceClose": 90.76,
+        "editorialClose": 90.76,
+        "periods": 1602,
+        "lastCompletedWeek": "2026-11-27",
+        "levels": {
+          "WSLE": 86.45,
+          "WALE": 88.25,
+          "WAHE": 91.57,
+          "WSHE": 93.24
+        },
+        "distances_pct": {
+          "WSLE": 4.98554078,
+          "WALE": 2.84419263,
+          "WAHE": -0.88456918,
+          "WSHE": -2.65980266
+        },
+        "source": "https://github.com/luiguiHerrera/Luiguiherrera-web/blob/7da026f4e8498a94310a2219c91380595bc3be19/lib/statistical-levels/generated/assets/EWJ.json",
+        "source_blob_sha": "1a00a880edf7fc2439317dc028f040233db402f2"
+      },
+      "BTC": {
+        "open": 59959.48,
+        "referenceClose": 45358.29,
+        "editorialClose": 45306.8,
+        "periods": 637,
+        "lastCompletedWeek": "2026-11-29",
+        "levels": {
+          "WSLE": 50217.72,
+          "WALE": 55861.36,
+          "WAHE": 64157.36,
+          "WSHE": 68763.63
+        },
+        "distances_pct": {
+          "WSLE": -9.67672367,
+          "WALE": -18.8020306,
+          "WAHE": -29.30150181,
+          "WSHE": -34.03738284
+        },
+        "source": "https://github.com/luiguiHerrera/Luiguiherrera-web/blob/7da026f4e8498a94310a2219c91380595bc3be19/lib/statistical-levels/generated/assets/BTCUSD.json",
+        "source_blob_sha": "ec57f9535a07e258ef30ba5fb6ec32d1a231e521"
+      },
+      "ETH": {
+        "open": 1654.65,
+        "referenceClose": 1412.35,
+        "editorialClose": 1413.75,
+        "periods": 473,
+        "lastCompletedWeek": "2026-11-29",
+        "levels": {
+          "WSLE": 1279.21,
+          "WALE": 1491.74,
+          "WAHE": 1796.42,
+          "WSHE": 1947.69
+        },
+        "distances_pct": {
+          "WSLE": 10.40798618,
+          "WALE": -5.321973,
+          "WAHE": -21.37974416,
+          "WSHE": -27.48589355
+        },
+        "source": "https://github.com/luiguiHerrera/Luiguiherrera-web/blob/7da026f4e8498a94310a2219c91380595bc3be19/lib/statistical-levels/generated/assets/ETHUSD.json",
+        "source_blob_sha": "4bc76f851e097f82951939f6ce21f8f80f2026bb"
+      }
+    }
+  },
+  "pce_yoy": {
+    "publication": "2026-11-25",
+    "source": "https://www.dallasfed.org/research/pce",
+    "months": [
+      {
+        "month": "Agosto",
+        "PCE": 3.5,
+        "core_PCE": 3.0,
+        "trimmed_mean_PCE": 2.2,
+        "gap_pp": 0.8
+      },
+      {
+        "month": "Septiembre",
+        "PCE": 3.7,
+        "core_PCE": 3.1,
+        "trimmed_mean_PCE": 2.3,
+        "gap_pp": 0.8
+      },
+      {
+        "month": "Octubre",
+        "PCE": 3.8,
+        "core_PCE": 3.3,
+        "trimmed_mean_PCE": 2.4,
+        "gap_pp": 0.9
+      }
+    ]
+  },
+  "cpi_components_oct": {
+    "publication": "2026-11-10",
+    "source": "https://www.bls.gov/news.release/archives/cpi_11102026.htm",
+    "monthly_pct": [
+      {
+        "category": "Combustible de calefacción",
+        "value": 2.0
+      },
+      {
+        "category": "Gasolina",
+        "value": 1.0
+      },
+      {
+        "category": "Electricidad",
+        "value": 0.9
+      },
+      {
+        "category": "Servicios hospitalarios",
+        "value": 0.8
+      },
+      {
+        "category": "Restaurantes (comida fuera del hogar)",
+        "value": 0.5
+      },
+      {
+        "category": "Vivienda",
+        "value": 0.3
+      },
+      {
+        "category": "Vehículos nuevos",
+        "value": 0.2
+      },
+      {
+        "category": "Vehículos usados",
+        "value": -1.2
+      }
+    ],
+    "gasoline_yoy_pct": 37.4,
+    "used_cars_yoy_pct": -3.3
+  },
+  "technology_history": [
+    {
+      "company": "Nortel Networks",
+      "capitalization_musd": 250000,
+      "date": "2000",
+      "lower_bound": true,
+      "outcome": "Protección frente a acreedores en 2009",
+      "sources": "Miller y Shakra (2015) · SEC, 2009",
+      "links": [
+        "https://www.tgf.ca/docs/default-source/publications/nortel_the_long_and_winding_road.pdf#page=3",
+        "https://www.sec.gov/Archives/edgar/data/1119664/000119312509006043/dex991.htm"
+      ]
+    },
+    {
+      "company": "WorldCom",
+      "capitalization_musd": 186000,
+      "date": "Abr. 1999",
+      "lower_bound": false,
+      "outcome": "Chapter 11 en julio de 2002",
+      "sources": "Fortune (2010) · SEC",
+      "links": [
+        "https://app.fortunechina.com/mobile/article/30769.htm",
+        "https://www.sec.gov/Archives/edgar/data/723527/000119312505100946/d10q.htm"
+      ]
+    },
+    {
+      "company": "Global Crossing",
+      "capitalization_musd": 47000,
+      "date": "1999",
+      "lower_bound": false,
+      "outcome": "Chapter 11 en enero de 2002",
+      "sources": "The Washington Post (2002)",
+      "links": [
+        "https://www.washingtonpost.com/archive/business/2002/01/29/global-crossing-files-for-bankruptcy/fffcad1b-f522-479a-a9d4-659e74165b05/"
+      ]
+    },
+    {
+      "company": "Lucent Technologies",
+      "capitalization_musd": 264500,
+      "date": "Dic. 1999",
+      "lower_bound": false,
+      "outcome": "Fusión con Alcatel en 2006; capitalización final de 11.420 M USD",
+      "sources": "CompaniesMarketCap · SEC, 2006",
+      "links": [
+        "https://companiesmarketcap.com/lucent-technologies/marketcap/",
+        "https://www.sec.gov/Archives/edgar/data/886125/000095012306009919/y20140a1fv4za.htm"
+      ]
+    },
+    {
+      "company": "America Online (AOL)",
+      "capitalization_musd": 222000,
+      "date": "Dic. 1999",
+      "lower_bound": false,
+      "outcome": "Fusión con Time Warner; fuerte pérdida de valor y posterior separación",
+      "sources": "Fortune (2010)",
+      "links": [
+        "https://app.fortunechina.com/mobile/article/30769.htm"
+      ]
+    }
+  ],
+  "factset_sensitivity": {
+    "source": "https://insight.factset.com/are-industry-analysts-overestimating-sp-500-eps-for-2027",
+    "publication": "2026-12-04",
+    "consensus_eps": 427.7,
+    "mean_overestimate_pct": 5.9,
+    "author_haircut_eps": 402.47,
+    "factset_scenario_eps": 402.64,
+    "factset_excluding_outliers_eps": 425.3
+  }
+,
+"flujos_entre_informes": {"corte_anterior": "2026-11-13", "corte": "2026-12-04", "unidad": "USD", "fuentes": {"SPY": "https://etfiq.com/funds/spy", "GLD": "https://etfiq.com/funds/gld", "FXI": "https://etfiq.com/funds/fxi", "EWJ": "https://etfiq.com/funds/ewj", "BTC": "https://farside.co.uk/bitcoin-etf-flow-all-data/", "ETH": "https://farside.co.uk/ethereum-etf-flow-all-data/"}, "sesiones": [{"fecha": "2026-11-16", "SPY": 2601519672, "GLD": 213915164, "FXI": 0, "EWJ": 122967148, "BTC": 7900000, "ETH": -8400000}, {"fecha": "2026-11-17", "SPY": 6731479482, "GLD": 319822953, "FXI": 0, "EWJ": 53736597, "BTC": -239900000, "ETH": -29100000}, {"fecha": "2026-11-18", "SPY": 1354486872, "GLD": -565613304, "FXI": 0, "EWJ": 0, "BTC": -306500000, "ETH": -39800000}, {"fecha": "2026-11-19", "SPY": -11652040491, "GLD": -723354643, "FXI": -4874752, "EWJ": 119031518, "BTC": -582300000, "ETH": -131200000}, {"fecha": "2026-11-20", "SPY": -1539201250, "GLD": -441847067, "FXI": 0, "EWJ": -117132122, "BTC": -669200000, "ETH": -97300000}, {"fecha": "2026-11-23", "SPY": 9756524531, "GLD": -359783532, "FXI": 0, "EWJ": 0, "BTC": -569700000, "ETH": -84900000}, {"fecha": "2026-11-24", "SPY": 1985662762, "GLD": -470432782, "FXI": -4758632, "EWJ": 0, "BTC": -231400000, "ETH": -64100000}, {"fecha": "2026-11-25", "SPY": -4814040718, "GLD": 66396560, "FXI": 0, "EWJ": 0, "BTC": -453000000, "ETH": -68500000}, {"fecha": "2026-11-27", "SPY": 1505080565, "GLD": 0, "FXI": 0, "EWJ": 0, "BTC": -389000000, "ETH": -69400000}, {"fecha": "2026-11-30", "SPY": 1856757915, "GLD": 532768280, "FXI": 0, "EWJ": -53350928, "BTC": -423500000, "ETH": -130700000}, {"fecha": "2026-12-01", "SPY": -5899578239, "GLD": -100404894, "FXI": 0, "EWJ": 0, "BTC": -314400000, "ETH": -500000}, {"fecha": "2026-12-02", "SPY": 5319795168, "GLD": -199625375, "FXI": 0, "EWJ": 0, "BTC": 190200000, "ETH": -8200000}, {"fecha": "2026-12-03", "SPY": 775601334, "GLD": 334955182, "FXI": 0, "EWJ": 0, "BTC": -715600000, "ETH": -155300000}, {"fecha": "2026-12-04", "SPY": -4952561000, "GLD": 206953454, "FXI": 0, "EWJ": -220824583, "BTC": -535700000, "ETH": -70000000}], "semanas": [{"desde": "2026-11-16", "hasta": "2026-11-20", "SPY": -2503755715, "GLD": -1197076897, "FXI": -4874752, "EWJ": 178603141, "BTC": -1790000000, "ETH": -305800000}, {"desde": "2026-11-23", "hasta": "2026-11-27", "SPY": 8433227140, "GLD": -763819754, "FXI": -4758632, "EWJ": 0, "BTC": -1643100000, "ETH": -286900000}, {"desde": "2026-11-30", "hasta": "2026-12-04", "SPY": -2899984822, "GLD": 774646647, "FXI": 0, "EWJ": -274175511, "BTC": -1799000000, "ETH": -364700000}], "total": {"SPY": 3029486603, "GLD": -1186250004, "FXI": -9633384, "EWJ": -95572370, "BTC": -5232100000, "ETH": -957400000}},
+"stockpicking_seguimiento": {"semana": {"desde_cierre": "2026-11-27", "hasta_cierre": "2026-12-04", "media_pct": 2.94, "empresas_en_positivo_pct": 62.07}, "entre_informes": {"desde_cierre": "2026-11-13", "hasta_cierre": "2026-12-04", "media_pct": -4.17, "empresas_en_negativo_pct": 72.41}, "universo": 29, "seleccion_grafico": [{"ticker": "NET", "empresa": "Cloudflare", "variacion_semanal_pct": 29.39}, {"ticker": "PANW", "empresa": "Palo Alto Networks", "variacion_semanal_pct": 27.22}, {"ticker": "HYMC", "empresa": "Hycroft Mining", "variacion_semanal_pct": 12.81}, {"ticker": "ANET", "empresa": "Arista Networks", "variacion_semanal_pct": 12.2}, {"ticker": "CELH", "empresa": "Celsius Holdings", "variacion_semanal_pct": 12.02}, {"ticker": "VRT", "empresa": "Vertiv", "variacion_semanal_pct": 7.18}, {"ticker": "IBKR", "empresa": "Interactive Brokers", "variacion_semanal_pct": -4.08}, {"ticker": "NFLX", "empresa": "Netflix", "variacion_semanal_pct": -4.84}, {"ticker": "NU", "empresa": "Nu Holdings", "variacion_semanal_pct": -7.13}, {"ticker": "NVDA", "empresa": "Nvidia", "variacion_semanal_pct": -7.76}, {"ticker": "COIN", "empresa": "Coinbase", "variacion_semanal_pct": -14.69}]}}

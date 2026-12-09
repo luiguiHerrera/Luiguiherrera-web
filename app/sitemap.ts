@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { tomDecayEditorial } from "@/lib/research/tom-decay/editorial";
 import englishArchive from "@/lib/reports/english-archive-catalogue.json";
 import { absoluteUrl, indexableRoutePaths, languageAlternates } from "@/lib/seo/site";
+import { decemberEnglishEdition, firstDecember2026Report } from "@/lib/reports/first-december-2026";
 import { marketReports, reportHref } from "@/lib/reports/market-reports";
 
 const highPriority = new Set(["/dashboard", "/analisisyperpectivas", "/en/weekly-report", "/simuladordedecisiones", "/metodologia", "/analisiscuantitativo", "/fragilidad-de-portafolio"]);
@@ -35,7 +36,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: report.status === "actual" ? 0.85 : 0.65,
   }));
 
-  const englishReportRoutes = englishArchive.map(report => ({
+  const englishEditions = firstDecember2026Report.publishedAt
+    ? [...englishArchive, { href: decemberEnglishEdition.href, modifiedAt: firstDecember2026Report.modifiedAt }]
+    : englishArchive;
+  const englishReportRoutes = englishEditions.map(report => ({
     url: absoluteUrl(report.href),
     lastModified: new Date(report.modifiedAt),
     changeFrequency: "monthly" as const,

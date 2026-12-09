@@ -11,6 +11,7 @@ const archivedSpanishPaths: Readonly<Record<string, string>> = {
 };
 
 export const reportLanguagePairs = [
+  { es: "/informes/primer-informe-diciembre-2026", en: "/en/reports/first-december-2026" },
   ...Object.entries(archivedSpanishPaths).map(([en, es]) => ({ es, en })),
   { es: "/informes/segundo-informe-noviembre-2026", en: "/en/weekly-report" },
 ];

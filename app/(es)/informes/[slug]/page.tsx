@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { JsonLd } from "@/components/seo/JsonLd";
+import { DecemberReportEdition } from "@/components/reports/DecemberReportEdition";
 import { MarketReportContent } from "@/components/reports/MarketReportContent";
 import {
   getAdjacentReports,
@@ -58,9 +59,13 @@ export default async function MarketReportPage({ params }: ReportPageProps) {
   const automaticReadings = getHistoricalAutomaticReadings(report.id);
   const pathname = reportHref(report);
   const canonical = absoluteUrl(pathname);
+  const isDecemberEdition = report.id === "primer-informe-diciembre-2026";
+  const pageStyle = report.id === "segundo-informe-noviembre-2026"
+    ? premiumStyles.page
+    : "mx-auto w-full max-w-7xl overflow-x-hidden px-4 py-8 md:px-5 md:py-14";
 
   return (
-    <div className={report.id === "segundo-informe-noviembre-2026" ? premiumStyles.page : "mx-auto w-full max-w-7xl overflow-x-hidden px-4 py-8 md:px-5 md:py-14"}>
+    <div className={isDecemberEdition ? undefined : pageStyle}>
       <JsonLd
         data={[
           buildWebPageJsonLd({
@@ -92,12 +97,16 @@ export default async function MarketReportPage({ params }: ReportPageProps) {
           }),
         ]}
       />
-      <MarketReportContent
-        automaticReadings={automaticReadings}
-        nextReport={nextReport}
-        previousReport={previousReport}
-        report={report}
-      />
+      {isDecemberEdition ? (
+        <DecemberReportEdition language="es" />
+      ) : (
+        <MarketReportContent
+          automaticReadings={automaticReadings}
+          nextReport={nextReport}
+          previousReport={previousReport}
+          report={report}
+        />
+      )}
     </div>
   );
 }

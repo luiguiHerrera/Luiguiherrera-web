@@ -55,7 +55,7 @@ function dateTimeParts(value: Date, timeZone: string) {
 
 for (const report of marketReports) {
   if (report.publishedAt === null) {
-    assert.equal(report.id, "primer-informe-noviembre-2026", "Only the authorized November candidate may await publication.");
+    assert.ok(["primer-informe-noviembre-2026", "primer-informe-diciembre-2026"].includes(report.id), "Unexpected pending edition.");
     assert.equal(report.publishedLabel, "Pendiente de publicación");
   } else assertIsoDate(report.publishedAt, `${report.id}.publishedAt`);
   assertIsoDate(report.modifiedAt, `${report.id}.modifiedAt`);
