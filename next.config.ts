@@ -74,6 +74,7 @@ const nextConfig: NextConfig = {
         source: source === "/" ? source : source + "($)",
         headers: [{ key: "Link", value: canonicalLinkHeader(source) }],
       })),
+      { source: "/reports/primer-informe-diciembre-2026-chart-data.json", headers: [{ key: "X-Robots-Tag", value: "noindex, follow" }] },
       ...["html", "pdf"].map((extension) => ({
         source: `/reports/segundo-informe-noviembre-2026.${extension}`,
         headers: [{ key: "Link", value: '<https://www.luiguiherrera.com/informes/segundo-informe-noviembre-2026>; rel="canonical"' }],

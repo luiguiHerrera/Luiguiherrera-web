@@ -12,6 +12,7 @@ import {
   reportHref,
   reportMetadataTitle,
 } from "../lib/reports/market-reports.ts";
+import { decemberEnglishEdition } from "../lib/reports/first-december-2026.ts";
 import archive from "../lib/reports/english-archive-catalogue.json" with { type: "json" };
 import { bilingualRoutePairs } from "../lib/i18n/language-pairs.ts";
 import { translatePathname } from "../lib/i18n/routes.ts";
@@ -79,6 +80,7 @@ const pathnames = [
   ...staticPathnames,
   ...reportPathnames,
   ...archive.map(report => report.href),
+  decemberEnglishEdition.href,
 ];
 const duplicates = pathnames.filter((pathname, index) => pathnames.indexOf(pathname) !== index);
 
@@ -127,7 +129,7 @@ if (unexpectedRoutes.length) {
   errors.push(`Unexpected indexable route definitions: ${unexpectedRoutes.join(", ")}`);
 }
 
-const expectedPairCount = 20 + trendCatalog.length + 1 + archive.length + 1;
+const expectedPairCount = 20 + trendCatalog.length + 1 + archive.length + 2;
 if (bilingualRoutePairs.length !== expectedPairCount) errors.push("Incorrect number of bilingual pairs");
 for (const report of archive) {
   if (translatePathname(report.spanishHref, "en") !== report.href) errors.push("Archive pair mismatch: " + report.href);
@@ -193,7 +195,9 @@ type ExpectedReportHeaders = {
   robots?: string;
 };
 
-const expectedReportHeaders = new Map<string, ExpectedReportHeaders>();
+const expectedReportHeaders = new Map<string, ExpectedReportHeaders>([
+  ["/reports/primer-informe-diciembre-2026-chart-data.json", { robots: "noindex, follow" }],
+]);
 for (const report of marketReports) {
   const canonicalUrl = absoluteUrl(reportHref(report));
   const canonicalHeader = `<${canonicalUrl}>; rel="canonical"`;
