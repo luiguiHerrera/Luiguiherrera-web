@@ -26,6 +26,8 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // unzipper loads its optional AWS client only when opening an archive from S3.
+  serverExternalPackages: ["unzipper"],
   async redirects() {
     return [
       { source: "/informes", destination: "/analisisyperpectivas", permanent: true },

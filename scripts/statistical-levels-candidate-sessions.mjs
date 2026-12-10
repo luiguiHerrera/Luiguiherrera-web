@@ -8,6 +8,9 @@ import { pathToFileURL } from 'node:url';
 import { statisticalAssetUniverse } from '../lib/statistical-levels/asset-universe.ts';
 import { evaluateFreshness } from '../lib/statistical-levels/operational-freshness.ts';
 
+import { completedDailyRows } from '../lib/statistical-levels/baseline-policy.mjs';
+import { createEngine, projectRoot } from './statistical-levels-offline.mjs';
+
 const read = file => JSON.parse(fs.readFileSync(file, 'utf8'));
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const universe = statisticalAssetUniverse.map(asset => asset.ticker);
@@ -62,9 +65,61 @@ export function verifyPreparedSessions(directory) {
   return verifyCompletedSessions(cutoff, manifest.summaries, manifestBindings[0].INPUTS);
 }
 
+// The newest date alone does not establish that a missed 24/7 spot session was recovered.
+export function checkSpotDates(ticker, previous, through, dates) {
+  function utcDay(value) {
+    const time = Date.parse(value + 'T00:00:00Z');
+    if (!Number.isFinite(time) || new Date(time).toISOString().slice(0, 10) !== value) {
+      throw new Error('OPERATIONAL_SPOT_DATE_INVALID ' + ticker);
+    }
+    return time;
+  }
+  const start = utcDay(previous), end = utcDay(through);
+  if (end < start) throw new Error('OPERATIONAL_SPOT_REGRESSION ' + ticker);
+  const observed = new Set(dates);
+  for (let time = start; time <= end; time += 86400000) {
+    const session = new Date(time).toISOString().slice(0, 10);
+    if (!observed.has(session)) throw new Error('OPERATIONAL_SPOT_SESSION_MISSING ' + ticker + ' ' + session);
+  }
+  return (end - start) / 86400000;
+}
+
+export function verifySpotRecovery(directory, root = projectRoot) {
+  const prior = path.join(root, 'lib/statistical-levels/generated');
+  function publishedInputs(output) {
+    const sidecar = read(output + '-provenance.json');
+    const entry = sidecar.snapshots.filter(item => item.FILE === 'manifest.json');
+    const manifest = fs.readFileSync(path.join(output, 'manifest.json'));
+    if (entry.length !== 1 || digest(manifest) !== entry[0].SNAPSHOT_SHA256) throw new Error('OPERATIONAL_MANIFEST_BINDING_INVALID');
+    return byTicker(entry[0].INPUTS, 'ASSET');
+  }
+  const before = publishedInputs(prior), candidate = publishedInputs(path.join(directory, 'candidate'));
+  const source = fs.readFileSync(path.join(root, 'scripts/build-statistical-levels.mjs'), 'utf8');
+  const results = [];
+  for (const ticker of ['BTCUSD','ETHUSD']) {
+    const binding = candidate.get(ticker), cutoff = binding.SNAPSHOT_CUTOFF;
+    const bytes = fs.readFileSync(path.join(directory, 'archived-input/raw', ticker + '.json'));
+    if (digest(bytes) !== binding.RAW_SHA256) throw new Error('OPERATIONAL_SPOT_RAW_BINDING_INVALID ' + ticker);
+    const meta = JSON.parse(bytes).chart.result[0].meta;
+    const {engine} = createEngine(source, cutoff);
+    const symbol = engine.universe.find(asset => asset.ticker === ticker).yahooSymbol;
+    if (meta.symbol !== symbol || meta.exchangeTimezoneName !== 'UTC') throw new Error('OPERATIONAL_SPOT_IDENTITY_INVALID ' + ticker);
+    const parsed = engine.parseYahooChart(bytes.toString()).rows;
+    const rows = completedDailyRows(parsed, meta, cutoff);
+    const through = binding.LAST_COMPLETED_OBSERVATION.daily;
+    if (rows.length !== binding.COMPLETED_DAILY_ROW_COUNT || rows.at(-1)?.date !== through) throw new Error('OPERATIONAL_SPOT_ROWS_INVALID ' + ticker);
+    const previous = before.get(ticker).LAST_COMPLETED_OBSERVATION.daily;
+    const recovered = checkSpotDates(ticker, previous, through, rows.map(row => row.date));
+    results.push({ticker, previous, through, recovered});
+  }
+  return results;
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
-    console.log(JSON.stringify(verifyPreparedSessions(path.join(process.env.RUNNER_TEMP, 'statistical-levels-authority'))));
+    const directory = path.join(process.env.RUNNER_TEMP, 'statistical-levels-authority');
+    const sessions = verifyPreparedSessions(directory);
+    console.log(JSON.stringify({...sessions, spotRecovery: verifySpotRecovery(directory)}));
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;

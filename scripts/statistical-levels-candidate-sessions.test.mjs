@@ -131,3 +131,48 @@ test('both delivery slots share admission, session checks and serial publication
   for (const command of commands.slice(2)) assert.ok(workflow.includes(preparedOnly + command));
   assert.ok(workflow.includes("if: steps.prepare.outputs.mode == 'PREPARED' || steps.prepare.outputs.mode == 'NOOP'\n        run: node " + commands[1]));
 });
+
+test('recovery requires the December 9 close in both byte-bound spot histories even after December 10 closes', async t => {
+  const {verifySpotRecovery} = await import('./statistical-levels-candidate-sessions.mjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'spot-reconciliation-'));
+  t.after(() => fs.rmSync(root, {recursive:true, force:true}));
+  const directory = path.join(root, 'prepared');
+  const prior = path.join(root, 'lib/statistical-levels/generated');
+  const output = path.join(directory, 'candidate');
+  function write(file, value) {
+    fs.mkdirSync(path.dirname(file), {recursive:true});
+    const bytes = Buffer.isBuffer(value) ? value : Buffer.from(JSON.stringify(value));
+    fs.writeFileSync(file,bytes);
+    return createHash('sha256').update(bytes).digest('hex');
+  }
+  write(path.join(root,'scripts/build-statistical-levels.mjs'),fs.readFileSync(new URL('./build-statistical-levels.mjs',import.meta.url)));
+  const cutoff = '2026-12-11T13:00:00.000Z';
+  const days = ['2026-12-08','2026-12-09','2026-12-10'];
+  function publication(base, latest, missing = '') {
+    const raw = statisticalAssetUniverse.map(({ticker}) => {
+      const row = {ASSET:ticker,SNAPSHOT_CUTOFF:cutoff,LAST_COMPLETED_OBSERVATION:{daily:latest}};
+      if (base === output && ['BTCUSD','ETHUSD'].includes(ticker)) {
+        const dates = days.filter(date => ticker !== missing || date !== '2026-12-09');
+        const closes = dates.map((_,i) => 100 + i);
+        const symbol = ticker === 'BTCUSD' ? 'BTC-USD' : 'ETH-USD';
+        const chart = {chart:{result:[{meta:{symbol,exchangeTimezoneName:'UTC',dataGranularity:'1d'},
+          timestamp: dates.map(date => Date.parse(date+'T00:00:00Z') / 1000),
+          indicators:{quote:[{close:closes}],adjclose:[{adjclose:closes}]}}]}};
+        row.RAW_SHA256 = write(path.join(directory,'archived-input/raw',ticker+'.json'),chart);
+        row.COMPLETED_DAILY_ROW_COUNT = dates.length;
+      }
+      return row;
+    });
+    const sha = write(path.join(base,'manifest.json'), {cutoff:latest});
+    write(base+'-provenance.json',{snapshots:[{FILE:'manifest.json',INPUTS:raw,SNAPSHOT_SHA256:sha}]});
+  }
+  publication(prior, days[0]);
+  for (const ticker of ['BTCUSD','ETHUSD']) {
+    publication(output, days[2], ticker);
+    assert.throws(() => verifySpotRecovery(directory,root),new RegExp('OPERATIONAL_SPOT_SESSION_MISSING '+ticker+' 2026-12-09'));
+  }
+  publication(output, days[2]);
+  assert.deepEqual(verifySpotRecovery(directory,root).map(row => row.recovered), [2,2]);
+  fs.appendFileSync(path.join(directory,'archived-input/raw/ETHUSD.json'),' ');
+  assert.throws(() => verifySpotRecovery(directory,root),/RAW_BINDING_INVALID ETHUSD/);
+});

@@ -242,6 +242,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       phase = 'AWS_IDENTITY';
       await store.identity();
       const now = new Date().toISOString();
+      // A runner can cross midnight after the workflow checked its delivery slot.
+      if (process.env.GITHUB_EVENT_NAME === 'schedule') {
+        requireValue(process.env.STAT_LEVELS_DELIVERY_DAY === now.slice(0, 10), 'SCHEDULED_SELECTION_DAY_CHANGED');
+      }
       phase = 'DAILY_ADMISSION';
       const gate = await admitDaily({ store, state,
         context: { day: now.slice(0, 10), now, runId: newRunId(), gitSha: process.env.GITHUB_SHA,

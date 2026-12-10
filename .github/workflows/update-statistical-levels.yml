@@ -8,6 +8,7 @@ on:
     - cron: "17 12 * * 2-6"
 
 permissions:
+  actions: read
   contents: write
   id-token: write
 
@@ -38,16 +39,32 @@ jobs:
         with:
           ref: ${{ github.sha }}
 
+      - name: Check UTC delivery slot before installation and storage credentials
+        id: slot
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SLOT_CRON: ${{ github.event.schedule }}
+        run: |
+          set -euo pipefail
+          created_at=''
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            created_at=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .created_at)
+          fi
+          node scripts/statistical-levels-delivery-slot.mjs "$created_at"
+
       - name: Setup Node
+        if: steps.slot.outputs.eligible == 'true'
         uses: actions/setup-node@v6
         with:
           node-version: "22"
           cache: npm
 
       - name: Install locked dependencies before credentials exist
+        if: steps.slot.outputs.eligible == 'true'
         run: npm ci
 
       - name: Assume dedicated storage role through GitHub OIDC
+        if: steps.slot.outputs.eligible == 'true'
         # Official release v6.2.4; provenance in docs/statistical-levels-hosted-authority.md.
         uses: aws-actions/configure-aws-credentials@cbe3b392738ccf3f987d68400dafcf4b0624a56c
         with:
@@ -64,7 +81,10 @@ jobs:
           action-timeout-s: 120
 
       - name: Archive, verify, seal, reread and generate a validated candidate
+        if: steps.slot.outputs.eligible == 'true'
         id: prepare
+        env:
+          STAT_LEVELS_DELIVERY_DAY: ${{ steps.slot.outputs.day }}
         run: node scripts/statistical-levels-hosted.mjs prepare
 
       - name: Inspect completed spot sessions in the already verified local input

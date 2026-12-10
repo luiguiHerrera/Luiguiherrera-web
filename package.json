@@ -44,6 +44,10 @@
     "braces": "$braces",
     "@vercel/cli-config": {
       "zod": "4.6.7"
-    }
+    },
+    "exceljs": {
+      "unzipper": "0.12.4"
+    },
+    "cross-spawn": "7.1.1"
   }
 }
