@@ -11,7 +11,7 @@ import {
 import { td3Editorial } from "../lib/research/td3-editorial.ts";
 import { td3PaperContent } from "../lib/research/td3-paper.ts";
 import { tomDecayEditorial } from "../lib/research/tom-decay/editorial.ts";
-import { tomDecayContent } from "../lib/research/tom-decay/content.ts";
+import { tomDecayReferences } from "../lib/research/tom-decay/references.ts";
 import { tomDecayData, adjacentTest, regime } from "../lib/research/tom-decay/dataset.ts";
 
 const root = process.cwd();
@@ -55,7 +55,7 @@ function dateTimeParts(value: Date, timeZone: string) {
 
 for (const report of marketReports) {
   if (report.publishedAt === null) {
-    assert.equal(report.id, "primer-informe-noviembre-2026", "Only the authorized November candidate may await publication.");
+    assert.ok(["primer-informe-noviembre-2026", "primer-informe-diciembre-2026"].includes(report.id), "Unexpected pending edition.");
     assert.equal(report.publishedLabel, "Pendiente de publicación");
   } else assertIsoDate(report.publishedAt, `${report.id}.publishedAt`);
   assertIsoDate(report.modifiedAt, `${report.id}.modifiedAt`);
@@ -458,8 +458,12 @@ for (const liveSource of ["buildWeeklyReportData", "getDashboardData", "fetch(",
   );
 }
 const dashboardRoute = read("app/(es)/dashboard/page.tsx");
-assert(dashboardRoute.includes("getDashboardData"), "El dashboard debe seguir resolviendo datos vivos.");
-assert(dashboardRoute.includes("buildWeeklyReportData"), "El dashboard debe seguir resolviendo datos vivos.");
+assert(dashboardRoute.includes("getDashboardData()"), "El dashboard debe consultar la captura de mercado vigente.");
+assert(dashboardRoute.includes("getDashboardBreadthInput(dashboard)"), "La amplitud debe partir de la captura de mercado del dashboard.");
+for (const [locale, route] of [["es", dashboardRoute], ["en", read("app/en/dashboard/page.tsx")]]) {
+  assert(route.includes("getOfrFsiData()") && route.includes("getPriceParticipationData()"), `Dashboard ${locale}: faltan las lecturas vigentes de OFR o precios.`);
+  assert(route.includes(`<DashboardContent locale="${locale}"`), `Dashboard ${locale}: falta la vista compartida de mercado.`);
+}
 assert(
   !dashboardRoute.includes("historical-automatic-readings") && !dashboardRoute.includes("2026-08-14"),
   "El dashboard no puede consumir el snapshot del informe ni quedar fijado al 14 de agosto.",
@@ -726,8 +730,8 @@ assert(weeklyPage.includes("EnglishNovemberReportEdition"), "La ruta inglesa deb
 assert(weeklyPage.includes("secondNovember2026EnglishReport"), "La ruta inglesa debe usar el informe versionado de noviembre.");
 assert(!weeklyPage.includes("buildWeeklyReportData"), "La edición publicada no debe regenerarse con datos actuales.");
 assert(!weeklyPage.includes("export const revalidate"), "La edición histórica no debe convertirse en un informe vivo.");
-assert(!weeklyPage.includes("datePublished"));
-assert(!weeklyPage.includes("dateModified"));
+assert.match(weeklyPage, /datePublished: report\.publishedAt \?\? undefined/);
+assert.match(weeklyPage, /dateModified: report\.modifiedAt \?\? undefined/);
 assert(weeklyBuilder.includes("dataThrough"));
 assert(weeklyComponent.includes('generationDate: "Generated"'));
 assert(weeklyComponent.includes('dataDate: "Data through"'));
@@ -759,34 +763,47 @@ const tomProhibited = [
 
 for (const locale of ["es", "en"] as const) {
   const editorial = tomDecayEditorial[locale];
-  const content = tomDecayContent[locale];
+  const html = read(`lib/research/tom-decay/edition/${locale}.html`);
   assertIsoDate(editorial.publishedAt, `tomDecay.${locale}.publishedAt`);
   assertIsoDate(editorial.modifiedAt, `tomDecay.${locale}.modifiedAt`);
-  assert(editorial.modifiedAt >= editorial.publishedAt);
-  assert.equal(editorial.headline, content.documentTitle);
-  assert.equal(editorial.pathname, content.pathname);
-
-  const copy = JSON.stringify(content);
-  for (const pattern of tomProhibited) {
-    assert(!pattern.test(copy), `TOM decay ${locale} copy matches prohibited claim ${pattern}`);
+  assert.equal(editorial.publishedAt, "2026-08-18");
+  assert.equal(editorial.modifiedAt, "2026-12-02");
+  for (const date of [editorial.publishedAt, editorial.modifiedAt]) {
+    assert(html.includes(`<time datetime="${date}">`), `Missing edition date ${date} in ${locale}`);
   }
-  assert(!copy.includes("/Users/"), `TOM decay ${locale} copy exposes a local filesystem path`);
+  const heading = html.match(/<h1>([\s\S]*?)<\/h1>/)?.[1];
+  assert(heading, `Missing article title in ${locale}`);
+  const title = heading.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  assert.equal(title.toLocaleLowerCase(locale), editorial.headline.toLocaleLowerCase(locale));
 
-  assert.equal(content.nav.items.length, 7, `TOM decay ${locale} needs 7 progress sections`);
-  assert.equal(content.methods.sections.length, 8, `TOM decay ${locale} needs 8 methods sections`);
-  assert.equal(content.boundary.supports.length, 5);
-  assert.equal(content.boundary.limits.length, 5);
-  assert.equal(content.secondary.cards.length, 3);
-  assert.deepEqual(
-    content.secondary.cards.map((card) => card.status),
-    ["suggestive", "not-robust", "exploratory"],
-    `TOM decay ${locale} must keep the secondary verdicts unchanged`,
+  for (const pattern of tomProhibited) {
+    assert(!pattern.test(html), `TOM decay ${locale} copy matches prohibited claim ${pattern}`);
+  }
+  assert(!html.includes("/Users/"), `TOM decay ${locale} copy exposes a local filesystem path`);
+  for (const section of ["lectura", "trayectoria", "regimenes", "lectura-economica", "metodo"]) {
+    assert(html.includes(`href="#${section}"`) && html.includes(`id="${section}"`), `Unlinked section: ${section}`);
+  }
+  for (const reference of tomDecayReferences) {
+    assert(html.includes(reference.href), `Missing DOI: ${reference.doi}`);
+  }
+
+  const regimesTable = html.split('id="regimenes"')[1].match(/<table>([\s\S]*?)<\/table>/)?.[1];
+  assert(regimesTable, `Missing regime estimates in ${locale}`);
+  const published = [...regimesTable.matchAll(/<td>([^<]+)<\/td>/g)].map((cell) => cell[1]);
+  const bps = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const expected = tomDecayData.yahoo.regimes.flatMap(({ regime: id }) =>
+    [tomDecayData.yahoo, tomDecayData.french].map((dataset) => bps.format(regime(dataset, id).premiumBps).replace("-", "−")),
   );
+  assert.deepEqual(published, expected, `Published premiums differ from the frozen files in ${locale}`);
+
+  for (const [, href] of html.matchAll(/href="(\/research\/tom-decay\/[^"#?]+)"/g)) {
+    assert(fs.statSync(path.join(root, "public", href)).isFile(), `Missing study file: ${href}`);
+  }
 }
 
 for (const id of ["yahoo", "french"] as const) {
   const dataset = tomDecayData[id];
-  assert.equal(dataset.toolVersion, "0.3.1", `${id} must use the frozen qtomdecay version`);
+  assert.equal(dataset.toolVersion, "0.4.0", `${id} must use the frozen qtomdecay version`);
   assert.equal(dataset.rollingYears, 10);
   assert.deepEqual([...dataset.canonicalTomDays], [0, 1, 2, 3]);
   assert.equal(dataset.start, "1950-01-03", `${id} must use the matched 1950+ horizon`);

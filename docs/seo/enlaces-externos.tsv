@@ -1,0 +1,508 @@
+URL	HTTP HEAD	Destino declarado (sin parámetros)	Código transporte	Contraste
+https://am.jpmorgan.com/content/jpm-am-aem/global-institutional/us/en/institutional/insights/portfolio-insights/asset-class-views/asset-allocation.html	200	—	0	—
+https://am.jpmorgan.com/us/en/asset-management/adv/about-us/media/press-releases/jp-morgan-asset-management-launches-second-tokenized-fund-on-ethereum/	200	—	0	—
+https://api.nasdaq.com/api/quote/CCJ/historical?assetclass=stocks&fromdate=2026-07-29&todate=2026-08-01&limit=10	sin respuesta	—	92	—
+https://bitbo.io/treasuries/etf-flows/	200	—	0	—
+https://bitwiseinvestments.com/crypto-market-insights/the-bitwise-staking-report-q4-2026	sin respuesta	—	28	—
+https://blog.google/innovation-and-ai/infrastructure-and-cloud/global-network/google-data-centers-ai-skills-investments/	sin respuesta	—	28	—
+https://careers.thalesgroup.com/global/en/about-thales	sin respuesta	—	28	—
+https://cdn.cboe.com/api/global/us_indices/daily_prices/VIX_History.csv	307	https://cdn-api.cboe.com/api/global/us_indices/daily_prices/VIX_History.csv	0	—
+https://cdn.cboe.com/resources/options/Cboe2026OPTIONSCalendar.pdf	200	—	0	—
+https://chartexchange.com/symbol/nasdaq-qqq/historical/	200	—	0	—
+https://chartexchange.com/symbol/nyse-ewj/historical/	sin respuesta	—	28	—
+https://chartexchange.com/symbol/nyse-fxi/historical/	200	—	0	—
+https://chartexchange.com/symbol/nyse-gld/historical/	200	—	0	—
+https://chartexchange.com/symbol/nyse-iwm/historical/	200	—	0	—
+https://chartexchange.com/symbol/nyse-rsp/historical/	sin respuesta	—	28	—
+https://chartexchange.com/symbol/nyse-spy/historical/	200	—	0	—
+https://commission.europa.eu/topics/environment/water-resilience-strategy_en	sin respuesta	—	28	—
+https://commission.europa.eu/topics/environment/water-resilience-strategy_es	200	—	0	—
+https://csrc.nist.gov/Projects/post-quantum-cryptography	sin respuesta	—	28	—
+https://datosmacro.expansion.com/bolsa/japon	200	—	0	—
+https://defence-industry-space.ec.europa.eu/commission-invites-member-states-use-eur213-billion-under-safe-boost-defence-readiness-and-support-2026-10-29_en	200	—	0	—
+https://defence-industry-space.ec.europa.eu/eu-defence-industry/safe-security-action-europe_en	200	—	0	—
+https://digital-strategy.ec.europa.eu/en/library/quantum-europe-strategy	200	—	0	—
+https://digital-strategy.ec.europa.eu/en/news/ai-omnibus-enters-force	sin respuesta	—	28	—
+https://digital-strategy.ec.europa.eu/en/policies/digital-services-act	200	—	0	—
+https://digital-strategy.ec.europa.eu/en/policies/nis2-directive	200	—	0	—
+https://digital-strategy.ec.europa.eu/en/policies/quantum	200	—	0	—
+https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai	200	—	0	—
+https://doi.org/10.1016/0304-405X(87)90066-3	302	https://linkinghub.elsevier.com/retrieve/pii/0304405X87900663	0	—
+https://doi.org/10.1093/rfs/1.4.403	302	https://academic.oup.com/rfs/article-lookup/doi/10.1093/rfs/1.4.403	0	—
+https://doi.org/10.2307/1913610	302	https://www.jstor.org/stable/1913610	0	—
+https://doi.org/10.2469/faj.v64.n2.11	302	https://www.tandfonline.com/doi/full/10.2469/faj.v64.n2.11	0	—
+https://earningsmoves.com/	sin respuesta	—	28	—
+https://earningsmoves.com/t/ANET/	200	—	0	—
+https://earningsmoves.com/t/CCJ/	200	—	0	—
+https://earningsmoves.com/t/CELH/	200	—	0	—
+https://earningsmoves.com/t/CLS/	200	—	0	—
+https://earningsmoves.com/t/COIN/	sin respuesta	—	28	—
+https://earningsmoves.com/t/CPNG/	200	—	0	—
+https://earningsmoves.com/t/DUOL/	200	—	0	—
+https://earningsmoves.com/t/GOOGL/	200	—	0	—
+https://earningsmoves.com/t/HIMS/	200	—	0	—
+https://earningsmoves.com/t/HUMA/	200	—	0	—
+https://earningsmoves.com/t/HYMC/	sin respuesta	—	28	—
+https://earningsmoves.com/t/KGC/	sin respuesta	—	28	—
+https://earningsmoves.com/t/LFMD/	sin respuesta	—	28	—
+https://earningsmoves.com/t/NET/	200	—	0	—
+https://earningsmoves.com/t/NU/	200	—	0	—
+https://earningsmoves.com/t/ODD/	200	—	0	—
+https://earningsmoves.com/t/PLTR/	200	—	0	—
+https://earningsmoves.com/t/UBER/	200	—	0	—
+https://ec.europa.eu/eurostat/statistics-explained/index.php?title=E-commerce_statistics_for_individuals	200	—	0	—
+https://ec.europa.eu/eurostat/statistics-explained/index.php?title=Skills_for_the_digital_age	200	—	0	—
+https://ec.europa.eu/eurostat/web/interactive-publications/digitalisation-2026	429	—	0	—
+https://ec.europa.eu/eurostat/web/products-eurostat-news/w/ddn-20251211-2	200	—	0	—
+https://energy.ec.europa.eu/topics/infrastructure/european-grids_en	200	—	0	—
+https://es.investing.com/crypto/ethereum/eth-usd-historical-data	403	—	0	—
+https://eta.lbl.gov/publications/queued-2026-edition-characteristics	403	—	0	—
+https://ethereum.org/developers/docs/bridges/	200	—	0	—
+https://ethereum.org/developers/docs/oracles/	200	—	0	—
+https://ethereum.org/es/what-is-ether/supply/	200	—	0	—
+https://ethereum.org/roadmap/glamsterdam/	200	—	0	—
+https://farside.co.uk/	sin respuesta	—	28	—
+https://farside.co.uk/bitcoin-etf-flow-all-data/	403	—	0	—
+https://farside.co.uk/btc/	403	—	0	—
+https://farside.co.uk/ethereum-etf-flow-all-data/	403	—	0	—
+https://files.gao.gov/reports/GAO-26-108434/index.html	200	—	0	—
+https://files.gao.gov/reports/GAO-26-109087/index.html	200	—	0	—
+https://finance.ec.europa.eu/digital-finance/crypto-assets_en	sin respuesta	—	28	—
+https://finance.ec.europa.eu/regulation-and-supervision/financial-services-legislation/enforcement-and-infringements-banking-and-finance-law/monitoring-banking-and-finance-directives/digital-operational-resilience-financial-sector-directive_en	200	—	0	—
+https://finance.yahoo.com/	429	—	0	—
+https://finance.yahoo.com/quote/AU/history/	429	—	0	—
+https://finance.yahoo.com/quote/COIN/history/	429	—	0	—
+https://finance.yahoo.com/quote/ETH-USD/	429	—	0	—
+https://finance.yahoo.com/quote/EWJ/	429	—	0	—
+https://finance.yahoo.com/quote/FUTU/history/	429	—	0	—
+https://finance.yahoo.com/quote/FXI/	429	—	0	—
+https://finance.yahoo.com/quote/HYMC/history/	429	—	0	—
+https://finance.yahoo.com/quote/NVDA/history/	sin respuesta	—	28	—
+https://finance.yahoo.com/quote/QQQ/	429	—	0	—
+https://finance.yahoo.com/quote/RDDT/history/	429	—	0	—
+https://finance.yahoo.com/quote/SPY/history/	429	—	0	—
+https://finance.yahoo.com/quote/VRT/history/	429	—	0	—
+https://fiscaldata.treasury.gov/datasets/status-report-government-gold-reserve/	200	—	0	—
+https://fred.stlouisfed.org/data/SP500	200	—	0	—
+https://fred.stlouisfed.org/series/BAMLH0A0HYM2	200	—	0	—
+https://fred.stlouisfed.org/series/DGS10	200	—	0	—
+https://fred.stlouisfed.org/series/QCNR628BIS	200	—	0	—
+https://fred.stlouisfed.org/series/VIXCLS	200	—	0	—
+https://futuholdings.gcs-web.com/news-releases/news-release-details/futu-announces-second-quarter-2026-unaudited-financial-results/	403	—	0	—
+https://github.com/DeanFinancials/deanfi-data	200	—	0	—
+https://github.com/SeedFlora/idx-daily-data/blob/e91a495d82a6286ea8f185e460c1ae2211dc6175/data/GSPC.csv	200	—	0	—
+https://github.com/anshhkrishna/vol-forecast-garch-vs-ml/blob/7bf7b507994532893b389e4866f737a459f21c96/data/F-F_Research_Data_Factors_daily.csv	sin respuesta	—	28	—
+https://github.com/fja05680/stock_market_calendar/blob/7041e86bf1f3a18c7b0a24a2fbb27031dc1388c5/%5EGSPC.csv	200	—	0	—
+https://github.com/luiguiHerrera	sin respuesta	—	28	—
+https://github.com/luiguiHerrera/drl-portfolio-evaluation	200	—	0	Identidad contrastada en GitHub
+https://github.com/ratinicaterina1-hue/VP-analyticsLSE/blob/f8f5a99d4136ec71742a64f9c6131bd92621bfcf/data/sp500/sp500_prices.csv	200	—	0	—
+https://global.nomura-am.co.jp/	sin respuesta	—	28	—
+https://growyourethereum.com/data/ethereum-etf-flows	200	—	0	—
+https://hai.stanford.edu/ai-index/2026-ai-index-report	200	—	0	—
+https://health.ec.europa.eu/document/download/ced91156-ffe1-472d-85eb-aa6a91dd707e_en?filename=hta_htar_factsheet-jca_en.pdf	200	—	0	—
+https://health.ec.europa.eu/health-technology-assessment/implementation-regulation-health-technology-assessment/joint-clinical-assessments-medicinal-products_en	429	—	0	—
+https://higherlogicdownload.s3.amazonaws.com/CFAI/90e3e413-cf9e-4bb9-84bf-67bafc1111f0/UploadedImages/documents/GrossJared_JPMorgan_20261015.pdf	200	—	0	—
+https://hiringlab.indeed.com/2026/09/17/ai-exposure-isnt-squeezing-advertised-pay-in-the-us-its-boosting-it/	200	—	0	—
+https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?field_tdr_date_value=2026&field_tdr_date_value_month=202610&type=daily_treasury_yield_curve	200	—	0	—
+https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?field_tdr_date_value=2026&type=daily_treasury_real_yield_curve	200	—	0	—
+https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?field_tdr_date_value_month=202610&type=daily_treasury_yield_curve	200	—	0	—
+https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?field_tdr_date_value_month=202611&type=daily_treasury_yield_curve	200	—	0	—
+https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_real_yield_curve&field_tdr_date_value=2026	200	—	0	—
+https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve&field_tdr_date_value=2026	200	—	0	—
+https://home.treasury.gov/system/files/266/Treasury-FY-2026-AFR.pdf	sin respuesta	—	28	—
+https://hyperledger-fabric.readthedocs.io/en/latest/whatis.html	200	—	0	—
+https://ifr.org/downloads/press_docs/Market_Presentation_WR_Press_Conference_2026.pdf	200	—	0	—
+https://ifr.org/ifr-press-releases/news/five-million-robots-now-operate-in-factories-globally	200	—	0	—
+https://ifr.org/ifr-press-releases/news/global-sales-of-professional-service-robots-surge-24-percent	200	—	0	—
+https://ifr.org/img/worldrobotics/Executive_Summary_WR_2026_-_Industrial_Robots.pdf	200	—	0	—
+https://insight.factset.com/	200	—	0	—
+https://insight.factset.com/hubfs/Website/Resources%20Section/Research%20Desk/Earnings%20Insight/EarningsInsight_111326.pdf	200	—	0	—
+https://institute.bankofamerica.com/content/dam/economic-insights/consumer-checkpoint-november-2026.pdf	200	—	0	—
+https://investor.coinbase.com/news/news-details/2026/Coinbase-Announces-Date-of-Second-Quarter-2026-Financial-Results/default.aspx	403	—	0	—
+https://investor.coursera.com/news/news-details/2026/Coursera-Completes-Combination-with-Udemy-to-Build-the-Worlds-Most-Comprehensive-Skills-Platform/	403	—	0	—
+https://investor.coursera.com/news/news-details/2026/Coursera-Reports-Third-Quarter-2026-Financial-Results/default.aspx	403	—	0	—
+https://investor.deere.com/stock/default.aspx	403	—	0	—
+https://investor.ecolab.com/news/news-details/2026/Ecolab-Delivers-Strong-and-Accelerating-Operating-Performance-Reported-Diluted-EPS-1-95-Adjusted-Diluted-EPS-2-18-5-2026-Adjusted-Diluted-EPS-Outlook-8-10---8-20-8---9/default.aspx?easylinkbypass=true	403	—	0	—
+https://investor.iridium.com/2026-10-20-Iridium-Announces-Third-Quarter-2026-Results	sin respuesta	—	28	—
+https://investor.lilly.com/news-releases/news-release-details/lilly-breaks-ground-richmond-expand-american-manufacturing-next	403	—	0	—
+https://investor.lilly.com/news-releases/news-release-details/lilly-reports-third-quarter-2026-financial-results-raises-full	403	—	0	—
+https://investor.mastercard.com/overview/default.aspx	403	—	0	—
+https://investor.nvidia.com/events-and-presentations/events-and-presentations/event-details/2026/NVIDIA-2nd-Quarter-FY27-Financial-Results/default.aspx	403	—	0	—
+https://investor.nvidia.com/news/press-release-details/2026/NVIDIA-Sets-Conference-Call-for-Third-Quarter-Financial-Results/	403	—	0	—
+https://investor.redditinc.com/news-events/news-releases/news-details/2026/Reddit-to-Announce-Second-Quarter-Results-on-Thursday-July-30-2026/default.aspx	403	—	0	—
+https://investor.servicenow.com/news/news-details/2026/ServiceNow-Reports-Second-Quarter-2026-Financial-Results/default.aspx	403	—	0	—
+https://investor.tsmc.com/static/annualReports/2025/english/index.html	sin respuesta	—	28	—
+https://investor.uber.com/news-events/news/press-release-details/2026/Uber-Announces-Date-of-Second-Quarter-2026-Results-Conference-Call/default.aspx	403	—	0	—
+https://investors.albemarle.com/news-and-events/news/news-details/2026/Albemarle-Reports-Third-Quarter-2026-Results/default.aspx	403	—	0	—
+https://investors.arista.com/	403	—	0	—
+https://investors.arista.com/Communications/Press-Releases-and-Events/Press-Release-Detail/2026/Arista-Networks-to-Announce-Q2-2026-Financial-Results-on-Tuesday-August-4-2026/default.aspx	sin respuesta	—	28	—
+https://investors.duolingo.com/news-releases/news-release-details/duolingo-announce-second-quarter-2026-results-wednesday-august-5	403	—	0	—
+https://investors.duolingo.com/news-releases/news-release-details/duolingo-reports-second-quarter-2026-results	403	—	0	—
+https://investors.fcx.com/investors/stock-and-dividend-information/stock-quote/default.aspx	403	—	0	—
+https://investors.hims.com/news/news-details/2026/Hims--Hers-to-Announce-Second-Quarter-2026-Financial-Results-on-August-10-2026/default.aspx	403	—	0	—
+https://investors.lockheedmartin.com/news-releases/news-release-details/lockheed-martin-reports-third-quarter-2026-financial-results/	403	—	0	—
+https://investors.lockheedmartin.com/node/53341/xbrl-viewer	403	—	0	—
+https://investors.mpmaterials.com/investor-news/news-details/2025/MP-Materials-Announces-Transformational-Public-Private-Partnership-with-the-Department-of-Defense-to-Accelerate-U-S--Rare-Earth-Magnet-Independence/	403	—	0	—
+https://investors.mpmaterials.com/investor-news/news-details/2026/MP-Materials-Reports-Third-Quarter-2026-Results/default.aspx	403	—	0	—
+https://investors.oddity.com/news-releases/news-release-details/oddity-announce-second-quarter-2026-financial-results-september	403	—	0	—
+https://investors.paloaltonetworks.com/investor-resources/investor-faqs	403	—	0	—
+https://investors.pentair.com/ir-resources/investor-faqs	403	—	0	—
+https://investors.pentair.com/news-releases/news-release-details/pentair-reports-third-quarter-2026-results	403	—	0	—
+https://investors.rocketlabcorp.com/news-releases/news-release-details/rocket-lab-announces-third-quarter-2026-financial-results-posts	403	—	0	—
+https://investors.rocketlabcorp.com/node/13516/ixbrl-viewer	403	—	0	—
+https://investors.stryker.com/press-releases/news-details/2026/Stryker-reports-third-quarter-2026-operating-results/default.aspx	403	—	0	—
+https://investors.teradyne.com/news-events/press-releases/detail/455/teradyne-reports-third-quarter-2026-results	200	—	0	—
+https://investors.vertiv.com/news/news-details/2026/Vertiv-Announces-Date-of-Second-Quarter-2026-Earnings-Release-and-Conference-Call/default.aspx	403	—	0	—
+https://ir.aboutamazon.com/news-release/news-release-details/2026/Amazon-com-Announces-Third-Quarter-Results/	403	—	0	—
+https://ir.aboutcoupang.com/news-events/news/news-details/2026/Coupang-to-Announce-Second-Quarter-2026-Results-on-August-4-2026/default.aspx	403	—	0	—
+https://ir.celsiusholdingsinc.com/	403	—	0	—
+https://ir.celsiusholdingsinc.com/news/news-details/2026/Celsius-Holdings-Reports-Second-Quarter-2026-Financial-Results/default.aspx	403	—	0	—
+https://ir.futuholdings.com/	403	—	0	—
+https://ir.futuholdings.com/events/event-details/futu-holdings-ltd-second-quarter-2026-earnings-conference-call/	403	—	0	—
+https://ir.lifemd.com/	sin respuesta	—	28	—
+https://isrg.intuitive.com/news-releases/news-release-details/intuitive-announces-third-quarter-earnings-6	403	—	0	—
+https://libertystreeteconomics.newyorkfed.org/2026/10/ai-adoption-and-employment-expectations-evidence-from-a-survey-of-small-business-owners/	200	—	0	—
+https://live.euronext.com/en/product/equities/NL0012969182-XAMS	200	—	0	—
+https://live.euronext.com/en/products/equities/company-news/2026-07-06-thales-half-year-liquidity-contract-statement-30-june	202	—	0	—
+https://live.euronext.com/fr/product/equities/FR0000121329-XPAR/market-information	200	—	0	—
+https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html	sin respuesta	—	28	—
+https://mufgresearch.com/	200	—	0	—
+https://news.gallup.com/poll/710984/scam-victims-report-billions-lost-harm-mental-health.aspx	200	—	0	—
+https://news.lockheedmartin.com/2026-01-29-Lockheed-Martin-Reports-Fourth-Quarter-and-Full-Year-2025-Financial-Results	200	—	0	—
+https://news.mercadolibre.com/en/financial-results-3erd-quarter-2026	sin respuesta	—	28	—
+https://nvidianews.nvidia.com/news/nvidia-announces-ceo-transition	200	—	0	—
+https://nvidianews.nvidia.com/news/nvidia-announces-financial-results-for-second-quarter-fiscal-2027	200	—	0	—
+https://occ.gov/news-issuances/bulletins/2026/bulletin-2026-50.html	200	—	0	—
+https://ofac.treasury.gov/faqs/1070	sin respuesta	—	28	—
+https://ofac.treasury.gov/sanctions-programs-and-country-information/russian-harmful-foreign-activities-sanctions	sin respuesta	—	28	—
+https://plc.pearson.com/en-GB/investors/shareholders/us-listing-adrs	200	—	0	—
+https://plc.pearson.com/sites/pearson-corp/files/annual-reports/2025/pearson-annual-report-2025.pdf	sin respuesta	—	28	—
+https://population.un.org/wpp/	200	—	0	—
+https://privatebank.jpmorgan.com/eur/en/insights/markets-and-investing/asf/finding-opportunities-in-asia-equities-amid-the-selloff	200	—	0	—
+https://pubs.usgs.gov/periodicals/mcs2026/mcs2026.pdf	200	—	0	—
+https://pubs.usgs.gov/publication/mcs2026	200	—	0	—
+https://river.com/content/the-case-for-a-10-bitcoin-allocation	200	—	0	—
+https://silverinstitute.org/silver-market-set-for-sixth-consecutive-annual-deficit-in-2026/	sin respuesta	—	28	—
+https://single-market-economy.ec.europa.eu/sectors/mechanical-engineering/machinery_en	200	—	0	—
+https://single-market-economy.ec.europa.eu/sectors/raw-materials/areas-specific-interest/critical-raw-materials/critical-raw-materials-act_en	200	—	0	—
+https://single-market-economy.ec.europa.eu/sectors/raw-materials/areas-specific-interest/critical-raw-materials/strategic-projects-under-crma/selected-projects_en	200	—	0	—
+https://stockanalysis.com/	sin respuesta	—	28	—
+https://stockanalysis.com/etf/	200	—	0	—
+https://stockanalysis.com/etf/ewj/history/	200	—	0	—
+https://stockanalysis.com/etf/fxi/history/	200	—	0	—
+https://stockanalysis.com/etf/gld/history/	200	—	0	—
+https://stockanalysis.com/etf/iwm/history/	200	—	0	—
+https://stockanalysis.com/etf/qqq/history/	200	—	0	—
+https://stockanalysis.com/etf/rsp/history/	sin respuesta	—	28	—
+https://stockanalysis.com/etf/spy/history/	200	—	0	—
+https://stockanalysis.com/stocks/anet/history/	200	—	0	—
+https://stockanalysis.com/stocks/celh/history/	200	—	0	—
+https://stockanalysis.com/stocks/cpng/history/	200	—	0	—
+https://stockanalysis.com/stocks/duol/history/	200	—	0	—
+https://stockanalysis.com/stocks/hims/history/	200	—	0	—
+https://stockanalysis.com/stocks/lfmd/history/	200	—	0	—
+https://stockanalysis.com/stocks/net/history/	200	—	0	—
+https://stockanalysis.com/stocks/pltr/history/	sin respuesta	—	28	—
+https://stockanalysis.com/stocks/uber/history/	sin respuesta	—	28	—
+https://suameca.banrep.gov.co/estadisticas-economicas/informacionSerie/59/tasas_interes_politica_monetaria	200	—	0	—
+https://track.unodc.org/uploads/documents/AC-hubs-and-platforms/south-east-asia/2025.10.21_The_Nexus_Between_Cybercrime_and_Corruption.pdf	200	—	0	—
+https://transport.ec.europa.eu/news-events/news/work-plans-ten-t-european-coordinators-published-2026-09-30_en	200	—	0	—
+https://transport.ec.europa.eu/transport-themes/infrastructure-and-investment/trans-european-transport-network-ten-t_en	200	—	0	—
+https://unusualwhales.com/	sin respuesta	—	28	—
+https://unusualwhales.com/earnings	200	—	0	—
+https://unusualwhales.com/stock/ANET/earnings	200	—	0	—
+https://unusualwhales.com/stock/AU/earnings	200	—	0	—
+https://unusualwhales.com/stock/CCJ/earnings	200	—	0	—
+https://unusualwhales.com/stock/CELH/earnings	200	—	0	—
+https://unusualwhales.com/stock/COIN/earnings	sin respuesta	—	28	—
+https://unusualwhales.com/stock/CPNG/earnings	200	—	0	—
+https://unusualwhales.com/stock/CRT/earnings	200	—	0	—
+https://unusualwhales.com/stock/DUOL/earnings	200	—	0	—
+https://unusualwhales.com/stock/FIX/earnings	200	—	0	—
+https://unusualwhales.com/stock/FUTU/options-flow-history	200	—	0	—
+https://unusualwhales.com/stock/GE/earnings	200	—	0	—
+https://unusualwhales.com/stock/HIMS/earnings	200	—	0	—
+https://unusualwhales.com/stock/HYMC/earnings	200	—	0	—
+https://unusualwhales.com/stock/IBKR/earnings	200	—	0	—
+https://unusualwhales.com/stock/LFMD/earnings	sin respuesta	—	28	—
+https://unusualwhales.com/stock/MEDP/earnings	200	—	0	—
+https://unusualwhales.com/stock/NET/earnings	200	—	0	—
+https://unusualwhales.com/stock/NFLX/earnings	200	—	0	—
+https://unusualwhales.com/stock/NVDA/earnings	200	—	0	—
+https://unusualwhales.com/stock/PLTR/earnings	200	—	0	—
+https://unusualwhales.com/stock/RDDT/earnings	200	—	0	—
+https://unusualwhales.com/stock/UBER/earnings	200	—	0	—
+https://unusualwhales.com/stock/VRT/earnings	200	—	0	—
+https://uscode.house.gov/us/usc/t5/s13107/	200	—	0	—
+https://web.guardiacivil.es/es/tramites/denuncias/denuncia-electronica/	200	—	0	—
+https://wheatonpm.com/investor-centre/shareholder-information/default.aspx	403	—	0	—
+https://www.aaii.com/sentiment-survey	sin respuesta	—	28	—
+https://www.aaii.com/sentimentsurvey	403	—	92	—
+https://www.abb.com/global/en/company/investors/equity-info/share-listing	sin respuesta	—	28	—
+https://www.abb.com/global/en/company/investors/equity-info/share-listing/nyse-delisting	sin respuesta	—	92	—
+https://www.abb.com/global/en/news/140154/update-on-divestment-of-abb-robotics	sin respuesta	—	92	—
+https://www.airbus.com/en/investors/share-price-and-information	200	—	0	—
+https://www.airbus.com/en/newsroom/press-releases/2026-10-airbus-reports-nine-month-9m-2026-results	200	—	0	—
+https://www.alianza.com.co/	200	—	0	—
+https://www.alphavantage.co/documentation/	200	—	0	—
+https://www.anglogoldashanti.com/investors/	sin respuesta	—	28	—
+https://www.balticexchange.com/en/data-services/WeeklyRoundup/tanker/news/2026/tanker-report-week-38.html	sin respuesta	—	28	—
+https://www.barrons.com/articles/tesla-meta-ge-aerospace-gm-ibm-and-more-stocks-to-watch-this-week-05925992	403	—	0	—
+https://www.bde.es/wbe/es/punto-informacion/contenidos/registros/registros-entidades/	200	—	0	—
+https://www.bea.gov/	200	—	0	—
+https://www.bea.gov/data/personal-consumption-expenditures-price-index	200	—	0	—
+https://www.bea.gov/news/schedule	200	—	0	—
+https://www.bea.gov/news/schedule/	200	—	0	—
+https://www.bea.gov/news/schedule/full	200	—	0	—
+https://www.bls.gov/	sin respuesta	—	28	—
+https://www.bls.gov/cpi/	403	—	0	—
+https://www.bls.gov/jlt/	403	—	0	—
+https://www.bls.gov/news.release/CPI.htm	403	—	0	—
+https://www.bls.gov/news.release/archives/cpi_10142026.htm	403	—	0	—
+https://www.bls.gov/news.release/archives/empsit_10022026.htm	403	—	0	—
+https://www.bls.gov/news.release/archives/empsit_11062026.pdf	403	—	0	—
+https://www.bls.gov/news.release/archives/ppi_10152026.htm	403	—	0	—
+https://www.bls.gov/news.release/archives/ppi_11132026.htm	403	—	0	—
+https://www.bls.gov/news.release/empsit.htm	403	—	0	—
+https://www.bls.gov/opub/ted/2026/artificial-intelligence-information-technology-and-employment-2024-34.htm	403	—	0	—
+https://www.bls.gov/schedule/2026/08_sched.htm	403	—	0	—
+https://www.bls.gov/schedule/2026/09_sched.htm	403	—	0	—
+https://www.bls.gov/schedule/2026/10_sched.htm	sin respuesta	—	28	—
+https://www.bls.gov/schedule/2026/11_sched_list.htm	403	—	0	—
+https://www.boj.or.jp/en/	200	—	0	—
+https://www.boj.or.jp/en/about/calendar/index.htm	200	—	0	—
+https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260731a.pdf	200	—	0	—
+https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260918a.pdf	200	—	0	—
+https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k260918b.pdf	200	—	0	—
+https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm	200	—	0	—
+https://www.boj.or.jp/en/mopo/outlook/index.htm	200	—	0	—
+https://www.cameco.com/invest/events-presentations	200	—	0	—
+https://www.carsongroup.com/insights/blog/a-dove-in-hawks-clothing/	200	—	0	—
+https://www.carsongroup.com/insights/blog/why-the-worst-month-of-the-year-likely-wont-bring-rain/	200	—	0	—
+https://www.caterpillar.com/en/news/corporate-press-releases/h/3q26-results-caterpillar-inc.html/	sin respuesta	—	28	—
+https://www.cboe.com/	200	—	0	—
+https://www.cboe.com/about/hours/us-options	sin respuesta	—	28	—
+https://www.cboe.com/markets/us/futures/market-statistics/settlement/futures/daily/	200	—	0	—
+https://www.cboe.com/tradable-products/vix	200	—	0	—
+https://www.census.gov/retail/ecommerce.html	200	—	0	—
+https://www.census.gov/retail/index.html	200	—	0	—
+https://www.census.gov/retail/release_schedule.html	200	—	0	—
+https://www.census.gov/retail/sales.html	sin respuesta	—	28	—
+https://www.cloudflare.net/news/news-details/2026/Cloudflare-Announces-Date-of-Second-Quarter-2026-Financial-Results/default.aspx	403	—	0	—
+https://www.cmegroup.com/insights/economic-research/2025/why-is-bitcoin-moving-in-tandem-with-equities.html	sin respuesta	—	92	—
+https://www.cms.gov/files/document/nhe-projections-forecast-summary.pdf	200	—	0	—
+https://www.cms.gov/initiatives/medicare-prescription-drug-affordability/overview/medicare-drug-price-negotiation-program/selected-drugs-negotiated-prices	200	—	0	—
+https://www.cnb.cz/en/financial-markets/the-cnbs-gold/	200	—	0	—
+https://www.cnb.cz/en/financial-markets/the-cnbs-gold/due-diligence-in-the-gold-supply-chain-in-accordance-with-regulation-eu-2017-821-of-the-european-parliament-and-of-the-council/	200	—	0	—
+https://www.cnmv.es/DocPortal/Publicaciones/Guias/Guia_Estafas_y_fraudes.pdf	200	—	0	—
+https://www.cnmv.es/DocPortal/Publicaciones/Guias/LaProteccionDeMiFID.pdf	200	—	0	—
+https://www.cnmv.es/portal/advertencias	200	—	0	—
+https://www.cnmv.es/portal/consultas/busquedaporentidad	200	—	0	—
+https://www.cnmv.es/portal/inversor/consultas	200	—	0	—
+https://www.cnn.com/markets/fear-and-greed	302	https://edition.cnn.com/markets/fear-and-greed	0	—
+https://www.coinbase.com/zh-sg/institutional/research-insights/research/trading-insights/crypto-market-positioning-november-2026	403	—	0	—
+https://www.coingecko.com/en/coins/bitcoin/historical_data	403	—	0	—
+https://www.coingecko.com/en/coins/ethereum/historical_data	403	—	0	—
+https://www.consilium.europa.eu/policies/safe/	403	—	0	—
+https://www.defianceetfs.com/qtum/	sin respuesta	—	28	—
+https://www.deloitte.com/global/en/insights/industry/financial-services/deepfake-banking-fraud-risk-on-the-rise.html	200	—	0	—
+https://www.direxion.com/product/daily-small-cap-bull-bear-3x-etfs	sin respuesta	—	28	—
+https://www.eaton.com/us/en-us/company/news-insights/news-releases/2026/eaton-reports-record-third-quarter-2026-results.html	403	—	0	—
+https://www.ecb.europa.eu/press/blog/date/2026/html/ecb.blog20260831~dac6a37e73.en.html	200	—	0	—
+https://www.ecb.europa.eu/press/other-publications/ire/html/ecb.ire202606.en.html	200	—	0	—
+https://www.eea.europa.eu/en/analysis/publications/european-climate-risk-assessment	200	—	0	—
+https://www.eia.gov/dnav/pet/hist/RBRTED.htm	503	—	0	—
+https://www.eia.gov/dnav/pet/hist/RWTCd.htm	503	—	0	—
+https://www.eia.gov/outlooks/steo/	503	—	0	—
+https://www.energy.gov/oe/national-transmission-needs-study	200	—	0	—
+https://www.energy.gov/science/articles/doe-launches-competition-accelerate-development-worlds-first-fault-tolerant	200	—	0	—
+https://www.enisa.europa.eu/topics/cyber-threats/threat-landscape	200	—	0	—
+https://www.epa.gov/dwsrf/epas-7th-drinking-water-infrastructure-needs-survey-and-assessment	200	—	0	—
+https://www.epa.gov/system/files/documents/2026-07/_epaoig_20260721-26-p-0043_cert.pdf	200	—	0	—
+https://www.ers.usda.gov/topics/farm-economy/farm-sector-income-finances/farm-sector-income-forecast	sin respuesta	—	28	—
+https://www.esa.int/articles/esa-space-environment-report-2026	200	—	0	—
+https://www.esma.europa.eu/investor-corner	200	—	0	—
+https://www.esma.europa.eu/investor-corner/is-the-firm-regulated	200	—	0	—
+https://www.esma.europa.eu/press-news/esma-news/esas-publish-key-tips-help-consumers-detect-prevent-and-act-online-frauds-and	200	—	0	—
+https://www.esma.europa.eu/publications-and-data/databases-and-registers	200	—	0	—
+https://www.esma.europa.eu/publications-and-data/interactive-single-rulebook/mifid-ii/article-25-assessment-suitability-and	200	—	0	—
+https://www.esma.europa.eu/sites/default/files/2026-04/ESMA75-113276571-1679_Statement_on_the_end_of_transitional_periods_under_MiCA.pdf	200	—	0	—
+https://www.ethereuminstitutional.org/research/state-of-the-ledger	308	https://www.ethereuminstitutional.org/insights/state-of-the-ledger	0	—
+https://www.fanuc.co.jp/en/ir/announce_other/pdf/2026/notice20260805_e.pdf	sin respuesta	—	28	—
+https://www.fanuc.co.jp/en/profile/	sin respuesta	—	28	—
+https://www.fao.org/aquastat/en/overview/	200	—	0	—
+https://www.fda.gov/drugs/investigational-new-drug-application-ind/drug-development-and-review-definitions	200	—	0	—
+https://www.fdic.gov/news/speeches/2024/notice-proposed-rule-requirements-custodial-deposit-accounts-transactional	sin respuesta	—	28	—
+https://www.fec.gov/	200	—	0	—
+https://www.federalreserve.gov/	200	—	0	—
+https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm	200	—	0	—
+https://www.federalreserve.gov/newsevents/2026-august.htm	200	—	0	—
+https://www.federalreserve.gov/newsevents/2026-october.htm	200	—	0	—
+https://www.federalreserve.gov/newsevents/2026-september.htm	200	—	0	—
+https://www.federalreserve.gov/newsevents/calendar.htm	200	—	0	—
+https://www.federalreserve.gov/newsevents/pressreleases/monetary20260729a.htm	200	—	0	—
+https://www.federalreserve.gov/newsevents/pressreleases/monetary20260916a.htm	200	—	0	—
+https://www.federalreserve.gov/newsevents/pressreleases/monetary20261028a.htm	200	—	0	—
+https://www.federalreserve.gov/releases/h15/	200	—	0	—
+https://www.financialresearch.gov/financial-stress-index/	sin respuesta	—	28	—
+https://www.financialresearch.gov/financial-stress-index/data/fsi.csv	200	—	0	—
+https://www.financialresearch.gov/financial-stress-index/files/indicators/index.html	200	—	0	—
+https://www.fincen.gov/system/files/shared/FinCEN-Alert-DeepFakes-Alert508FINAL.pdf	sin respuesta	—	28	—
+https://www.franklintempleton.com/	sin respuesta	—	28	—
+https://www.frbservices.org/resources/financial-services/fednow-service-resources/fednow-service-volume-value-statistics/	200	—	0	—
+https://www.frbservices.org/resources/resource-centers/fraud-mitigation-resource-center/payment/	200	—	0	—
+https://www.fsb.org/2024/10/the-financial-stability-implications-of-tokenisation/	sin respuesta	—	28	—
+https://www.ft.com/content/45383d86-33c4-4d99-86e5-5e058d3567c1	403	—	0	—
+https://www.ftportfolios.com/ETF/CIBR	sin respuesta	—	28	—
+https://www.gallup.com/file/analytics/711833/Stop_Scams-Gallup-Report.pdf	sin respuesta	—	28	—
+https://www.gao.gov/products/gao-26-108079	403	—	0	—
+https://www.gao.gov/products/gao-26-108457	403	—	0	—
+https://www.globalxetfs.com/funds/FINX	429	—	0	—
+https://www.globalxetfs.com/funds/botz	sin respuesta	—	28	—
+https://www.globalxetfs.com/funds/pave	429	—	0	—
+https://www.gold.org/	200	—	0	—
+https://www.gold.org/goldhub/data/global-gold-backed-etf-holdings-and-flows	200	—	0	—
+https://www.gold.org/goldhub/research/gold-demand-trends/gold-demand-trends-full-year-2025/central-banks	200	—	0	—
+https://www.gold.org/goldhub/research/gold-demand-trends/gold-demand-trends-q3-2026	200	—	0	—
+https://www.gold.org/goldhub/research/gold-demand-trends/gold-demand-trends-q3-2026/central-banks	200	—	0	—
+https://www.gold.org/goldhub/research/gold-etfs-holdings-and-flows/2026/09	200	—	0	—
+https://www.gold.org/goldhub/research/gold-mid-year-outlook-2026	200	—	0	—
+https://www.gold.org/news-and-events/press-releases/central-bank-buying-and-etf-inflows-support-gold-demand-q3	200	—	0	—
+https://www.goldmansachs.com/insights/articles/can-the-s-and-p-500-rally-as-treasury-yields-rise	sin respuesta	—	28	—
+https://www.goldmansachs.com/insights/articles/s-and-p-500-forecast-to-climb-as-earnings-growth-powers-stocks-higher	200	—	0	—
+https://www.grayscale.com/the-stack/ethereum-is-shaping-the-infrastructure-for-tokenized-finance	sin respuesta	—	28	—
+https://www.hkex.com.hk/	302	https://www.hkex.com.hk/	0	—
+https://www.iberdrola.com/press-room/news/detail/iberdrola-9m-2026-net-profit-up-10-to-5-8-billion-networks-growth-all-geographies	sin respuesta	—	28	—
+https://www.iberdrola.com/shareholders-investors/share/price	403	—	0	—
+https://www.ibm.com/investor/help/general-faqs	200	—	0	—
+https://www.ibm.com/roadmaps/quantum/2030/	200	—	0	—
+https://www.ic3.gov/AnnualReport/Reports/2025_IC3Report.pdf	sin respuesta	—	28	—
+https://www.iea.org/reports/global-critical-minerals-outlook-2026/executive-summary	200	—	0	—
+https://www.iea.org/reports/global-critical-minerals-outlook-2026/outlook	200	—	0	—
+https://www.iea.org/reports/key-questions-on-energy-and-ai/executive-summary	sin respuesta	—	28	—
+https://www.iea.org/reports/world-energy-investment-2026/regional-dashboards	200	—	0	—
+https://www.ilo.org/publications/flagship-reports/employment-and-social-trends-2026	sin respuesta	—	28	—
+https://www.incibe.es/linea-de-ayuda-en-ciberseguridad	200	—	0	—
+https://www.inditex.com/itxcomweb/gb/en/investors/corporate-governance/shareholder-structure	403	—	0	—
+https://www.inditex.com/itxcomweb/gp/en/investors/finance	403	—	0	—
+https://www.investing.com/crypto/bitcoin/historical-data	403	—	0	—
+https://www.investing.com/indices/s-p-500-stocks-above-20-day-average-historical-data	403	—	0	—
+https://www.investing.com/indices/s-p-500-stocks-above-50-day-average-historical-data	403	—	0	—
+https://www.investing.com/indices/sp-500-stocks-above-200-day-average-historical-data	403	—	0	—
+https://www.investor.gov/introduction-investing/general-resources/news-alerts/alerts-bulletins/investor-bulletins/new-t1-settlement-cycle-what-investors-need-know-investor-bulletin	403	—	0	—
+https://www.ishares.com/us/products/239536/ishares-china-largecap-etf	200	—	0	—
+https://www.ishares.com/us/products/239561/ishares-gold-trust-iau	200	—	0	—
+https://www.ishares.com/us/products/239665/ishares-msci-japan-etf	200	—	0	—
+https://www.ishares.com/us/products/239705/ishares-semiconductor-etf-soxx	200	—	0	—
+https://www.ishares.com/us/products/239855/ishares-silver-trust-slv	200	—	0	—
+https://www.ishares.com/us/products/333011/ishares-bitcoin-trust-etf/	200	—	0	—
+https://www.ishares.com/us/products/337614/ishares-bitcoin-trust-etf	200	—	0	—
+https://www.ismworld.org/supply-management-news-and-reports/reports/ism-pmi-reports/services/august/	200	—	0	—
+https://www.ismworld.org/supply-management-news-and-reports/reports/rob-report-calendar/	sin respuesta	—	28	—
+https://www.jbs.cam.ac.uk/faculty-research/centres/alternative-finance/publications/cambridge-digital-mining-industry-report/	200	—	0	—
+https://www.jpmorgan.com/payments/newsroom/jpm-coin-live-on-ethereum	200	—	0	—
+https://www.jpmorgan.com/payments/newsroom/kinexys-future-of-finance-awards-2026	200	—	0	—
+https://www.jpmorganchase.com/newsroom/from-the-desk-of/america-needs-a-stronger-scam-prevention-strategy	200	—	0	—
+https://www.jpx.co.jp/english/markets/indices/realvalues/index.html	200	—	0	—
+https://www.justice.gov/atr/case/us-v-visa-inc-2024	sin respuesta	—	28	—
+https://www.kansascityfed.org/research/jackson-hole-economic-symposium/	sin respuesta	—	28	—
+https://www.kansascityfed.org/research/jackson-hole-economic-symposium/jackson-hole-faqs/	200	—	0	—
+https://www.kitco.com/news/article/2026-11-13/goldman-sachs-cuts-year-end-gold-price-target-4150oz-2027-target-4800oz	200	—	0	—
+https://www.linkedin.com/in/luigui-herrera	999	—	0	—
+https://www.londonstockexchange.com/en/quote/equity/NG~/national-grid-plc	200	—	0	—
+https://www.londonstockexchange.com/en/quote/equity/PSON/company-page	200	—	0	—
+https://www.lvmh.com/en/investors/frequently-asked-questions	sin respuesta	—	28	—
+https://www.lvmh.com/en/publications/continued-growth-in-the-third-quarter-of-2026	200	—	0	—
+https://www.marketwatch.com/story/a-stock-market-sell-signal-has-been-silenced-but-these-bank-of-america-strategists-say-its-too-early-to-buy-8cdf98c8	401	—	0	—
+https://www.merlintrader.com/weekly-market-pulse/	200	—	0	—
+https://www.microsoft.com/en-us/investor/earnings/fy-2027-q1/press-release-webcast	403	—	0	—
+https://www.mufgresearch.com/fx/monthly-foreign-exchange-outlook-november-2026	200	—	0	—
+https://www.nasdaq.com/press-release/palantir-announces-date-second-quarter-2026-earnings-release-and-webcast-2026-07-13	sin respuesta	—	28	—
+https://www.nationalgrid.com/investors/shareholder-information/faqs	403	—	0	—
+https://www.nist.gov/news-events/news/2024/08/announcing-approval-three-federal-information-processing-standards-fips	200	—	0	—
+https://www.nist.gov/publications/artificial-intelligence-risk-management-framework-generative-artificial-intelligence	sin respuesta	—	28	—
+https://www.nist.gov/publications/fault-tolerant-neutral-atom-architecture-universal-quantum-computation	sin respuesta	—	28	—
+https://www.novonordisk.com/about/corporate-governance.html	sin respuesta	—	28	—
+https://www.nyse.com/trade/hours-calendars	sin respuesta	—	28	—
+https://www.oecd.org/en/publications/2026/09/the-space-economy-at-a-glance-2026_92b228b7.html	sin respuesta	—	28	—
+https://www.osha.gov/otm/section-4-safety-hazards/chapter-4	sin respuesta	—	28	—
+https://www.pib.gov.in/PressReleasePage.aspx?PRID=2295500&lang=1&reg=48	sin respuesta	—	28	—
+https://www.prnewswire.com/news-releases/franco-nevada-reports-q3-2026-results-302936997.html	sin respuesta	—	28	—
+https://www.reuters.com/business/finance/global-markets-flows-graphic-2026-11-13/	401	—	0	—
+https://www.reuters.com/business/us-equity-funds-draw-renewed-inflows-treasury-yields-ease-2026-10-16/	401	—	0	—
+https://www.reuters.com/world/asia-pacific/chinas-trade-surplus-soars-past-1-trillion-october-exports-jump-352-yy-2026-11-10/	401	—	0	—
+https://www.reuters.com/world/china/global-markets-global-markets-2026-10-16/	401	—	0	—
+https://www.rheinmetall.com/en/investor-relations/share/basic-information	200	—	0	—
+https://www.rheinmetall.com/en/media/news-watch/news/2026/11/2026-11-05-rheinmetall-news-quarterly-statement-q3	sin respuesta	—	28	—
+https://www.rtx.com/news/news-center/2026/10/20/rtx-reports-q3-2026-results	200	—	0	—
+https://www.safe.gov.cn/safe/2026/0206/27116.html	sin respuesta	—	28	—
+https://www.santander.com/es/sala-de-comunicacion/notas-de-prensa/2026/09/santander-y-coursera-ofrecen-100000-plazas-de-formacion-gratuita-en-ia-datos-o-liderazgo-ante-la-transformacion-del-mercado-laboral	200	—	0	—
+https://www.santanderopenacademy.com/es/faq.html	sin respuesta	—	28	—
+https://www.sc.com/	200	—	0	—
+https://www.sca.isr.umich.edu/	200	—	0	—
+https://www.se.com/ww/en/about-us/investor-relations/share-information/share-price/	sin respuesta	—	28	—
+https://www.sec.gov/Archives/edgar/data/1024478/000102447826000048/rok-20260930.htm	sin respuesta	—	28	—
+https://www.sec.gov/Archives/edgar/data/1045810/000104581026000075/nvda-20260726.htm	403	—	0	—
+https://www.sec.gov/Archives/edgar/data/1045810/000104581026000082/nvda-20261111.htm	403	—	0	—
+https://www.sec.gov/Archives/edgar/data/1067983/000119312526352200/xslForm13F_X02/56757.xml	403	—	0	—
+https://www.sec.gov/Archives/edgar/data/1067983/000119312526463399/xslForm13F_X02/60471.xml	403	—	0	—
+https://www.sec.gov/Archives/edgar/data/1100663/000119312526327967/d132214d497k.htm	403	—	0	—
+https://www.sec.gov/Archives/edgar/data/1262039/000126203926000007/ftnt-20251231.htm	403	—	0	—
+https://www.sec.gov/Archives/edgar/data/1403161/000140316126000134/v-20260930.htm	403	—	0	—
+https://www.sec.gov/Archives/edgar/data/1418819/000141881926000053/pressreleaseq32026.htm	403	—	0	—
+https://www.sec.gov/Archives/edgar/data/1456346/000110465926032133/fnv-20251231xex99d1.htm	403	—	0	—
+https://www.sec.gov/Archives/edgar/data/1468522/000146852226000062/delistingeffectiveness.htm	sin respuesta	—	28	—
+https://www.sec.gov/Archives/edgar/data/1507605/000150760526000028/mara-20260930.htm	403	—	0	—
+https://www.sec.gov/Archives/edgar/data/1535527/000153552726000038/crwd-20261031.htm	403	—	0	—
+https://www.sec.gov/Archives/edgar/data/1582202/000158220226000007/xslForm13F_X02/InfoTable_Q22026.xml	403	—	0	—
+https://www.sec.gov/Archives/edgar/data/1582202/000158220226000008/xslForm13F_X02/InfoTable_Q32026.xml	403	—	0	—
+https://www.sec.gov/Archives/edgar/data/1651562/000114036126020399/ef20072971_8k.htm	sin respuesta	—	28	—
+https://www.sec.gov/Archives/edgar/data/1651562/000165156226000015/cour-20251231.htm	403	—	0	—
+https://www.sec.gov/Archives/edgar/data/1679788/000167978826000122/coin-20260930.htm	403	—	0	—
+https://www.sec.gov/Archives/edgar/data/1697748/000110465926096910/xslForm13F_X02/infotable.xml	403	—	0	—
+https://www.sec.gov/Archives/edgar/data/1697748/000110465926126785/xslForm13F_X02/infotable.xml	403	—	0	—
+https://www.sec.gov/Archives/edgar/data/1824920/000119312526449829/ionq-20260930.htm	403	—	0	—
+https://www.sec.gov/Archives/edgar/data/1838359/000110465926125161/rgti-20260930x10q.htm	403	—	0	—
+https://www.sec.gov/Archives/edgar/data/1876042/000187604226000311/crcl-20260930.htm	sin respuesta	—	28	—
+https://www.sec.gov/Archives/edgar/data/2026053/000117266126003790/xslForm13F_X02/infotable.xml	403	—	0	—
+https://www.sec.gov/Archives/edgar/data/2026053/000117266126005426/xslForm13F_X02/infotable.xml	403	—	0	—
+https://www.sec.gov/Archives/edgar/data/2026053/000117266126005426/xslForm13F_X02/primary_doc.xml	sin respuesta	—	28	—
+https://www.sec.gov/Archives/edgar/data/2026053/000117266126005427/xslForm13F_X02/infotable.xml	403	—	0	—
+https://www.sec.gov/Archives/edgar/data/2110105/000162828026072454/qnt-20260930.htm	403	—	0	—
+https://www.sec.gov/Archives/edgar/data/937966/000162828026011377/asml-2025xannualxreportx.htm	403	—	0	—
+https://www.sec.gov/edgar/browse/?CIK=1718405&owner=exclude	403	—	0	—
+https://www.sec.gov/newsroom/press-releases/2017-163	403	—	0	—
+https://www.sec.gov/newsroom/press-releases/2026-30-sec-clarifies-application-federal-securities-laws-crypto-assets	403	—	0	—
+https://www.sec.gov/rules-regulations/2026/03/s7-2026-09	403	—	0	—
+https://www.sec.gov/rules-regulations/staff-guidance/frequently-asked-questions-about-form-13f	403	—	0	—
+https://www.shopify.com/investors/stock-information	200	—	0	—
+https://www.shopify.com/news/shopify-q3-2026-financial-results	200	—	0	—
+https://www.siemens.com/lt-lt/company/investor-relations/share-bonds-rating/basic-data-key-share-figures/	200	—	0	—
+https://www.sipri.org/publications/2026/sipri-fact-sheets/trends-world-military-expenditure-2025	200	—	0	—
+https://www.snb.ch/en/the-snb/mandates-goals/investment-assets/reserves-bonds	200	—	0	—
+https://www.spdrgoldshares.com/usa/	sin respuesta	—	28	—
+https://www.spglobal.com/spdji/en/methodology/article/sp-us-indices-methodology/	sin respuesta	—	28	—
+https://www.ssga.com/library-content/products/fund-data/etfs/us/navhist-us-en-gld.xlsx	200	—	0	—
+https://www.ssga.com/us/en/individual/etfs/spdr-gold-shares-gld	200	—	0	—
+https://www.stats.gov.cn/english/	sin respuesta	—	28	—
+https://www.stats.gov.cn/szst/	sin respuesta	—	28	—
+https://www.superfinanciera.gov.co/CargaDriver/index.jsp	sin respuesta	—	28	—
+https://www.theocc.com/clearance-and-settlement/expiration-calendars	403	—	0	—
+https://www.tradingview.com/script/89W4VF7T/	sin respuesta	—	28	—
+https://www.tradingview.com/script/IwGynP3T-JPM-Collar-Levels-SPX/	405	—	0	GET 200
+https://www.un.org/en/desa/WUP-2025	sin respuesta	—	28	—
+https://www.unesco.org/reports/gem-report/en/2026-monitoring-sdg4	200	—	0	—
+https://www.usgs.gov/data/mineral-commodity-summaries-2026-data-release	403	—	0	—
+https://www.usgs.gov/publications/mineral-commodity-summaries-2026	403	—	0	—
+https://www.vaneck.com/us/en/investments/gold-miners-etf-gdx/	sin respuesta	—	28	—
+https://www.vinci.com/en/finance/share/stock-data	200	—	0	—
+https://www.vinci.com/en/newsroom/press-releases/further-growth-revenue-and-order-intake	200	—	0	—
+https://www.vulcanmaterials.com/news-and-events/press-releases/2026/vulcan-reports-third-quarter-2026-results-122513	200	—	0	—
+https://www.wheatonpm.com/about/Our-Business-Model/default.aspx	403	—	0	—
+https://www.whitehouse.gov/releases/2026/03/president-donald-j-trump-unveils-national-ai-legislative-framework/	200	—	0	—
+https://www.who.int/es/news-room/fact-sheets/detail/ageing-and-health	200	—	0	—
+https://www.worldbank.org/en/events/2025/09/30/global-findex-2025-connectivity-and-financial-inclusion-in-the-digital-economy	200	—	0	—
+https://www.worldbank.org/en/publication/globalfindex/report	200	—	0	—
+https://www.wri.org/insights/highest-water-stressed-countries	200	—	0	—
+https://www.xylem.com/en-us/resources/press-releases/xylem-reports-third-quarter-2026-results-and-announces-strategic-actions-to-accelerate-growth/	sin respuesta	—	28	—
+https://www2.census.gov/ces/wp/2026/CES-WP-26-25R.pdf	200	—	0	—

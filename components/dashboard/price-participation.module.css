@@ -59,7 +59,7 @@
 .chartCanvas svg { width: 100%; height: 100%; overflow: visible; }
 .chartCanvas:focus-visible { outline: 2px solid var(--pp-gold); outline-offset: 5px; border-radius: 2px; }
 .chartReference { stroke: #8c8a7d; stroke-width: 1; stroke-dasharray: 4 4; }
-.chartReferenceLabel { position: absolute; left: 18px; padding: 1px 5px; transform: translateY(-120%); background: #fcfaf4e6; color: var(--pp-muted); font-size: 10px; pointer-events: none; }
+.chartReferenceLabel { position: absolute; left: 18px; padding: 1px 5px; transform: translateY(-120%); background: #fcfaf4; color: var(--pp-muted); font-size: 10px; pointer-events: none; }
 .chartLine { fill: none; }
 .chartCursor { stroke: var(--pp-gold); stroke-width: .8; opacity: .8; }
 .chartLevel { stroke: var(--pp-green); stroke-width: .6; stroke-dasharray: 2 4; opacity: .45; pointer-events: none; }

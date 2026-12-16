@@ -338,13 +338,27 @@ export function parseResearchReport(json: string, label: string): ParsedResearch
     throw new TomDecayDataError(`${label}.canonical_tom_days is not a list of integers`);
   }
 
+  const version = text(report, "version", label);
+  const provenanceLabel = `${label}.source_provenance`;
+  const returnDefinition = optionalText(provenance, "return_definition")
+    ?? optionalText(provenance, "market_return_definition");
+  const inputSha256 = optionalText(provenance, "input_sha256");
+  const snapshot = optionalText(provenance, "snapshot");
+  if (version === "0.4.0") {
+    if (!snapshot || !inputSha256 || !/^[a-f0-9]{64}$/.test(inputSha256)) {
+      throw new TomDecayDataError(`${provenanceLabel} lacks a named snapshot and valid input_sha256`);
+    }
+  } else if (!returnDefinition) {
+    throw new TomDecayDataError(`${provenanceLabel} lacks a return definition`);
+  }
+
   const selectedYear = jsonNumber(breakpoint, "selected_year", `${label}.exploratory_breakpoint`);
   if (!Number.isInteger(selectedYear)) {
     throw new TomDecayDataError(`${label}.exploratory_breakpoint.selected_year is not a year`);
   }
 
   return {
-    toolVersion: text(report, "version", label),
+    toolVersion: version,
     symbol: text(report, "symbol", label),
     source: text(report, "source", label),
     start: text(report, "start", label),
@@ -355,9 +369,9 @@ export function parseResearchReport(json: string, label: string): ParsedResearch
       provider: text(provenance, "provider", `${label}.source_provenance`),
       dataset: optionalText(provenance, "dataset"),
       symbol: optionalText(provenance, "symbol") ?? text(report, "symbol", label),
-      returnDefinition:
-        optionalText(provenance, "return_definition")
-        ?? text(provenance, "market_return_definition", `${label}.source_provenance`),
+      inputSha256,
+      snapshot,
+      returnDefinition,
       downloadUrl: optionalText(provenance, "download_url"),
       downloadSha256: optionalText(provenance, "download_sha256"),
     },

@@ -1,3 +1,4 @@
+import { reportLanguagePairs } from "../reports/english-report-paths.ts";
 import { trendCatalog, trendPath, trendsMethodologyPath } from "../trends/catalog.ts";
 
 export const bilingualRoutePairs = [
@@ -8,7 +9,7 @@ export const bilingualRoutePairs = [
   { es: "/diagnostico", en: "/en/diagnostic" },
   { es: "/inversionista", en: "/en/investor" },
   { es: "/fragilidad-de-portafolio", en: "/en/portfolio-fragility" },
-  { es: "/proteccion", en: "/en/protection" },
+  { es: "/simuladordedecisiones", en: "/en/financial-decision-simulator" },
   { es: "/protege-tu-dinero", en: "/en/protect-your-money" },
   { es: "/dashboard", en: "/en/dashboard" },
   { es: "/analisisyperpectivas", en: "/en/reports" },
@@ -22,6 +23,7 @@ export const bilingualRoutePairs = [
   { es: "/investigacion", en: "/en/research" },
   { es: "/investigacion/td3", en: "/en/research/td3" },
   { es: "/investigacion/el-fantasma-de-una-anomalia", en: "/en/research/the-ghost-of-an-anomaly" },
+  ...reportLanguagePairs,
   { es: "/legal", en: "/en/legal" },
 ] as const;
 

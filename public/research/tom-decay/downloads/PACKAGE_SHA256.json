@@ -1,0 +1,86 @@
+{
+  "FUENTES.md": {
+    "bytes": 2983,
+    "sha256": "b0348a4929ab32d57ad16e1520e7aedee8dba22c55f4f00c35bcb7dcc63a2ac4"
+  },
+  "NOTA-DE-REVISION.md": {
+    "bytes": 3012,
+    "sha256": "f0c1b5f0760cb69e59990f9e928e742b91ee6e6e8d88c4a55db26d87fd76bf77"
+  },
+  "README.md": {
+    "bytes": 3415,
+    "sha256": "cfb03dd94577cddf8403d94ee64f82448ed67b528917745188fbfacb5385d9de"
+  },
+  "inputs/french.csv": {
+    "bytes": 408576,
+    "sha256": "6bcd52dccb93100ea6bb4ebc22e1868e1a28d90387c2498f33ad052cd597d81a"
+  },
+  "inputs/yahoo.csv": {
+    "bytes": 550701,
+    "sha256": "ff15fb4f05fca109635b8cd9fa49d0d84ce9aa93f9d1cc9984529e6ea064b443"
+  },
+  "qtomdecay.ado": {
+    "bytes": 2177,
+    "sha256": "64434ffccbbf6af76b52cfc22d2773ce868a632e7630ee5366abbb43ff268936"
+  },
+  "qtomdecay.pkg": {
+    "bytes": 118,
+    "sha256": "f992319504b91fd0c8f74c5c90470e8a3f0028c0d29a85d9b4a34fa48e55e8ba"
+  },
+  "qtomdecay.sthlp": {
+    "bytes": 1329,
+    "sha256": "2bf7fe2eb92bfb705989ad7a088f84c7f34820faa06db09f8652fee02e81181f"
+  },
+  "qtomdecay_core.py": {
+    "bytes": 36501,
+    "sha256": "d41a70dc32037c6da8222bf744deb1e6e5c8d2c303c72391854e6f17c0f99566"
+  },
+  "reproduce_tom_decay.do": {
+    "bytes": 1352,
+    "sha256": "9cd05d96da6cb52d0a971a0bc5475eb432a15840bd9b7d535313d48079347ea0"
+  },
+  "stata.toc": {
+    "bytes": 61,
+    "sha256": "4f629a5025fe31cd77a079a7cdcf3665962ba7d494d62e255c63adf976b358c7"
+  },
+  "tests/test_ado_structure.py": {
+    "bytes": 954,
+    "sha256": "c52481ba93227ab894bfe0c8fe627b308290df60bd04f0e105fd96f8496ff631"
+  },
+  "tests/test_pandas203_compat.py": {
+    "bytes": 891,
+    "sha256": "db23c926f3c7d73ed7addeb7e0f8134093c5675eb9f9ed68aba8c9d9138bde7f"
+  },
+  "tests/test_qtomdecay.py": {
+    "bytes": 3114,
+    "sha256": "f6e1c16e21fce78508725ab188d3526c5063b3ec8d4c688e4d22a3adbc8c600e"
+  },
+  "tests/test_revision.py": {
+    "bytes": 6514,
+    "sha256": "2ff9bb8e686e650497def4f010d6721a116ad0310f686c15756f0215c14fd742"
+  },
+  "tests/test_v03.py": {
+    "bytes": 3031,
+    "sha256": "c40b0578cbb6281b98a394c088c6615ba0e28ecba0569fc803f2aea94e573a15"
+  },
+  "validacion/newey_independiente.do": {
+    "bytes": 1500,
+    "sha256": "1ade477a4e4b3a16f6b060daf1cb5b42ada90db575d81824d1a7173782576f7e"
+  },
+  "validacion/newey_stata.csv": {
+    "bytes": 646,
+    "sha256": "ba2d187e9d40bf028e6cf910ee87b727da1b13f2c5b44698bcbb222dd9e22714"
+  },
+  "validacion/primas_por_periodo.csv": {
+    "bytes": 1009,
+    "sha256": "bba3a4b482af591368398cb32330b7796b965bcc12a6285703710fbddc4c77a3"
+  },
+  "validacion/tablas_anteriores.csv": {
+    "bytes": 4323,
+    "sha256": "1892a1191f2257ce5fc16f1f8ebe6094e03453092a35f808f1b3f2f5fa14d677"
+  },
+  "verificar.py": {
+    "bytes": 2406,
+    "sha256": "4e71690c749dd56daaa6c16f72367ba75b330d013510a33795de00928bf4df44"
+  }
+}

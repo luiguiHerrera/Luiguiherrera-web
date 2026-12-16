@@ -68,7 +68,7 @@ export function ReportsArchive({ reports, locale = "es" }: { reports: ArchiveRep
   const groups = [...new Set(visible.map(report => report.monthKey))];
   const pdf = latest?.downloads.find(format => format.label === "PDF");
 
-  return <main className={styles.page}>
+  return <div className={styles.page}>
     <header className={styles.hero}>
       <div className={styles.heroCopy}>
         <h1>{isEnglish ? "Reports" : "Análisis y perspectivas"}</h1>
@@ -101,5 +101,5 @@ export function ReportsArchive({ reports, locale = "es" }: { reports: ArchiveRep
       {!visible.length ? <p className={styles.empty}>{isEnglish ? "No reports are available for the selected period." : "No hay informes cargados del periodo seleccionado."}</p> : null}
     </div>
     <p className={styles.disclaimer}>{isEnglish ? "Educational and informational content. This is not personalized financial advice." : "Documento educativo e informativo. No constituye asesoría financiera personalizada."}</p>
-  </main>;
+  </div>;
 }

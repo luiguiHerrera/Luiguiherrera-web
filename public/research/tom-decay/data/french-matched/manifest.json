@@ -1,22 +1,20 @@
 {
-  "schema": "qtomdecay-manifest-v0.3",
-  "version": "0.3.1",
-  "created_at_utc": "2026-08-17T23:16:17.937308+00:00",
+  "schema": "qtomdecay-manifest-v0.4",
+  "version": "0.4.0",
   "source_provenance": {
-    "provider": "Kenneth French Data Library",
-    "dataset": "Fama/French 3 Factors [Daily]",
-    "market_return_definition": "(Mkt-RF + RF) / 100",
-    "download_url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/F-F_Research_Data_Factors_daily_CSV.zip",
-    "download_sha256": "39f9ae1d0e9f575024bc23145980ac270cea508fb67e592578b3f4d65f36d006"
+    "provider": "Kenneth French Data Library, June 2026 vintage",
+    "input_sha256": "6bcd52dccb93100ea6bb4ebc22e1868e1a28d90387c2498f33ad052cd597d81a",
+    "snapshot": "french.csv",
+    "version": "0.4.0"
   },
   "files": {
     "break_tests.csv": {
-      "bytes": 994,
-      "sha256": "ffc03e41864e2ab8d9825f12c25ae74cfede056a86fb17855d32f8632fe34e71"
+      "bytes": 996,
+      "sha256": "79b9ee13cd4755282fd94fe8bbbe4add3dacfafa08198ef3c0c92b2194312a20"
     },
     "break_tests.dta": {
       "bytes": 7395,
-      "sha256": "e8318b218263bc338c9e5de3be5bd1db0804b9a206f3d4f85ec1777a71ef83c0"
+      "sha256": "ba2d3ccd1c21b37f4f56dd9b2b8f14ea895477b73cb71e8e9e2d95abb365514a"
     },
     "calendar_concentration.csv": {
       "bytes": 554,
@@ -24,7 +22,7 @@
     },
     "calendar_concentration.dta": {
       "bytes": 6522,
-      "sha256": "a7c74bdd513071c3d134766f51c8256970f10d668d4d1ad599c060c6c9f4879a"
+      "sha256": "5bbccf7cdf111dbaca6c6dd79af2b8020748143e15cd4f0cd6a0b57b4e0d3dd4"
     },
     "calendar_pairwise_tests.csv": {
       "bytes": 572,
@@ -32,7 +30,7 @@
     },
     "calendar_pairwise_tests.dta": {
       "bytes": 7195,
-      "sha256": "ee8e6701fc7a4f54a81503b9bd17cf4dde0b66879a697c7e0c15d5d6c4253cc5"
+      "sha256": "3382fb4af3b5e09ca00ca6768ce7bfdbb7cd11d0eb5d33e28290042fb6f020dc"
     },
     "event_months.csv": {
       "bytes": 136642,
@@ -40,15 +38,15 @@
     },
     "event_months.dta": {
       "bytes": 86457,
-      "sha256": "5106606ac2ced98497be13bc814be56f076d139605185919bd7726b53904d2b0"
+      "sha256": "3ef796569c02f37ea730aefd3796be7d1812f4b68b7b9222d92a09619e80d089"
     },
     "exploratory_breakpoint_grid.csv": {
-      "bytes": 8596,
-      "sha256": "ea493be50e7ccea224f69ff7e050c130e0835ab47c77abbb62fea3fdfbaddbdd"
+      "bytes": 8588,
+      "sha256": "f8550bdeea49e132961906e79e341d6c45045a3b6d2923669bb2452ab4e2008f"
     },
     "exploratory_breakpoint_grid.dta": {
       "bytes": 9963,
-      "sha256": "383fc7a676e2d0cb2af722f334f9a825ed9f198ea64f48131ace245669dc59bf"
+      "sha256": "7447be28c9440409fdb457094c8e62f316fcd35d875f8cbbc1427abee850a0fe"
     },
     "pressure_reversal_by_settlement.csv": {
       "bytes": 490,
@@ -56,23 +54,23 @@
     },
     "pressure_reversal_by_settlement.dta": {
       "bytes": 4547,
-      "sha256": "aeba43fca9529568d2e53c5bf665f2de5a9a809e98b8463c7033069ccc890b3a"
+      "sha256": "fafb69c77eee0e6576138a082c7de9a7bebb61138f07bd31b9d1cc5f7e67f97b"
     },
     "publication_adjacent_tests.csv": {
-      "bytes": 867,
-      "sha256": "667d8d46fcd69377d3ac7f921bd166391242a1b5404d71d047232c5e40a1e0b7"
+      "bytes": 866,
+      "sha256": "39fd58091908603d323f5eb26c131471a5102634aaa24b8107417c3e347d5ded"
     },
     "publication_adjacent_tests.dta": {
       "bytes": 8059,
-      "sha256": "3f1a23a4db7942d19e45b9a2f4e0dcec747944f4fbc074d71da6eb9732a77e23"
+      "sha256": "eb006fe983205bd4d81d2cc0dcbc725fb46ed8bac14fbdd1e35a8455942d04d4"
     },
     "publication_regime_summary.csv": {
-      "bytes": 1187,
-      "sha256": "ee2ce0b4f5b08f2f583c19dd75346807125cf77958bde34e566ba89cf0fadf01"
+      "bytes": 1196,
+      "sha256": "82d7d006f3abc2ce4e0c41b8f3271c74e7a86a34dbc93fbc7db0b8e4b4ae6d9f"
     },
     "publication_regime_summary.dta": {
       "bytes": 9450,
-      "sha256": "acc89ea1fe73399f371029315cef27f57228c2efcf2615e942c8966c9476c8f3"
+      "sha256": "9dd17f9aab3c1033cbc04ad741202c1788c16951287633510c6dc811885782a1"
     },
     "relative_day_map.csv": {
       "bytes": 18751,
@@ -80,35 +78,35 @@
     },
     "relative_day_map.dta": {
       "bytes": 20606,
-      "sha256": "d1aeaf1d8e672c2ffe50388e2a2c42a9d1c7697d9781948ae241aa86785eda6c"
+      "sha256": "15e9bd1a8cd3041d0832974ca6f26da3fa3a941ec9a3480dd984fa261fe9e141"
     },
     "research_report.json": {
-      "bytes": 3056,
-      "sha256": "16ca1e0db85c927499e90e2ddd8ed14d3efdf8486ac6161f0f5db1539ab21d50"
+      "bytes": 2965,
+      "sha256": "a479f3240be4f04e9e373f95909b7a6832ac85579631d2faa246bdfdf8f11e04"
     },
     "rolling_premium.csv": {
-      "bytes": 11074,
-      "sha256": "43ed1384ba7a9277b88c437a10ea240b6a036b2a1df4e5aa1613f21974b4d331"
+      "bytes": 11075,
+      "sha256": "f5e8ba47114997911fbd353e81fc0c4fa007f7ca42d54b23cfaf4cc9a97463e3"
     },
     "rolling_premium.dta": {
       "bytes": 13595,
-      "sha256": "18a45fe504ee0090db48d9a08f1fada1bfa68af94b397663399ee9829dc4d1ad"
+      "sha256": "b9269781352c7c83a2b86e6b2a0a992815eb92fa4d6e70459de172ed98f27bdd"
     },
     "settlement_adjacent_tests.csv": {
-      "bytes": 623,
-      "sha256": "899c081561a6034bf6d42c15ad93ca5e4ba32300c16d5a49bcc113eb1944df31"
+      "bytes": 622,
+      "sha256": "34f96cd9077e1f72ba1965a283de74cc9555233a3db81284f5bb1a1095dbf6b8"
     },
     "settlement_adjacent_tests.dta": {
       "bytes": 7826,
-      "sha256": "240a982c1817b27ba06d5c99c50d0af47f6424dfeee857b3db78aad8f3b08f6d"
+      "sha256": "d6c44d4da05b48e89c12291df5b6ee3d07d336b3312bf63754ba14a9d9a28b91"
     },
     "settlement_regime_summary.csv": {
-      "bytes": 940,
-      "sha256": "09f76ec5da8c1bfbd9fc5e85aae9ca37d40b1ec8863c5fa477288d7b26fbdc4e"
+      "bytes": 952,
+      "sha256": "60307172afa186922a6940c84db99b76b5048765efc45bc0dd5241925a9a8ea4"
     },
     "settlement_regime_summary.dta": {
       "bytes": 9255,
-      "sha256": "2c6df264f6c3aa9ab26262720e3a12cc112da1dc6db588c4deb81f9606c26950"
+      "sha256": "3f0acd948a53a1ecf640a703f3dda831c2dc3c4e94c555d0ed356173c8b01f7b"
     },
     "settlement_timing_summary.csv": {
       "bytes": 336,
@@ -116,7 +114,7 @@
     },
     "settlement_timing_summary.dta": {
       "bytes": 4515,
-      "sha256": "d2b49d07b1916f9115534a4bd89ecac698fe04562e6644776541bcfe984d7373"
+      "sha256": "2b93a65f8ff0f3661f4450baa561b8efec173a1037324bfe44fceceaa8e58635"
     }
   }
 }

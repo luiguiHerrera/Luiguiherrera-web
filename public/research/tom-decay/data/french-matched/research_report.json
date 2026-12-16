@@ -1,14 +1,13 @@
 {
-  "schema": "qtomdecay-v0.3",
-  "version": "0.3.1",
+  "schema": "qtomdecay-v0.4",
+  "version": "0.4.0",
   "symbol": "USMKT",
   "source": "french",
   "source_provenance": {
-    "provider": "Kenneth French Data Library",
-    "dataset": "Fama/French 3 Factors [Daily]",
-    "market_return_definition": "(Mkt-RF + RF) / 100",
-    "download_url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/F-F_Research_Data_Factors_daily_CSV.zip",
-    "download_sha256": "39f9ae1d0e9f575024bc23145980ac270cea508fb67e592578b3f4d65f36d006"
+    "provider": "Kenneth French Data Library, June 2026 vintage",
+    "input_sha256": "6bcd52dccb93100ea6bb4ebc22e1868e1a28d90387c2498f33ad052cd597d81a",
+    "snapshot": "french.csv",
+    "version": "0.4.0"
   },
   "start": "1950-01-03",
   "end": "2026-06-30",
@@ -18,6 +17,8 @@
     2,
     3
   ],
+  "unknown_calendar_sessions": 0,
+  "sessions_without_return": 0,
   "event_time_definition": "T=0 is the last trading day of each month",
   "rolling_years": 10,
   "pressure_windows": {
@@ -51,11 +52,11 @@
     "minimum_years_each_side": 10,
     "selected_year": 1991,
     "selected_cutoff": "1991-01-01 00:00:00",
-    "tom_premium_pre": 0.0014614684671875216,
-    "tom_premium_post": 0.00035187091978230783,
-    "change_post_minus_pre": -0.0011095975474052137,
-    "change_hac_z": -2.997186008995914,
-    "naive_hac_p_unadjusted": 0.002724843971523949,
+    "tom_premium_pre": 0.0014645212191648333,
+    "tom_premium_post": 0.0003567167452384692,
+    "change_post_minus_pre": -0.001107804473926364,
+    "change_hac_z": -2.994171225056865,
+    "naive_hac_p_unadjusted": 0.0027519146163359487,
     "warning": "p-value is not multiplicity-adjusted and must not be read as a confirmatory test"
   },
   "methodology_notes": [

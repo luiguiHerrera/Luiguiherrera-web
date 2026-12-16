@@ -108,6 +108,20 @@ function extensionHighlights(assets: AssetStatSummary[], preferredTickers: strin
     }));
 }
 
+function breadthProjection(manifest: Awaited<ReturnType<typeof getStatisticalLevelsManifest>>) {
+  return {
+    statisticalSource: { name: manifest.source, url: manifest.sourceUrl, updated: manifest.generatedAt },
+    statisticalLevels: extensionHighlights(manifest.summaries, statisticalHighlightTickers),
+  };
+}
+
+export async function getDashboardBreadthInput(dashboard: DashboardData) {
+  return {
+    ...breadthProjection(await getStatisticalLevelsManifest()),
+    sectors: { data: dashboard.sectorRotation },
+  };
+}
+
 export async function buildWeeklyReportData(dashboardInput?: DashboardData) {
   const [dashboard, optionsProxy] = await Promise.all([
     dashboardInput ?? getDashboardData(),
@@ -142,11 +156,7 @@ export async function buildWeeklyReportData(dashboardInput?: DashboardData) {
   return {
     generatedAt,
     dataThrough,
-    statisticalSource: {
-      name: manifest.source,
-      url: manifest.sourceUrl,
-      updated: dataThrough,
-    },
+    ...breadthProjection(manifest),
     weekLabel: weekLabel(dataThrough),
     regimeSummary: dashboard.regimeSummary,
     executiveSummary: {
@@ -182,7 +192,6 @@ export async function buildWeeklyReportData(dashboardInput?: DashboardData) {
       generalEtfFlowsStatus: "Pendiente de fuente automatizada clara.",
     },
     optionsProxy,
-    statisticalLevels: extensionHighlights(manifest.summaries, statisticalHighlightTickers),
     seasonality,
     crossSignalRadar: dashboard.crossSignalRadar,
     roadmapItems,

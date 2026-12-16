@@ -79,7 +79,7 @@ export const tomDecayContentEs: TomDecayContent = {
     body: [
       "Si la historia fuera simplemente “la anomalía se publicó y los arbitradores la eliminaron”, debería aparecer una ruptura clara alrededor de 1987 ([[reference-ariel-1987|Ariel, 1987]]).",
       "No aparece.",
-      "En Yahoo/S&P 500, el premium pasa de {yahooFrom} a {yahooTo} bps diarios. En la réplica French de 1950+, pasa de {frenchFrom} a {frenchTo} bps.",
+      "En S&P 500, el premium pasa de {yahooFrom} a {yahooTo} bps diarios. En la réplica French de 1950+, pasa de {frenchFrom} a {frenchTo} bps.",
       "Los tests directos entre ambos regímenes no detectan una diferencia significativa.",
     ],
     chartTitle: "Cambio directo entre regímenes adyacentes",
@@ -113,7 +113,7 @@ export const tomDecayContentEs: TomDecayContent = {
     bandLabel: "Intervalo HAC 95 %",
     controlLabel: "Fuente de datos",
     controlOptions: [
-      { id: "yahoo", label: "Yahoo S&P 500" },
+      { id: "yahoo", label: "S&P 500" },
       { id: "french", label: "French US Market" },
       { id: "both", label: "Ambas" },
     ],
@@ -144,7 +144,7 @@ export const tomDecayContentEs: TomDecayContent = {
     eyebrow: "Replicación independiente",
     title: "El mismo patrón, otra fuente",
     body: [
-      "La primera muestra usa el S&P 500 de Yahoo Finance.",
+      "La primera muestra utiliza los cierres reconstruidos del S&P 500.",
       "La segunda reconstruye el retorno del mercado estadounidense a partir de Mkt-RF + RF de Kenneth French, sobre un universo value-weighted basado en CRSP.",
       "No son la misma serie y no pretendo que lo sean.",
       "Precisamente por eso importa la comparación: al cambiar proveedor y universo, el patrón central de decay permanece.",
@@ -152,10 +152,10 @@ export const tomDecayContentEs: TomDecayContent = {
     sources: [
       {
         id: "yahoo",
-        name: "Yahoo S&P 500",
-        provider: "Yahoo Finance vía yfinance",
+        name: "S&P 500",
+        provider: "Cierres reconstruidos del S&P 500",
         universe: "Índice S&P 500 (^GSPC)",
-        returnDefinition: "Variación porcentual del cierre ajustado del proveedor",
+        returnDefinition: "Variación porcentual de cierre a cierre",
       },
       {
         id: "french",
@@ -285,7 +285,7 @@ export const tomDecayContentEs: TomDecayContent = {
     title: "Reproduce la investigación",
     body: "La página publica el mismo paquete utilizado para validar los resultados.",
     dependencyNote: [
-      "Para ejecutar la reproducción necesitas el script `.do` y `qtomdecay v0.3.1`.",
+      "Para ejecutar la reproducción necesitas el script `.do` y `qtomdecay v0.4.0`.",
       "Los dos paquetes de outputs contienen los resultados congelados usados en esta página y permiten comprobar que tu reproducción coincide con la publicación.",
     ],
     dependencySummary: "Reproducción: 1 + 2 · Verificación completa: 1 + 2 + 3 + 4",
@@ -308,12 +308,12 @@ export const tomDecayContentEs: TomDecayContent = {
         role: "Reproducción · Paso 2",
         purpose: "Herramienta de investigación congelada usada en la validación final.",
         fileType: "ZIP",
-        version: "0.3.1",
-        href: "/research/tom-decay/downloads/qtomdecay_v0_3_1_statanow185.zip",
+        version: "0.4.0",
+        href: "/research/tom-decay/downloads/qtomdecay-0.4.0.zip",
       },
       {
         id: "yahoo-data",
-        name: "Outputs Yahoo S&P 500 1950+",
+        name: "Outputs S&P 500 1950+",
         role: "Verificación · Yahoo",
         purpose: "Regímenes, tests adyacentes, breaks, ventanas móviles y reporte de la muestra Yahoo.",
         fileType: "CSV · JSON",
@@ -362,7 +362,7 @@ export const tomDecayContentEs: TomDecayContent = {
         id: "data",
         title: "Procedencia de los datos",
         body: [
-          "Yahoo Finance vía yfinance, símbolo ^GSPC, retorno definido como variación porcentual del cierre ajustado del proveedor.",
+          "El retorno del S&P 500 se calcula de cierre a cierre en la serie reconstruida del índice.",
           "Kenneth French Data Library, Fama/French 3 Factors [Daily], con el retorno de mercado reconstruido como (Mkt-RF + RF) / 100 sobre un universo value-weighted basado en CRSP.",
           "Ambas series son distintas en proveedor y en universo. La comparación es deliberadamente una réplica independiente, no una duplicación.",
         ],
@@ -388,7 +388,7 @@ export const tomDecayContentEs: TomDecayContent = {
         title: "Estimación móvil",
         body: [
           "Ventana móvil fija de 10 años con punto final a cierre de año, intervalo HAC al 95 % y prima expresada en bps por día.",
-          "Las ventanas móviles son descriptivas. La última ventana de cada serie termina después del final de los datos y se marca como incompleta.",
+          "La última ventana termina en la fecha efectiva de cada fuente.",
         ],
       },
       {
@@ -486,13 +486,13 @@ export const tomDecayContentEs: TomDecayContent = {
 
   labels: {
     datasets: {
-      yahoo: { name: "Yahoo S&P 500", short: "Yahoo" },
+      yahoo: { name: "S&P 500", short: "S&P 500" },
       french: { name: "French US Market", short: "French" },
     },
     regimes: {
       PRE_PUBLICATION: { name: "Pre-publicación", short: "Pre-1987" },
       PUBLISHED_PRE_DECIMAL: { name: "Publicada / pre-decimalización", short: "1987–2001" },
-      POST_DECIMAL_PRE_T2: { name: "Post-decimalización / pre-T+2", short: "2001–2017" },
+      POST_DECIMAL_PRE_T2: { name: "Liquidación T+3", short: "T+3" },
       T2: { name: "T+2", short: "T+2" },
       T1: { name: "T+1", short: "T+1" },
     },

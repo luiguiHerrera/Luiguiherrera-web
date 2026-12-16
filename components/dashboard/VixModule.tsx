@@ -15,13 +15,13 @@ import type { VixDashboardData, VixHistoryPoint } from "@/lib/dashboard/types";
 type VixModuleProps = { data: VixDashboardData | null };
 type Locale = "es" | "en";
 
-function formatNumber(value: number | null, locale: Locale, digits = 1) {
-  return value === null || !Number.isFinite(value) ? locale === "en" ? "Unavailable" : "No disponible" : value.toFixed(digits);
+function formatNumber(value: number | null, locale: Locale, digits = 2) {
+  return value === null || !Number.isFinite(value) ? locale === "en" ? "Unavailable" : "No disponible" : new Intl.NumberFormat(locale, {minimumFractionDigits: digits, maximumFractionDigits: digits}).format(value);
 }
 
 function formatChange(value: number | null, locale: Locale) {
   if (value === null || !Number.isFinite(value)) return locale === "en" ? "Unavailable" : "No disponible";
-  return `${value > 0 ? "+" : ""}${value.toFixed(1)} pp`;
+  return `${value > 0 ? "+" : ""}${formatNumber(value, locale, 1)} pp`;
 }
 
 function formatSessionDate(value: string, locale: Locale) {
@@ -76,7 +76,7 @@ function VixLineChart({ history, locale }: { history: VixHistoryPoint[]; locale:
     <div className="min-w-0 bg-panelSoft px-3 py-4 sm:px-5 md:px-6 md:py-5" data-vix-spot-chart data-tone={tone}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brass">{locale === "en" ? "Recent evolution" : "Evolución reciente"}</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#795c2d]">{locale === "en" ? "Recent evolution" : "Evolución reciente"}</p>
           <p className="mt-1.5 text-sm font-semibold text-ink">{locale === "en" ? `Last ${history.length} valid sessions` : `Últimas ${history.length} sesiones válidas`}</p>
         </div>
         <div className="text-right text-xs leading-5 text-muted">
@@ -99,7 +99,7 @@ function VixLineChart({ history, locale }: { history: VixHistoryPoint[]; locale:
               <button
                 key={point.date}
                 type="button"
-                aria-label={`${formatSessionDate(point.date, locale)} · VIX ${point.value.toFixed(2)}`}
+                aria-label={`${formatSessionDate(point.date, locale)} · VIX ${formatNumber(point.value, locale, 2)}`}
                 className={`absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#47604f] outline-none transition-transform focus-visible:ring-2 focus-visible:ring-brass focus-visible:ring-offset-2 ${activeIndex === index ? "scale-125 bg-[#47604f]" : "bg-panel hover:scale-110"}`}
                 style={{ left: `${x}%`, top: `${y}%` }}
                 onMouseEnter={() => setActiveIndex(index)}
@@ -115,7 +115,7 @@ function VixLineChart({ history, locale }: { history: VixHistoryPoint[]; locale:
                 style={{ ...(active.x >= 14 && active.x <= 86 ? { left: `${active.x}%` } : {}), "--point-y": `${active.y}%` } as CSSProperties}
               >
                 <p className="font-semibold text-ink">{formatSessionDate(active.point.date, locale)}</p>
-                <p className="mt-1 tabular-nums text-muted">VIX <strong className="text-ink">{active.point.value.toFixed(2)}</strong></p>
+                <p className="mt-1 tabular-nums text-muted">VIX <strong className="text-ink">{formatNumber(active.point.value, locale, 2)}</strong></p>
               </div>
             ) : null}
           </div>
@@ -191,7 +191,7 @@ export function VixModule({ data }: VixModuleProps) {
         <div className="mt-5" data-vix-spot-analysis data-vix-spot-analytical-detail>
           <div className="grid gap-5 xl:grid-cols-[0.42fr_0.58fr] xl:items-start">
             <div className="min-w-0">
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brass">{locale === "en" ? "Analytical detail" : "Detalle analítico"}</p>
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#795c2d]">{locale === "en" ? "Analytical detail" : "Detalle analítico"}</p>
               <p className="mt-3 text-sm leading-6 text-muted">{available ? t(spot.vixDescription) : unavailable} {available ? locale === "en" ? "The reading combines the absolute level, historical percentile, and recent momentum." : "La lectura combina nivel absoluto, percentil histórico y momentum reciente." : ""}</p>
               <div className="mt-4 grid grid-cols-2 border-y border-line">
                 {detailMetrics.map(([label, value], index) => (
@@ -230,9 +230,9 @@ export function VixModule({ data }: VixModuleProps) {
           </div>
 
           <div className="mt-3 flex flex-wrap gap-x-8 gap-y-3 border-t border-line pt-3 text-xs text-muted">
-            <div><span className="font-semibold uppercase tracking-[0.12em] text-brass">{locale === "en" ? "Source" : "Fuente"}</span><a href={spot?.sourceUrl} className="ml-2 font-medium text-ink underline-offset-4 hover:underline" target="_blank" rel="noreferrer">{spot?.sourceName}</a></div>
-            <div><span className="font-semibold uppercase tracking-[0.12em] text-brass">{locale === "en" ? "Updated" : "Actualización"}</span><span className="ml-2 font-medium text-ink">{available ? formatObservationUpdate(spot.lastObservationDate, spot.lastUpdated, locale) : unavailable}</span></div>
-            <div><span className="font-semibold uppercase tracking-[0.12em] text-brass">{locale === "en" ? "Frequency" : "Frecuencia"}</span><span className="ml-2 font-medium text-ink">{t(spot?.updateFrequency)}</span></div>
+            <div><span className="font-semibold uppercase tracking-[0.12em] text-[#795c2d]">{locale === "en" ? "Source" : "Fuente"}</span><a href={spot?.sourceUrl} className="ml-2 font-medium text-ink underline-offset-4 hover:underline" target="_blank" rel="noreferrer">{spot?.sourceName}</a></div>
+            <div><span className="font-semibold uppercase tracking-[0.12em] text-[#795c2d]">{locale === "en" ? "Updated" : "Actualización"}</span><span className="ml-2 font-medium text-ink">{available ? formatObservationUpdate(spot.lastObservationDate, spot.lastUpdated, locale) : unavailable}</span></div>
+            <div><span className="font-semibold uppercase tracking-[0.12em] text-[#795c2d]">{locale === "en" ? "Frequency" : "Frecuencia"}</span><span className="ml-2 font-medium text-ink">{t(spot?.updateFrequency)}</span></div>
           </div>
           <p className="mt-3 text-xs leading-5 text-muted">{t(spot?.reliabilityNote)}</p>
           <p className="mt-3 text-xs leading-5 text-muted">{locale === "en" ? "VIX is quoted in index points and represents annualized implied volatility over approximately 30 days. It is distinct from the monthly VX futures curve." : "El VIX se expresa en puntos del índice y representa volatilidad implícita anualizada a aproximadamente 30 días. Es distinto de la curva de futuros mensuales VX."}</p>

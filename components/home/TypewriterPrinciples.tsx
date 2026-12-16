@@ -67,7 +67,7 @@ export function TypewriterPrinciples({
       <p className="text-xs font-semibold uppercase tracking-[0.18em] text-petrol">
         {eyebrow}
       </p>
-      <p className="mt-3 min-h-[3.5rem] text-base leading-7 text-muted sm:min-h-[2rem] md:text-lg" data-home-typewriter-text>
+      <p className="mt-3 min-h-[3.5rem] text-base leading-7 text-[#49534c] sm:min-h-[2rem] md:text-lg" data-home-typewriter-text>
         <span>{currentPhrase.slice(0, visibleChars)}</span>
         <span aria-hidden="true" className="ml-1 inline-block h-5 w-px translate-y-1 animate-pulse bg-petrol motion-reduce:animate-none" />
       </p>

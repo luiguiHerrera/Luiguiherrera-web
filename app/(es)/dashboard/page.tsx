@@ -1,10 +1,12 @@
+import { visibilityMarker } from "@/lib/operations/supervisor-visible";
 import { getHistoricalRiskMetrics } from "@/lib/dashboard/get-historical-risk";
 import { buildUnavailableQuantRiskData } from "@/lib/dashboard/risk-models";
 import PriceParticipationCard from "@/components/dashboard/PriceParticipationCard";
 import type { PriceParticipationPublication } from "@/lib/dashboard/price-participation-source";
 import { getOfrFsiData } from "@/lib/dashboard/get-ofr-fsi-data";
 import { getPriceParticipationData } from "@/lib/dashboard/get-price-participation-data";
-import FinancialEnvironmentCard from "@/components/dashboard/FinancialEnvironmentCard";
+import { packOfr } from "@/lib/dashboard/ofr-fsi-wire";
+import { PackedFinancialEnvironmentCard } from "@/components/dashboard/FinancialEnvironmentCard";
 import type { OfrFsiSnapshot } from "@/lib/dashboard/ofr-fsi";
 import { BtcEtfFlowsModule } from "@/components/dashboard/BtcEtfFlowsModule";
 import { DashboardReadingGuide } from "@/components/dashboard/DashboardReadingGuide";
@@ -31,13 +33,18 @@ import { getDashboardData } from "@/lib/dashboard/get-dashboard-data";
 import { formatCapitalFlowDate } from "@/lib/dashboard/capital-flows-presentation";
 import { buildMarketBreadthValues } from "@/lib/dashboard/market-breadth";
 import { getRouteMetadata } from "@/lib/seo/site";
-import { buildWeeklyReportData } from "@/lib/reports/build-weekly-report-data";
 
 import { connection } from "next/server";
 
 export const revalidate = 3600;
 
 export const metadata = getRouteMetadata("/dashboard");
+
+async function loadLegacyBreadth(dashboard: Awaited<ReturnType<typeof getDashboardData>>, locale: "es" | "en") {
+  const { getDashboardBreadthInput } = await import("@/lib/reports/build-weekly-report-data");
+  const input = await getDashboardBreadthInput(dashboard);
+  return { values: buildMarketBreadthValues(input, locale), source: input.statisticalSource };
+}
 
 export default async function DashboardPage() {
   await connection();
@@ -57,9 +64,8 @@ export async function DashboardContent({ locale = "es", previewMcClellan = false
   const mcclellanData = showMcClellanPreview ? mcclellanPreviewData : dashboardData.marketContext?.breadth;
   const { btcEtfFlows, dashboardModules, gldFlowPressure, regimeSummary, sectorModule, sectorRotation, vix, vixTermStructure } = dashboardData;
   const quantRisk = { ...(dashboardData.quantRisk ?? buildUnavailableQuantRiskData("sector history unavailable")), historicalRisk };
-  const weeklyReportData = await buildWeeklyReportData(dashboardData);
+  const legacyBreadth = priceParticipation === undefined ? await loadLegacyBreadth(dashboardData, locale) : null;
   const remainingModules = dashboardModules.filter((module) => module.id !== "rates" && module.id !== "sectors" && module.id !== "vix" && module.id !== "btc-flows");
-  const breadthValues = buildMarketBreadthValues(weeklyReportData, locale);
   const flowModels = [
     ...(showSp500FlowsPreview ? capitalFlowsPreviewData.filter(data => data.id !== 'ewj') : publishedFlows),
     ...(showEthFlowsPreview && ethFlowsPreviewData ? [ethFlowsPreviewData] : []),
@@ -80,12 +86,12 @@ export async function DashboardContent({ locale = "es", previewMcClellan = false
   const sectorReady = sectorRotation && !['demo','fallback','unavailable','live_pending'].includes(sectorRotation.dataStatus);
   const latestBreadth = mcclellanData?.points.at(-1);
   const signed = (value:number | undefined) => value == null ? insufficient : new Intl.NumberFormat(locale === 'es' ? 'es-ES' : 'en-US',{maximumFractionDigits:1,minimumFractionDigits:1,signDisplay:'exceptZero'}).format(value);
-  const participationOverview: DashboardOverviewItem[] = [
-    { id:'positive-sectors', label:locale === 'en' ? 'Sectors advancing · 1W' : 'Sectores al alza · 1W', value:sectorReady ? breadthValues.positiveSectors : insufficient, date:sectorReady ? sourceDate(sectorRotation.lastUpdated) : undefined },
-    { id:'long-average', label:locale === 'en' ? 'Above long-term average' : 'Sobre la media de largo plazo', value:breadthValues.sectorsOverLongAverage, date:sourceDate(weeklyReportData.statisticalSource.updated) },
+  const participationOverview: DashboardOverviewItem[] = legacyBreadth ? [
+    { id:'positive-sectors', label:locale === 'en' ? 'Sectors advancing · 1W' : 'Sectores al alza · 1W', value:sectorReady ? legacyBreadth.values.positiveSectors : insufficient, date:sectorReady ? sourceDate(sectorRotation.lastUpdated) : undefined },
+    { id:'long-average', label:locale === 'en' ? 'Above long-term average' : 'Sobre la media de largo plazo', value:legacyBreadth.values.sectorsOverLongAverage, date:sourceDate(legacyBreadth.source.updated) },
     { id:'ramo', label:'RAMO', value:signed(latestBreadth?.oscillator), detail:locale === 'en' ? 'Participation momentum' : 'Impulso de la participación', date:sourceDate(mcclellanData?.cutoffDate) },
     { id:'rasi', label:'RASI', value:signed(latestBreadth?.summation), detail:locale === 'en' ? 'Accumulated breadth' : 'Amplitud acumulada', date:sourceDate(mcclellanData?.cutoffDate) },
-  ];
+  ] : [];
   const riskOverview = buildRiskOverview({ quantRisk, vixSpot: vix?.spot, vixTermStructure }, locale);
   const flowSummaryAsOf = new Date();
   const flowsOverview = flowOverviewItems(flowModels,locale,flowSummaryAsOf);
@@ -129,8 +135,10 @@ export async function DashboardContent({ locale = "es", previewMcClellan = false
         title={copy.title}
     >
 
-      <div className="mt-6 md:mt-8" data-market-snapshot={dashboardData.marketContext?.id} data-market-captured-at={dashboardData.marketContext?.capturedAt}>
-        {financialEnvironment !== undefined ? <FinancialEnvironmentCard locale={locale} snapshot={financialEnvironment} /> : (
+      <div className="mt-6 md:mt-8" data-market-snapshot={dashboardData.marketContext?.id} data-market-captured-at={dashboardData.marketContext?.capturedAt}
+      data-operations-observations={visibilityMarker(locale, process.env.VERCEL_GIT_COMMIT_SHA, financialEnvironment, mcclellanData, flowModels, historicalRisk, quantRisk, vixTermStructure)}
+      data-ofr-source-hash={financialEnvironment?.sourceHash} data-ofr-refresh-status={financialEnvironment?.refreshStatus}>
+        {financialEnvironment !== undefined ? <PackedFinancialEnvironmentCard locale={locale} snapshot={packOfr(financialEnvironment)} /> : (
         <IntegratedRegimeModule
           data={regimeSummary}
           locale={locale}
@@ -167,7 +175,7 @@ export async function DashboardContent({ locale = "es", previewMcClellan = false
 
       <div className="mt-6 space-y-4 md:mt-8 md:space-y-6">
         {priceParticipation !== undefined ? <PriceParticipationCard locale={locale} asOf={flowSummaryAsOf.toISOString()} input={priceParticipation ? { ...priceParticipation, breadth: mcclellanData ?? null } : null} /> : null}
-        {priceParticipation === undefined ? <section className="grid min-w-0 gap-3 [&>*]:min-w-0" aria-labelledby="market-participation-section" data-market-participation-section>
+        {legacyBreadth ? <section className="grid min-w-0 gap-3 [&>*]:min-w-0" aria-labelledby="market-participation-section" data-market-participation-section>
           <DashboardSectionOverview id="market-participation-section" title={copy.participationSection} items={participationOverview} />
           <details data-dashboard-section="participation" data-detail-disclosure open={showMcClellanPreview || undefined}>
             <summary>
@@ -180,11 +188,11 @@ export async function DashboardContent({ locale = "es", previewMcClellan = false
                 {sectorRotation ? <SectorRotationChart data={sectorRotation} /> : <SectorRotationUnavailable locale={locale} module={sectorModule} />}
                 <MarketBreadthPanel
                   locale={locale}
-                  values={breadthValues}
+                  values={legacyBreadth.values}
                   statisticalSource={{
-                    name: weeklyReportData.statisticalSource.name,
-                    url: weeklyReportData.statisticalSource.url,
-                    updated: weeklyReportData.statisticalSource.updated,
+                    name: legacyBreadth.source.name,
+                    url: legacyBreadth.source.url,
+                    updated: legacyBreadth.source.updated,
                   }}
                   sectorSource={{
                     name: sectorRotation?.sourceName ?? sectorModule.sourceName,

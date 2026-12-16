@@ -380,7 +380,7 @@ export const td3VisualContent: Record<Td3PaperLocale, Td3VisualContent> = {
           title: "Reproducibilidad",
           text: "El paper documenta scripts de datos, entorno, entrenamiento, benchmarks, validación estadística y robustez. La trazabilidad respalda inspección y réplica, no sustituye evidencia live-forward.",
           link: {
-            href: "https://github.com/luiguiHerrera/portfolio_drl_td3",
+            href: "https://github.com/luiguiHerrera/drl-portfolio-evaluation",
             label: "Repositorio del proyecto",
             description: "Código, scripts y evidencia reproducible del protocolo TD3.",
           },
@@ -595,7 +595,7 @@ export const td3VisualContent: Record<Td3PaperLocale, Td3VisualContent> = {
           title: "Reproducibility",
           text: "The paper documents data, environment, training, benchmark, statistical-validation and robustness scripts. Traceability supports inspection and replication; it does not replace live-forward evidence.",
           link: {
-            href: "https://github.com/luiguiHerrera/portfolio_drl_td3",
+            href: "https://github.com/luiguiHerrera/drl-portfolio-evaluation",
             label: "Project repository",
             description: "Code, scripts and reproducible evidence for the TD3 protocol.",
           },

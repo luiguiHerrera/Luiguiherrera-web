@@ -1,3 +1,4 @@
+import { decemberEnglishEdition as december, firstDecember2026Report } from "@/lib/reports/first-december-2026";
 import { ReportsArchive, type ArchiveReport } from "@/components/reports/ReportsArchive";
 import { currentEnglishReport } from "@/lib/reports/english-reports";
 import catalogue from "@/lib/reports/english-archive-catalogue.json";
@@ -8,6 +9,13 @@ export const metadata = getRouteMetadata("/en/reports");
 
 export default function ReportsPage() {
   const reports: ArchiveReport[] = [
+    {
+      id: firstDecember2026Report.id, title: december.title, label: december.label,
+      summary: december.summary, excerpt: december.summary, monthKey: firstDecember2026Report.monthKey,
+      monthLabel: "December 2026", editionAt: firstDecember2026Report.editionAt,
+      publishedAt: firstDecember2026Report.publishedAt, status: firstDecember2026Report.status,
+      href: december.href, downloads: [],
+    },
     {
       id: edition.id, title: currentEnglishReport.title, label: "Second report of November 2026",
       summary: currentEnglishReport.summary, excerpt: currentEnglishReport.summary,

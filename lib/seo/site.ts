@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { trendCatalog, trendPath, trendsMethodologyPath } from "../trends/catalog.ts";
 import {
   bilingualRoutePairs,
+  findBilingualRoutePair,
   getTranslatedPathname,
 } from "../i18n/language-pairs.ts";
 
@@ -156,14 +157,14 @@ const seoRouteContent: readonly Omit<SeoRouteDefinition, "alternatePathname">[] 
       "Analyze portfolio concentration, diversification, correlation, risk contribution, drawdown, and stress with bundled or local historical data.",
   },
   {
-    pathname: "/proteccion",
+    pathname: "/simuladordedecisiones",
     language: "es",
     title: "Simulador de decisiones financieras | Protección",
     description:
       "Simulador educativo de decisiones financieras para revisar deuda, productos con referidos, finca raíz, ETF, portafolio familiar y señales de alerta antes de invertir.",
   },
   {
-    pathname: "/en/protection",
+    pathname: "/en/financial-decision-simulator",
     language: "en",
     title: "Financial decision simulator | Risk protection",
     description:
@@ -172,16 +173,16 @@ const seoRouteContent: readonly Omit<SeoRouteDefinition, "alternatePathname">[] 
   {
     pathname: "/protege-tu-dinero",
     language: "es",
-    title: "Alertas para tu dinero | Checklist antes de invertir",
+    title: "Protege tu dinero | Diligencia previa y actuación",
     description:
-      "Checklist educativo basado en criterios públicos de protección al inversor para revisar entidad, producto, documentación, presión comercial, promesas y señales de alerta.",
+      "Revisa una propuesta de inversión según su servicio y jurisdicción. Consulta fuentes oficiales y medidas si ya entregaste dinero.",
   },
   {
     pathname: "/en/protect-your-money",
     language: "en",
-    title: "Money warning signs | Checklist before investing",
+    title: "Protect your money | Due diligence and response",
     description:
-      "An educational checklist for reviewing entities, products, documentation, custody, promises, commercial pressure, liquidity and exit rights.",
+      "Review an investment offer by service and jurisdiction. Find official sources and practical steps if you have already sent money.",
   },
   {
     pathname: "/dashboard",
@@ -250,14 +251,14 @@ const seoRouteContent: readonly Omit<SeoRouteDefinition, "alternatePathname">[] 
     language: "es",
     title: "Recursos para inversionistas | Scripts TradingView y herramientas",
     description:
-      "Herramientas open-source que he desarrollado para estudiar niveles estadísticos y contexto de mercado en TradingView.",
+      "Mis scripts open-source para TradingView y el paquete Stata-Python para reproducir la investigación El fantasma de una anomalía.",
   },
   {
     pathname: "/en/resources",
     language: "en",
     title: "Investor resources | TradingView scripts and tools",
     description:
-      "Open-source tools I have developed to study statistical levels and market context in TradingView.",
+      "My open-source TradingView scripts and the Stata–Python package for replicating the research in The Ghost of an Anomaly.",
   },
   {
     pathname: "/metodologia",
@@ -372,20 +373,28 @@ export function getSeoRoute(pathname: string) {
 }
 
 export function languageAlternates(pathname: string) {
-  const route = getSeoRoute(pathname);
-  if (!route?.alternatePathname) return null;
+  const pair = findBilingualRoutePair(pathname);
+  if (!pair) return null;
+  return { es: absoluteUrl(pair.es), en: absoluteUrl(pair.en), "x-default": absoluteUrl(pair.es) };
+}
 
-  const alternate = getSeoRoute(route.alternatePathname);
-  if (!alternate) return null;
+export const seoCanonicalAliases: Readonly<Record<string, string>> = {
+  "/en/market": "/en/dashboard",
+  "/en/quant-lab": "/en/research/td3",
+  "/mercado": "/dashboard",
+  "/quant-lab": "/investigacion/td3",
+};
 
-  const esPathname = route.language === "es" ? route.pathname : alternate.pathname;
-  const enPathname = route.language === "en" ? route.pathname : alternate.pathname;
-
-  return {
-    es: absoluteUrl(esPathname),
-    en: absoluteUrl(enPathname),
-    "x-default": absoluteUrl(esPathname),
-  };
+export function canonicalLinkHeader(pathname: string) {
+  const canonical = seoCanonicalAliases[pathname] ?? pathname;
+  const alternates = languageAlternates(canonical);
+  const links = [`<${absoluteUrl(canonical)}>; rel="canonical"`];
+  if (alternates) {
+    for (const [language, url] of Object.entries(alternates)) {
+      links.push(`<${url}>; rel="alternate"; hreflang="${language}"`);
+    }
+  }
+  return links.join(", ");
 }
 
 export function buildSeoMetadata(definition: SeoRouteDefinition): Metadata {
@@ -427,4 +436,3 @@ export function getRouteMetadata(pathname: string): Metadata {
   if (!definition) throw new Error(`Missing SEO route definition for ${pathname}`);
   return buildSeoMetadata(definition);
 }
-

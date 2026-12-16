@@ -12,14 +12,15 @@ This site is educational and informational. It does not provide personalized inv
 - Presupuesto personal: https://www.luiguiherrera.com/presupuesto
 - Gestión de deudas: https://www.luiguiherrera.com/deudas
 - Diagnóstico del inversionista: https://www.luiguiherrera.com/diagnostico
-- Simulador de decisiones financieras: https://www.luiguiherrera.com/proteccion
+- Simulador de decisiones financieras: https://www.luiguiherrera.com/simuladordedecisiones
 - Alertas para tu dinero: https://www.luiguiherrera.com/protege-tu-dinero
 - Dashboard de régimen de mercado: https://www.luiguiherrera.com/dashboard
-- Informes de mercado: https://www.luiguiherrera.com/informes
-- Niveles estadísticos: https://www.luiguiherrera.com/niveles-estadisticos
+- Informes de mercado: https://www.luiguiherrera.com/analisisyperpectivas
+- Niveles estadísticos: https://www.luiguiherrera.com/analisiscuantitativo
 - Tendencias: https://www.luiguiherrera.com/tendencias
 - Recursos: https://www.luiguiherrera.com/recursos
 - Metodología: https://www.luiguiherrera.com/metodologia
+- El fantasma de una anomalía (qtomdecay 0.4.0): https://www.luiguiherrera.com/investigacion/el-fantasma-de-una-anomalia
 - Investigación TD3: https://www.luiguiherrera.com/investigacion/td3
 
 ## Main English pages
@@ -27,14 +28,15 @@ This site is educational and informational. It does not provide personalized inv
 - Budget: https://www.luiguiherrera.com/en/budget
 - Debt: https://www.luiguiherrera.com/en/debt
 - Investor diagnostic: https://www.luiguiherrera.com/en/diagnostic
-- Financial decision simulator: https://www.luiguiherrera.com/en/protection
+- Financial decision simulator: https://www.luiguiherrera.com/en/financial-decision-simulator
 - Money warning signs: https://www.luiguiherrera.com/en/protect-your-money
 - Market Regime Dashboard: https://www.luiguiherrera.com/en/dashboard
 - Weekly report: https://www.luiguiherrera.com/en/weekly-report
-- Statistical levels: https://www.luiguiherrera.com/en/statistical-levels
+- Statistical levels: https://www.luiguiherrera.com/en/quantitative-analysis
 - Trends: https://www.luiguiherrera.com/en/trends
 - Resources: https://www.luiguiherrera.com/en/resources
 - Methodology: https://www.luiguiherrera.com/en/methodology
+- The Ghost of an Anomaly (qtomdecay 0.4.0): https://www.luiguiherrera.com/en/research/the-ghost-of-an-anomaly
 - TD3 research: https://www.luiguiherrera.com/en/research/td3
 
 ## Reports and machine-readable files
@@ -133,4 +135,4 @@ This section is a complementary discovery aid, not an official indexing protocol
 ## Source and method notes
 - Dashboard methodology: https://www.luiguiherrera.com/metodologia
 - TD3 research: https://www.luiguiherrera.com/investigacion/td3
-- TD3 project repository: https://github.com/luiguiHerrera/portfolio_drl_td3
+- TD3 project repository: https://github.com/luiguiHerrera/drl-portfolio-evaluation

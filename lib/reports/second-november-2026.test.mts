@@ -64,10 +64,10 @@ test('calendar distinguishes release and call, uses confirmed UTC times and excl
 
 test('catalogue archives first November and preserves every previously published download byte', () => {
   assert.equal(activeMarketReport.id, report.id);
-  assert.equal(marketReports.length, 10);
+  assert.equal(marketReports.length, 11);
   assert.equal(marketReports.filter(item => item.status === 'actual').length, 1);
   assert.equal(getAdjacentReports(report.id).previousReport?.id, 'primer-informe-noviembre-2026');
-  assert.equal(getAdjacentReports(report.id).nextReport, null);
+  assert.equal(getAdjacentReports(report.id).nextReport?.id, 'primer-informe-diciembre-2026');
   const base = '8ce104066fe968026d24e0f006744f88e338585a';
   const files = execFileSync('git', ['ls-tree', '-r', '--name-only', base, 'public/reports'], { encoding: 'utf8' }).trim().split('\n').filter(file => /\.(html|md|pdf|ics)$/.test(file));
   assert.equal(files.length, 35);

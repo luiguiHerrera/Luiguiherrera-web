@@ -19,9 +19,12 @@ test("dashboard chapter children use an explicit h3 module heading without chang
 
   assert.match(primitive, /headingLevel: "h2" \| "h3"/);
   assert.match(primitive, /<Heading className=\{dashboardModuleTitleClassName\}>/);
-  assert.match(page, /<h2 id="market-participation-section"/);
-  assert.match(page, /<h2 id="vix-volatility-section"/);
-  assert.match(page, /<h2 id="capital-flows-section"/);
+  const overview = source("components/dashboard/DashboardSectionOverview.tsx");
+  assert.match(overview, /<h2 id=\{id\}>\{title\}<\/h2>/);
+  for (const id of ["market-participation-section", "vix-volatility-section", "capital-flows-section"]) {
+    assert.ok(page.includes(`aria-labelledby="${id}"`), `missing section label: ${id}`);
+    assert.ok(page.includes(`<DashboardSectionOverview id="${id}"`), `missing labelled heading: ${id}`);
+  }
 
   for (const path of childModules) {
     assert.match(source(path), /<DashboardModuleHeading headingLevel="h3">/);

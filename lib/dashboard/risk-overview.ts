@@ -70,9 +70,9 @@ export function buildRiskOverview({ quantRisk, vixSpot, vixTermStructure }: Risk
       secondary: {
         label: english ? "VX futures structure" : "Estructura de futuros VX",
         help:english ? "Shape of the verified monthly VX futures settlement curve. Contango and backwardation describe prices across maturities; they do not predict SPY returns. The settlement date belongs to the curve and can differ from the spot VIX date." : "Forma de la curva de liquidaciones verificadas de los futuros mensuales VX. Contango y backwardation describen los precios entre vencimientos; no predicen la rentabilidad de SPY. Su fecha de liquidación es propia y puede diferir de la del VIX al contado.",
-        value: curveAvailable ? dashboardText(locale, vixTermStructure.classification) : unavailable,
+        value: curveAvailable ? dashboardText(locale, vixTermStructure.classification) + (vixTermStructure.refreshStatus === "retained" ? (english ? " · Retained snapshot" : " · Corte conservado") : "") : unavailable,
         available: Boolean(curveAvailable),
-        date: curveAvailable ? observationDate(vixTermStructure.lastUpdated, locale) : undefined,
+        date: curveAvailable ? observationDate(vixTermStructure.settlementDate ?? vixTermStructure.lastUpdated, locale) : undefined,
       },
     },
     {

@@ -35,7 +35,7 @@ const entryways = [
   {
     title: "¿Qué decisión financiera estoy evaluando?",
     label: "04",
-    href: "/proteccion",
+    href: "/simuladordedecisiones",
     description: "Decisiones y margen de error.",
   },
   {
@@ -76,7 +76,8 @@ export default async function Home() {
   const { financialEnvironment, vix, vixTermStructure, marketContext } = await getHomeDashboardPreviewData();
 
   return (
-    <div data-market-snapshot={marketContext?.id} data-market-captured-at={marketContext?.capturedAt}>
+    <div data-market-snapshot={marketContext?.id} data-market-captured-at={marketContext?.capturedAt}
+      data-ofr-source-hash={financialEnvironment?.sourceHash} data-ofr-refresh-status={financialEnvironment?.refreshStatus}>
       <section className="estate-hero home-estate-hero relative overflow-hidden border-b border-line" data-home-hero>
         <div className="mx-auto grid min-h-[470px] max-w-7xl grid-cols-1 px-4 pb-48 pt-10 md:min-h-[650px] md:px-5 md:py-20 lg:grid-cols-[0.7fr_1fr] lg:items-center">
           <div className="relative z-20 max-w-2xl">
@@ -121,7 +122,7 @@ export default async function Home() {
             {homePathways.map((pathway) => (
               <Link key={pathway.href} href={pathway.href} className="estate-card group flex min-h-[11rem] flex-col rounded-[6px] border border-line p-5 transition hover:border-petrol focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-petrol">
                 <p className="text-xs font-semibold uppercase tracking-[0.18em] text-petrol">{pathway.label}</p>
-                <p className="mt-4 text-xs font-semibold uppercase tracking-[0.18em] text-brass">{pathway.domain}</p>
+                <p className="mt-4 text-xs font-semibold uppercase tracking-[0.18em] text-[#795c2d]">{pathway.domain}</p>
                 <h3 className="mt-2 text-2xl font-semibold leading-tight text-ink">{pathway.title}</h3>
                 <p className="mt-3 text-sm leading-6 text-muted">{pathway.description}</p>
                 <span className="mt-auto pt-5 text-sm font-semibold text-petrol transition group-hover:translate-x-0.5">Explorar <span aria-hidden="true">→</span></span>

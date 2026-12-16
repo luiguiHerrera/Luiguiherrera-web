@@ -1,3 +1,5 @@
+import { evaluateFreshness } from "../statistical-levels/operational-freshness";
+import type { PublishedOperationalEvidence } from "../statistical-levels/published-data";
 import type { AssetStatRecord, StatisticalLevelsManifest } from "../statistical-levels/types";
 import { PRICE_PARTICIPATION_SECTOR_TICKERS, type PriceParticipationInput, type PriceSeries } from "./price-participation";
 
@@ -8,13 +10,14 @@ type SnapshotIdentity = { id: string; revision?: string };
 type PublishedPricePage = {
   data: { asset: AssetStatRecord; manifest: Pick<StatisticalLevelsManifest, "baseline" | "sourceUrl"> };
   snapshot: SnapshotIdentity;
+  publication?: Pick<PublishedOperationalEvidence, "readFailure" | "producerFailureAt">;
 };
 type PublishedPriceSource = {
   source: { getAsset(ticker: string): Promise<AssetStatRecord> };
   snapshot: SnapshotIdentity;
 };
 export type PriceParticipationSourceDependencies = {
-  loadPublishedPage(selection: { asset: "SPY"; frequency: "daily"; window: "Full" }): Promise<PublishedPricePage>;
+  loadPublishedPage(selection: { asset: "SPY"; frequency: "daily"; window: "Full" }): Promise<PublishedPricePage | PriceParticipationPublication>;
   sourceForSnapshot(id: string, revision: string | null): Promise<PublishedPriceSource | null>;
   now?: () => Date;
 };
@@ -81,9 +84,17 @@ async function readPublication<T>(read: () => Promise<T>): Promise<T> {
   }
 }
 
+/** Reassess the economic cutoff even when Next serves its previous cached value. */
+export function pricePublicationAt(publication: PriceParticipationPublication, nowUtc: string): PriceParticipationPublication {
+  const { status } = evaluateFreshness({ ticker: "SPY", observedSession: publication.priceThrough, nowUtc,
+    retained: publication.refreshStatus === "retained" });
+  return { ...publication, refreshStatus: status };
+}
+
 /** One selected publication supplies every asset; no second market-data provider. */
 export async function loadPriceParticipationPublication(dependencies: PriceParticipationSourceDependencies): Promise<PriceParticipationPublication> {
   const publication = await readPublication(() => dependencies.loadPublishedPage({ asset: "SPY", frequency: "daily", window: "Full" }));
+  if ("series" in publication) return publication;
   const { snapshot } = publication;
   if (!/^[a-f0-9]{64}$/u.test(snapshot?.id ?? "") ||
       (snapshot.revision !== undefined && !/^[a-f0-9]{40}$/u.test(snapshot.revision))) {
@@ -112,13 +123,25 @@ export async function loadPriceParticipationPublication(dependencies: PriceParti
     .filter(date => date >= spyStart && date <= priceThrough).sort();
   series[0] = { ticker: "SPY", points: observedDates.map(date => spyPoints.get(date) ?? { date, close: null })
     .slice(-PRICE_PARTICIPATION_HISTORY_LIMIT) };
-  const retrievedAt = (dependencies.now ?? (() => new Date()))().toISOString();
-  return {
-    series, priceThrough,
-    authority: {
+  return pricePublicationOnRead({
+    series, priceThrough, authority: {
       id: baseline.id, ...(snapshot.revision ? { revision: snapshot.revision } : {}),
-      retrievedAt, sourceUrl: publicSourceUrl(publication.data.manifest.sourceUrl),
+      sourceUrl: publicSourceUrl(publication.data.manifest.sourceUrl),
     },
-    refreshStatus: "current",
+  }, publication.publication, (dependencies.now ?? (() => new Date()))());
+}
+
+export type PriceProjection = Pick<PriceParticipationPublication, "series" | "priceThrough"> & {
+  authority: Omit<PriceParticipationPublication["authority"], "retrievedAt">;
+};
+
+export function pricePublicationOnRead(projection: PriceProjection,
+  evidence: PublishedPricePage["publication"], now: Date): PriceParticipationPublication {
+  const retrievedAt = now.toISOString();
+  const { priceThrough } = projection;
+  return { ...projection, authority: { ...projection.authority, retrievedAt },
+    refreshStatus: evidence?.readFailure || (evidence?.producerFailureAt &&
+      priceThrough < (evaluateFreshness({ ticker: "SPY", observedSession: priceThrough, nowUtc: retrievedAt }).latestClosedSession ?? priceThrough))
+      ? "retained" : "current",
   };
 }
