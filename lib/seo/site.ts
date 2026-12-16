@@ -317,7 +317,7 @@ const seoRouteContent: readonly Omit<SeoRouteDefinition, "alternatePathname">[] 
     language: "es",
     title: "Evaluación realista de claims DRL | Market Lab",
     description:
-      "Paper interactivo sobre evaluación TD3 con costes, cash explícito, benchmarks comparables y validación estadística.",
+      "Qué ventaja conserva TD3 frente a reglas de inversión sencillas al igualar fechas y costes, medir diez entrenamientos y comprobar la incertidumbre estadística.",
     type: "article",
   },
   {
@@ -325,7 +325,7 @@ const seoRouteContent: readonly Omit<SeoRouteDefinition, "alternatePathname">[] 
     language: "en",
     title: "Realistic evaluation of DRL portfolio claims | Market Lab",
     description:
-      "Interactive paper on TD3 evaluation with costs, explicit cash, matched benchmarks and statistical validation.",
+      "Testing claims about TD3 portfolio allocation against simple rules with matched dates and costs, ten training runs and statistical controls.",
     type: "article",
   },
   {

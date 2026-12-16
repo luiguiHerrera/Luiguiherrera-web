@@ -747,7 +747,7 @@ for (const locale of ["es", "en"] as const) {
   assertIsoDate(editorial.modifiedAt, `td3.${locale}.modifiedAt`);
   assert(editorial.modifiedAt >= editorial.publishedAt);
   assert.equal(editorial.publishedAt, "2026-06-26");
-  assert.equal(editorial.modifiedAt, "2026-07-16");
+  assert.equal(editorial.modifiedAt, "2026-12-16");
   assert.equal(editorial.headline, td3PaperContent[locale].hero.title);
 }
 

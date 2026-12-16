@@ -1,0 +1,386 @@
+{
+  "zero_cash": [
+    {
+      "id": "BuyHold_GLD",
+      "rank": 1,
+      "sharpe": 1.3081884451675567,
+      "annualReturn": 0.2257082377484229,
+      "volatility": 0.1664043116160493,
+      "mandateRank": 1,
+      "mandateScore": 0.6893572912773549,
+      "drawdown": -0.1734831770796148
+    },
+    {
+      "id": "rolling_markowitz_long_only_52p",
+      "rank": 2,
+      "sharpe": 1.1988242479757492,
+      "annualReturn": 0.2761936033774554,
+      "volatility": 0.2245106918365903,
+      "mandateRank": 2,
+      "mandateScore": 0.6343247629632093,
+      "drawdown": -0.2106307713462841
+    },
+    {
+      "id": "momentum_winner_12p",
+      "rank": 3,
+      "sharpe": 0.8971611533196885,
+      "annualReturn": 0.3004846187538317,
+      "volatility": 0.3614291915419867,
+      "mandateRank": 15,
+      "mandateScore": 0.0,
+      "drawdown": -0.3093328814892037
+    },
+    {
+      "id": "trend_spy_cash_12p",
+      "rank": 4,
+      "sharpe": 0.8174290189188304,
+      "annualReturn": 0.0854594424902874,
+      "volatility": 0.1074537825814774,
+      "mandateRank": 3,
+      "mandateScore": 0.47190223736860254,
+      "drawdown": -0.1625884610537178
+    },
+    {
+      "id": "rolling_markowitz_min_variance_52p",
+      "rank": 5,
+      "sharpe": 0.8064203650326056,
+      "annualReturn": 0.081902279675345,
+      "volatility": 0.1043954327541812,
+      "mandateRank": 5,
+      "mandateScore": 0.3971936117303825,
+      "drawdown": -0.2308584938745816
+    },
+    {
+      "id": "rolling_risk_parity_inverse_vol_12p",
+      "rank": 6,
+      "sharpe": 0.7993464897270386,
+      "annualReturn": 0.0870721448064411,
+      "volatility": 0.1123861908810632,
+      "mandateRank": 11,
+      "mandateScore": 0.3403039651996994,
+      "drawdown": -0.269991400919034
+    },
+    {
+      "id": "Equal_Weight",
+      "rank": 7,
+      "sharpe": 0.7913205232039142,
+      "annualReturn": 0.0991563667059947,
+      "volatility": 0.1302191770174849,
+      "mandateRank": 8,
+      "mandateScore": 0.35227987343440254,
+      "drawdown": -0.2512975002879043
+    },
+    {
+      "id": "Equal_Weight_Risky",
+      "rank": 8,
+      "sharpe": 0.7913205232039137,
+      "annualReturn": 0.1224723954714679,
+      "volatility": 0.1627739712718562,
+      "mandateRank": 15,
+      "mandateScore": 0.0,
+      "drawdown": -0.3056136591486704
+    },
+    {
+      "id": "BuyHold_SPY",
+      "rank": 9,
+      "sharpe": 0.7634141117043921,
+      "annualReturn": 0.1209506174024004,
+      "volatility": 0.1681668290824719,
+      "mandateRank": 6,
+      "mandateScore": 0.3967634472166779,
+      "drawdown": -0.2247947201487099
+    },
+    {
+      "id": "V3_real_macro_vintage_clean_no_dxy_cap_0p70",
+      "rank": 10,
+      "sharpe": 0.7327139951044506,
+      "annualReturn": 0.08461653495374341,
+      "volatility": 0.12439220287226549,
+      "mandateRank": 4,
+      "mandateScore": 0.40881352664073667,
+      "drawdown": -0.19508257989693986
+    },
+    {
+      "id": "V7_real_macro_vintage_clean_no_dxy_garch_cap_0p80",
+      "rank": 11,
+      "sharpe": 0.6809663574928227,
+      "annualReturn": 0.08612999104700117,
+      "volatility": 0.12734486503333614,
+      "mandateRank": 10,
+      "mandateScore": 0.3435010487627105,
+      "drawdown": -0.21139754829846505
+    },
+    {
+      "id": "defensive_risk_off_12p",
+      "rank": 12,
+      "sharpe": 0.6507149699585638,
+      "annualReturn": 0.0858542307792935,
+      "volatility": 0.1423163741026759,
+      "mandateRank": 7,
+      "mandateScore": 0.3951066062600042,
+      "drawdown": -0.1883538534464882
+    },
+    {
+      "id": "V4_real_garch_current_cap_0p70",
+      "rank": 13,
+      "sharpe": 0.5180260605288036,
+      "annualReturn": 0.047059535641156405,
+      "volatility": 0.10280411044803288,
+      "mandateRank": 9,
+      "mandateScore": 0.3495872517001036,
+      "drawdown": -0.1843464354869825
+    },
+    {
+      "id": "V5_no_volatility_block_cap_0p50",
+      "rank": 14,
+      "sharpe": 0.5059126924324209,
+      "annualReturn": 0.0525765436050555,
+      "volatility": 0.1208053719342258,
+      "mandateRank": 12,
+      "mandateScore": 0.2821840788419499,
+      "drawdown": -0.2736497203961881
+    },
+    {
+      "id": "risk_adjusted_momentum_winner_12p_12p",
+      "rank": 15,
+      "sharpe": 0.5018355888550975,
+      "annualReturn": 0.1160294822516032,
+      "volatility": 0.309098785780903,
+      "mandateRank": 15,
+      "mandateScore": 0.0,
+      "drawdown": -0.4905901606354652
+    },
+    {
+      "id": "BuyHold_BTC-USD",
+      "rank": 16,
+      "sharpe": 0.4918542301179646,
+      "annualReturn": 0.1297733389675517,
+      "volatility": 0.5131787191095913,
+      "mandateRank": 15,
+      "mandateScore": 0.0,
+      "drawdown": -0.6430152393197859
+    },
+    {
+      "id": "60_40_SPY_TLT",
+      "rank": 17,
+      "sharpe": 0.3496406498886238,
+      "annualReturn": 0.0365960183849269,
+      "volatility": 0.1250640395691306,
+      "mandateRank": 13,
+      "mandateScore": 0.26395874208624154,
+      "drawdown": -0.2482794217772905
+    },
+    {
+      "id": "V8_ewma_garch_vol_current_cap_uncapped",
+      "rank": 18,
+      "sharpe": 0.33167020380509826,
+      "annualReturn": 0.048248478954693676,
+      "volatility": 0.17401530089892564,
+      "mandateRank": 14,
+      "mandateScore": 0.21826686988536875,
+      "drawdown": -0.2825870759872734
+    },
+    {
+      "id": "BuyHold_TLT",
+      "rank": 19,
+      "sharpe": -0.5489279650114005,
+      "annualReturn": -0.090453722230371,
+      "volatility": 0.1516641905461336,
+      "mandateRank": 15,
+      "mandateScore": 0.0,
+      "drawdown": -0.3921915115720767
+    }
+  ],
+  "bil_cash": [
+    {
+      "id": "BuyHold_GLD",
+      "rank": 1,
+      "sharpe": 1.3474054884786069,
+      "annualReturn": 0.2322936188088433,
+      "volatility": 0.1654320005729825,
+      "mandateRank": 1,
+      "mandateScore": 0.6787069428451181,
+      "drawdown": -0.1734831770796148
+    },
+    {
+      "id": "rolling_markowitz_long_only_52p",
+      "rank": 2,
+      "sharpe": 1.2195652401357844,
+      "annualReturn": 0.2816893030703187,
+      "volatility": 0.2241712232198908,
+      "mandateRank": 2,
+      "mandateScore": 0.6205389344347483,
+      "drawdown": -0.2106307529911757
+    },
+    {
+      "id": "momentum_winner_12p",
+      "rank": 3,
+      "sharpe": 0.9426637496448051,
+      "annualReturn": 0.321259470958446,
+      "volatility": 0.3605680539994521,
+      "mandateRank": 15,
+      "mandateScore": 0.0,
+      "drawdown": -0.3097942670536373
+    },
+    {
+      "id": "trend_spy_cash_12p",
+      "rank": 4,
+      "sharpe": 0.9032336086219156,
+      "annualReturn": 0.0955478136492284,
+      "volatility": 0.1075136622288839,
+      "mandateRank": 3,
+      "mandateScore": 0.4845367506366613,
+      "drawdown": -0.1572678836058595
+    },
+    {
+      "id": "Equal_Weight",
+      "rank": 5,
+      "sharpe": 0.8767629381289029,
+      "annualReturn": 0.1113021997378382,
+      "volatility": 0.1300632895424597,
+      "mandateRank": 9,
+      "mandateScore": 0.3613792353734329,
+      "drawdown": -0.2502947673645993
+    },
+    {
+      "id": "rolling_markowitz_min_variance_52p",
+      "rank": 6,
+      "sharpe": 0.8418310211156397,
+      "annualReturn": 0.0855647386178828,
+      "volatility": 0.1039724348932699,
+      "mandateRank": 4,
+      "mandateScore": 0.3894868900965547,
+      "drawdown": -0.2308587567687334
+    },
+    {
+      "id": "rolling_risk_parity_inverse_vol_12p",
+      "rank": 7,
+      "sharpe": 0.8367550757865162,
+      "annualReturn": 0.0912786749022951,
+      "volatility": 0.1119228345107243,
+      "mandateRank": 12,
+      "mandateScore": 0.33467517701846555,
+      "drawdown": -0.2699913295959265
+    },
+    {
+      "id": "Equal_Weight_Risky",
+      "rank": 8,
+      "sharpe": 0.8190831900245825,
+      "annualReturn": 0.1272980758925497,
+      "volatility": 0.1624407599572301,
+      "mandateRank": 15,
+      "mandateScore": 0.0,
+      "drawdown": -0.3056136113726518
+    },
+    {
+      "id": "BuyHold_SPY",
+      "rank": 9,
+      "sharpe": 0.7795225030534743,
+      "annualReturn": 0.1240489246586979,
+      "volatility": 0.1682616180460695,
+      "mandateRank": 5,
+      "mandateScore": 0.38294388925407,
+      "drawdown": -0.2247945431293709
+    },
+    {
+      "id": "V7_real_macro_vintage_clean_no_dxy_garch_cap_0p80",
+      "rank": 10,
+      "sharpe": 0.7548847133758281,
+      "annualReturn": 0.0935975479630169,
+      "volatility": 0.14658148536191717,
+      "mandateRank": 7,
+      "mandateScore": 0.37704917464187354,
+      "drawdown": -0.22371182261577208
+    },
+    {
+      "id": "defensive_risk_off_12p",
+      "rank": 11,
+      "sharpe": 0.6999200502562037,
+      "annualReturn": 0.0923217913210872,
+      "volatility": 0.1404246813239968,
+      "mandateRank": 6,
+      "mandateScore": 0.38144639899323246,
+      "drawdown": -0.1933586274362503
+    },
+    {
+      "id": "V3_real_macro_vintage_clean_no_dxy_cap_0p70",
+      "rank": 12,
+      "sharpe": 0.6822958217641761,
+      "annualReturn": 0.06887660051656734,
+      "volatility": 0.11271750611312423,
+      "mandateRank": 8,
+      "mandateScore": 0.36624299835603485,
+      "drawdown": -0.2080002928989754
+    },
+    {
+      "id": "V8_ewma_garch_vol_current_cap_0p70",
+      "rank": 13,
+      "sharpe": 0.6544986918410602,
+      "annualReturn": 0.06444312449802034,
+      "volatility": 0.12193597375898528,
+      "mandateRank": 13,
+      "mandateScore": 0.28988174795738814,
+      "drawdown": -0.2458568228144319
+    },
+    {
+      "id": "V4_real_garch_current_cap_0p80",
+      "rank": 14,
+      "sharpe": 0.5796987029534358,
+      "annualReturn": 0.05744237112990662,
+      "volatility": 0.12132762522533261,
+      "mandateRank": 11,
+      "mandateScore": 0.338608943786527,
+      "drawdown": -0.2217520382317879
+    },
+    {
+      "id": "BuyHold_BTC-USD",
+      "rank": 15,
+      "sharpe": 0.5029295440009841,
+      "annualReturn": 0.1361823205881858,
+      "volatility": 0.5131067754295661,
+      "mandateRank": 15,
+      "mandateScore": 0.0,
+      "drawdown": -0.6430152393197859
+    },
+    {
+      "id": "V5_no_volatility_block_cap_0p70",
+      "rank": 16,
+      "sharpe": 0.48589112749418356,
+      "annualReturn": 0.05398910917962425,
+      "volatility": 0.12985712356100038,
+      "mandateRank": 15,
+      "mandateScore": 0.0,
+      "drawdown": -0.3115491595663437
+    },
+    {
+      "id": "60_40_SPY_TLT",
+      "rank": 17,
+      "sharpe": 0.3739768167772648,
+      "annualReturn": 0.039726421321683,
+      "volatility": 0.1249610081510866,
+      "mandateRank": 14,
+      "mandateScore": 0.25250287517189135,
+      "drawdown": -0.248279353013473
+    },
+    {
+      "id": "risk_adjusted_momentum_winner_12p_12p",
+      "rank": 18,
+      "sharpe": 0.3643147207623331,
+      "annualReturn": 0.0160018943472748,
+      "volatility": 0.0465899265861962,
+      "mandateRank": 10,
+      "mandateScore": 0.35106038506600395,
+      "drawdown": -0.0903335946859553
+    },
+    {
+      "id": "BuyHold_TLT",
+      "rank": 19,
+      "sharpe": -0.5283992618658764,
+      "annualReturn": -0.0873474111125999,
+      "volatility": 0.1512384330258224,
+      "mandateRank": 15,
+      "mandateScore": 0.0,
+      "drawdown": -0.392191429079702
+    }
+  ]
+}
