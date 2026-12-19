@@ -24,7 +24,7 @@ const sha = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
 
 test('approved edition is archived, publicly registered and backed by its frozen snapshot', () => {
   assert.equal(report.status, 'actual');
-  assert.equal(activeMarketReport, marketReports[marketReports.length - 1]);
+  assert.equal(activeMarketReport, marketReports.filter(edition => edition.publishedAt && edition.status !== 'borrador').at(-1));
   assert.equal(marketReports.filter(r => r.status === 'actual').length, 1);
   assert.deepEqual(getMarketReportBySlug(report.id), { ...report, status: 'archivado' });
   assert.equal(getMarketReportBySlug('primer-informe-septiembre-2026')?.status, 'archivado');

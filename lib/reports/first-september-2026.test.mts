@@ -3,7 +3,6 @@ import test, { mock } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
 import { stripTypeScriptTypes } from 'node:module';
 import { marketReports, activeMarketReport, getMarketReportBySlug } from './market-reports.ts';
 import { firstSeptember2026AutomaticReadings, getHistoricalAutomaticReadings } from './historical-automatic-readings.ts';
@@ -17,10 +16,10 @@ const stats=json(base+'/statistical.json');
 const { universe } = createReportStatisticalEngine('2026-09-04');
 const evidence=JSON.parse(gunzipSync(readFileSync(base+'/prices-evidence.json.gz')).toString());
 const report=getMarketReportBySlug(id)!;
-const historicalCommit='e196b40969688e844737e9c163dcfd13e2213b8d';
+// Publication-era engine and integrity manifest from e196b40969688e844737e9c163dcfd13e2213b8d.
+const historicalEngine = readFileSync('scripts/qa-dashboard-historical/fixtures/regime-scoring-e196b409.ts.txt');
 const digest=(bytes:string|Buffer)=>createHash('sha256').update(bytes).digest('hex');
-const historicalBytes=(file:string)=>execFileSync('git',['show',`${historicalCommit}:${file}`],{maxBuffer:32*1024*1024});
-function historicalScoringSource(bytes=historicalBytes('lib/dashboard/regime-scoring.ts')) {
+function historicalScoringSource(bytes=historicalEngine) {
   assert.equal(digest(bytes),'b9822768cbda1954f571cc99d4b1c076ed931d21e568b1aaccc5c0857e33e2db');
   return stripTypeScriptTypes(bytes.toString(),{mode:'strip'});
 }
@@ -28,11 +27,9 @@ function historicalScoringSource(bytes=historicalBytes('lib/dashboard/regime-sco
 // This is not a fallback or a provider repair for the current Dashboard.
 const {buildRegimeSummary:buildHistoricalRegimeSummary}=await import(`data:text/javascript;base64,${Buffer.from(historicalScoringSource()).toString('base64')}`);
 function verifyHistoricalSnapshot(read=(file:string)=>readFileSync(file)) {
-  const integrity=historicalBytes(base+'/integrity.json');
+  const integrity=read(base+'/integrity.json');
   assert.equal(digest(integrity),'3e90386bfde2f76206449d8d84d342d28569609f7609578f746bcdcb0520b7cb');
-  assert.deepEqual(read(base+'/integrity.json'),integrity);
   for (const [file,hash] of Object.entries(JSON.parse(integrity.toString()).files)) {
-    assert.equal(digest(historicalBytes(base+'/'+file)),hash,file);
     assert.equal(digest(read(base+'/'+file)),hash,file);
   }
 }
@@ -162,7 +159,7 @@ test('current scoring fails closed on unchanged historical evidence without manu
 
 test('historical replay rejects substituted engine and altered snapshot authority',()=>{
   assert.throws(()=>historicalScoringSource(readFileSync('lib/dashboard/regime-scoring.ts')));
-  assert.throws(()=>historicalScoringSource(Buffer.concat([historicalBytes('lib/dashboard/regime-scoring.ts'),Buffer.from('\n')])));
+  assert.throws(()=>historicalScoringSource(Buffer.concat([historicalEngine,Buffer.from('\n')])));
   for (const file of ['integrity.json','automatic.json','dashboard-evidence.json']) {
     assert.throws(()=>verifyHistoricalSnapshot(path=>path===base+'/'+file?Buffer.concat([readFileSync(path),Buffer.from('\n')]):readFileSync(path)));
   }
@@ -198,7 +195,7 @@ for(const [ticker,n] of Object.entries({SPY:8,GLD:5,FXI:5,EWJ:7,BTCUSD:2,ETHUSD:
 }
 
 test('canonical content, asset order, future confirmed calendar and historical implied moves',()=>{
-  assert.equal(activeMarketReport, marketReports[marketReports.length - 1]);
+  assert.equal(activeMarketReport, marketReports.filter(edition => edition.publishedAt && edition.status !== 'borrador').at(-1));
   assert.equal(report.status,'archivado');
   assert.equal(marketReports.filter(r=>r.status==='actual').length,1);
   assert.equal(report.editorialCutoffAt,'2026-09-06');
@@ -230,14 +227,16 @@ test('canonical content, asset order, future confirmed calendar and historical i
 });
 
 test('all previously published artifacts remain byte-identical to the base commit',()=>{
-  const baseCommit='80e5cc26d29d68d71ff55022f6897bd3e08640bf';
-  for(const old of marketReports.filter(r=>r.publishedAt<report.publishedAt)){
-    for(const ext of ['pdf','html','md',...(old.calendarHref ? ['ics'] : [])]){
-      const file=ext==='ics' ? `public${old.calendarHref}` : `public/reports/${old.id}.${ext}`;
-      const original=execFileSync('git',['show',`${baseCommit}:${file}`],{maxBuffer:20*1024*1024});
-      assert.equal(createHash('sha256').update(readFileSync(file)).digest('hex'),createHash('sha256').update(original).digest('hex'),file);
-    }
+  // Sorted paths and byte hashes from 80e5cc26d29d68d71ff55022f6897bd3e08640bf.
+  const entries: string[] = [];
+  for (const edition of marketReports) {
+    if (!edition.publishedAt || !report.publishedAt || edition.publishedAt >= report.publishedAt) continue;
+    const files = ['pdf', 'html', 'md'].map(ext => `public/reports/${edition.id}.${ext}`);
+    if (edition.calendarHref) files.push('public' + edition.calendarHref);
+    for (const file of files) entries.push(file + '\t' + digest(readFileSync(file)) + '\n');
   }
+  assert.equal(entries.length, 15);
+  assert.equal(digest(entries.sort().join('')), 'c0631e33ab60f31063e09e728449ffc8e4f800389b23a8840861dd96d039b4a5');
 });
 
 test('September implied moves use the unchanged August publication as historical authority, not a new options observation',()=>{

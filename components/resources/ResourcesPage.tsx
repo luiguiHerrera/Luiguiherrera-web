@@ -4,6 +4,8 @@ import type { ReactNode } from "react";
 import Image from "next/image";
 import localFont from "next/font/local";
 import { tradingViewScripts } from "@/lib/resources/tradingview-scripts";
+import { sources as td3Sources } from "@/components/research/td3/sources";
+import { td3Editorial } from "@/lib/research/td3-editorial";
 import { tomDecayEditorial } from "@/lib/research/tom-decay/editorial";
 import { hasResources, resourcesContent } from "@/lib/resources/resources-content";
 import { ResourcesLibrary } from "./ResourcesLibrary";
@@ -53,6 +55,50 @@ function ResourceCard({ id, category, status, title, description, detail, childr
   );
 }
 
+function ResearchResource({ platform, locale }: { platform: "python" | "stata"; locale: "es" | "en" }) {
+  const { replication, td3 } = resourcesContent[locale];
+  const isPython = platform === "python";
+  const resource = isPython ? {
+    id: "drl-portfolio-evaluation",
+    status: "Python · PyTorch",
+    title: td3.title,
+    description: td3.description,
+    detail: td3.materials,
+    image: {
+      src: `/images/resources/td3-v3-seeds-${locale}.webp`,
+      alt: td3.alt, width: 1200, height: 700,
+      caption: td3.chart, source: "2022–2026",
+    },
+    code: td3Sources.repo + "#validate-committed-results",
+    action: td3.code,
+    study: td3Editorial[locale].pathname,
+  } : {
+    id: "qtomdecay",
+    status: "Stata · Python",
+    title: "qtomdecay 0.4.0",
+    description: replication.description,
+    detail: replication.materials,
+    image: {
+      src: `/research/tom-decay/edition-040/surface-${locale}-desktop.svg`,
+      alt: replication.alt, width: 618, height: 362,
+      caption: replication.chart, source: "S&P 500",
+    },
+    code: "/research/tom-decay/downloads/qtomdecay-0.4.0.zip",
+    action: replication.download,
+    study: tomDecayEditorial[locale].pathname,
+  };
+
+  return (
+    <ResourceCard id={resource.id} category={replication.category} status={resource.status}
+      title={resource.title} description={resource.description} detail={resource.detail} image={resource.image}>
+      <div className={styles.toolActions}>
+        <a className={styles.toolLink} href={resource.code} download={!isPython}>{resource.action}</a>
+        <a className={styles.toolLink} href={resource.study}>{replication.study}</a>
+      </div>
+    </ResourceCard>
+  );
+}
+
 export function ResourcesPage({ locale }: { locale: "es" | "en" }) {
   const content = resourcesContent[locale];
   return (
@@ -63,6 +109,14 @@ export function ResourcesPage({ locale }: { locale: "es" | "en" }) {
         author: { "@id": SITE_URL + "/#person" }, description: content.replication.description,
         url: absoluteUrl((locale === "es" ? "/recursos" : "/en/resources") + "#stata"),
         isPartOf: { "@id": absoluteUrl(tomDecayEditorial[locale].pathname) + "#technical-article" },
+      }} />
+      <JsonLd data={{
+        "@context": "https://schema.org", "@type": "SoftwareSourceCode",
+        name: "drl-portfolio-evaluation", programmingLanguage: "Python",
+        author: { "@id": SITE_URL + "/#person" }, description: content.td3.description,
+        codeRepository: td3Sources.repo,
+        url: absoluteUrl((locale === "es" ? "/recursos" : "/en/resources") + "#python"),
+        isPartOf: { "@id": absoluteUrl(td3Editorial[locale].pathname) + "#technical-article" },
       }} />
       <header className={styles.hero}>
         <div className={styles.heroVisual} aria-hidden="true">
@@ -88,26 +142,8 @@ export function ResourcesPage({ locale }: { locale: "es" | "en" }) {
                 <p>{category.description}</p>
               </div>
               <div className={styles.tools}>
-                {category.id === "stata" ? (
-                  <ResourceCard
-                    id="qtomdecay"
-                    category={content.replication.category}
-                    status="Stata · Python"
-                    title="qtomdecay 0.4.0"
-                    description={content.replication.description}
-                    detail={content.replication.materials}
-                    image={{
-                      src: `/research/tom-decay/edition-040/surface-${locale}-desktop.svg`,
-                      alt: content.replication.alt,
-                      width: 618, height: 362,
-                      caption: content.replication.chart, source: "S&P 500",
-                    }}
-                  >
-                    <div className={styles.toolActions}>
-                      <a className={styles.toolLink} href="/research/tom-decay/downloads/qtomdecay-0.4.0.zip" download>{content.replication.download}</a>
-                      <a className={styles.toolLink} href={tomDecayEditorial[locale].pathname}>{content.replication.study}</a>
-                    </div>
-                  </ResourceCard>
+                {category.id === "python" || category.id === "stata" ? (
+                  <ResearchResource platform={category.id} locale={locale} />
                 ) : tradingViewScripts.map((script) => (
                   <ResourceCard
                     key={script.id}

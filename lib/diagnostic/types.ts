@@ -1,4 +1,5 @@
 export type DiagnosticMode = "quick" | "complete";
+export const diagnosticMinutes = { quick: "20–30", complete: "40–60" } as const;
 export type DiagnosticLocale = "es" | "en";
 
 export type DiagnosticScoreKey =

@@ -1,3 +1,5 @@
+import { diagnosticMinutes } from "../diagnostic/types.ts";
+
 export type PersonalFinanceLocale = "es" | "en";
 
 export type PersonalFinanceRecommendationAction = {
@@ -144,14 +146,14 @@ export const personalFinanceEntryContent: Record<PersonalFinanceLocale, Personal
             actions: [
               {
                 label: "Diagnóstico rápido",
-                time: "≈10–15 min",
+                time: `≈${diagnosticMinutes.quick} min`,
                 description: "Una lectura inicial de tu preparación y del principal factor que deberías revisar.",
                 cta: "Hacer diagnóstico rápido →",
                 href: "/diagnostico?mode=quick",
               },
               {
                 label: "Diagnóstico completo",
-                time: "≈30–45 min",
+                time: `≈${diagnosticMinutes.complete} min`,
                 description: "Una evaluación más profunda de capacidad, experiencia, conducta, liquidez y tolerancia al riesgo.",
                 cta: "Hacer diagnóstico completo →",
                 href: "/diagnostico?mode=complete",
@@ -287,14 +289,14 @@ export const personalFinanceEntryContent: Record<PersonalFinanceLocale, Personal
             actions: [
               {
                 label: "Quick assessment",
-                time: "≈10–15 min",
+                time: `≈${diagnosticMinutes.quick} min`,
                 description: "An initial view of your readiness and the main factor you should review.",
                 cta: "Take quick assessment →",
                 href: "/en/diagnostic?mode=quick",
               },
               {
                 label: "Complete assessment",
-                time: "≈30–45 min",
+                time: `≈${diagnosticMinutes.complete} min`,
                 description: "A deeper assessment of capacity, experience, behavior, liquidity and risk tolerance.",
                 cta: "Take complete assessment →",
                 href: "/en/diagnostic?mode=complete",

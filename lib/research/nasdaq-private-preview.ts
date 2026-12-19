@@ -27,7 +27,7 @@ export async function serveNasdaqPreview(request: Request, lang: keyof typeof ed
   const edition = editions[lang];
   try {
     const bytes = await readFile(join(dir, edition.file));
-    if (createHash("sha256").update(bytes).digest("hex") !== edition.sha256) return notFound();
+    if (createHash("sha256").update(new Uint8Array(bytes)).digest("hex") !== edition.sha256) return notFound();
     const html = bytes.toString("utf8");
     if (html.split(edition.from).length !== 2) return notFound();
     return new Response(html.replace(edition.from, edition.to), {

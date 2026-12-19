@@ -49,6 +49,8 @@ const permanentRedirects = [
   ];
 
 const nextConfig: NextConfig = {
+  // unzipper loads its optional AWS client only when opening an archive from S3.
+  serverExternalPackages: ["unzipper"],
   async redirects() {
     return permanentRedirects;
   },
@@ -74,6 +76,13 @@ const nextConfig: NextConfig = {
         source: source === "/" ? source : source + "($)",
         headers: [{ key: "Link", value: canonicalLinkHeader(source) }],
       })),
+      { source: "/reports/segundo-informe-diciembre-2026-chart-data.json", headers: [{ key: "X-Robots-Tag", value: "noindex, follow" }] },
+      ...["segundo-informe-diciembre-2026", "second-december-2026"].flatMap((edition) =>
+        ["html", "pdf"].map((extension) => ({
+          source: `/reports/${edition}.${extension}`,
+          headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+        })),
+      ),
       { source: "/reports/primer-informe-diciembre-2026-chart-data.json", headers: [{ key: "X-Robots-Tag", value: "noindex, follow" }] },
       ...["html", "pdf"].map((extension) => ({
         source: `/reports/segundo-informe-noviembre-2026.${extension}`,
