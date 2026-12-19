@@ -121,8 +121,8 @@ test("makes Diagnostic the only two-depth recommendation and uses its real modes
     const actions = recommendation(locale, 3).actions;
     const completeAction = actions[1];
     assert.ok(completeAction);
-    assert.equal(actions[0].time, "≈10–15 min");
-    assert.equal(completeAction.time, "≈30–45 min");
+    assert.equal(actions[0].time, "≈20–30 min");
+    assert.equal(completeAction.time, "≈40–60 min");
     assert.match(actions[0].href, /diagnostic|diagnostico/);
     assert.match(actions[0].href, /mode=quick$/);
     assert.match(completeAction.href, /mode=complete$/);

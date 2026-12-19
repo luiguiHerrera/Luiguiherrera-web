@@ -1,3 +1,5 @@
+import { diagnosticMinutes } from "../../diagnostic/types.ts";
+
 export const es = {
   layout: {
     brand: "Market Lab",
@@ -12,7 +14,7 @@ export const es = {
       resources: "Recursos",
       about: "Sobre mí",
     },
-    diagnosticMenuItem: { href: "/diagnostico", label: "Diagnóstico del inversionista", shortLabel: "Diagnóstico", description: "Explora tu capacidad financiera y tolerancia al riesgo. Elige el modo rápido o completo." },
+    diagnosticMenuItem: { href: "/diagnostico", label: "Diagnóstico del inversionista", shortLabel: "Diagnóstico", description: "Explora tu capacidad financiera y tolerancia al riesgo." },
     startItems: [
       { href: "/diagnostico?mode=quick", label: "Diagnóstico rápido", shortLabel: "Rápido", description: "Lectura compacta de horizonte, liquidez, tolerancia y sesgos." },
       { href: "/diagnostico?mode=complete", label: "Diagnóstico completo", shortLabel: "Completo", description: "Evaluación más profunda por capacidad, objetivos, conducta y consistencia." },
@@ -33,8 +35,8 @@ export const es = {
       { href: "/investigacion/td3", label: "Evaluación realista de claims DRL", shortLabel: "TD3", description: "Costes, cash explícito, benchmarks comparables y validación estadística." },
     ],
     diagnosticItems: [
-      { href: "/diagnostico?mode=quick", label: "Diagnóstico rápido", shortLabel: "Rápido", description: "Lectura compacta de horizonte, liquidez, tolerancia y sesgos principales." },
-      { href: "/diagnostico?mode=complete", label: "Diagnóstico completo", shortLabel: "Completo", description: "Evaluación más profunda por capacidad, objetivos, conducta y consistencia." },
+      { href: "/diagnostico?mode=quick", label: "Diagnóstico rápido", shortLabel: "Rápido", minutes: diagnosticMinutes.quick, description: "Lectura compacta de horizonte, liquidez, tolerancia y sesgos principales." },
+      { href: "/diagnostico?mode=complete", label: "Diagnóstico completo", shortLabel: "Completo", minutes: diagnosticMinutes.complete, description: "Evaluación más profunda por capacidad, objetivos, conducta y consistencia." },
     ],
     protectionItems: [
       { href: "/simuladordedecisiones", label: "Simulador de decisiones financieras", shortLabel: "Simulador", description: "Casos cortos para entrenar preguntas antes de poner dinero en riesgo." },
@@ -42,7 +44,7 @@ export const es = {
     ],
     resourcesItems: [
       { href: "/recursos#tradingview", label: "TradingView", shortLabel: "TradingView", description: "Scripts públicos para niveles, contexto de mercado y seguimiento visual." },
-      { href: "/recursos#python", label: "Python", shortLabel: "Python", description: "Notebooks, simuladores y utilidades de análisis." },
+      { href: "/recursos#python", label: "Python", shortLabel: "Python", description: "Código y resultados de la evaluación de TD3." },
       { href: "/recursos#r", label: "R", shortLabel: "R", description: "Estadística, visualización y análisis reproducible." },
       { href: "/recursos#stata", label: "Stata", shortLabel: "Stata", description: "Econometría aplicada y plantillas académicas." },
       { href: "/recursos#cpp", label: "C++", shortLabel: "C++", description: "Cálculo eficiente y experimentos de bajo nivel." },

@@ -1,3 +1,4 @@
+import { secondDecember2026Report } from "./second-december-2026.ts";
 import { firstDecember2026Report } from "./first-december-2026.ts";
 import { secondOctober2026Report } from './second-october-2026.ts';
 import { firstNovember2026Report } from './first-november-2026.ts';
@@ -2129,6 +2130,7 @@ export const marketReports: MarketReport[] = [
   { ...firstNovember2026Report, status: "archivado" },
   secondNovember2026Report,
   firstDecember2026Report,
+  secondDecember2026Report,
 ];
 
 export const activeMarketReport = marketReports.find((report) => report.status === "actual") ?? marketReports[0];

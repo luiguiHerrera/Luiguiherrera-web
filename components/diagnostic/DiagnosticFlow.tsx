@@ -10,7 +10,7 @@ import styles from "./diagnostic.module.css";
 import { diagnosticProgress, isAnswered, updateDiagnosticAnswer, validateDiagnosticAnswers } from "@/lib/diagnostic/answers";
 import { getQuestionCounts, getQuestionsForMode } from "@/lib/diagnostic/questions";
 import { scoreDiagnostic } from "@/lib/diagnostic/scoring";
-import { DIAGNOSTIC_PROFILE_LABELS } from "@/lib/diagnostic/types";
+import { DIAGNOSTIC_PROFILE_LABELS, diagnosticMinutes } from "@/lib/diagnostic/types";
 import type { DiagnosticAnswers, DiagnosticFlag, DiagnosticLocale, DiagnosticMode, DiagnosticQuestion, DiagnosticScoreKey, PaiDimension, PaiMainWeakness, PaiStage, ReadinessLight } from "@/lib/diagnostic/types";
 
 const copy = {
@@ -409,8 +409,8 @@ function StartScreen({ locale, mode, setMode, start }: {
 }) {
   const text = copy[locale];
   const modes = [
-    { id: "quick", title: text.quickTitle, description: text.quickDescription, minutes: "20–30" },
-    { id: "complete", title: text.fullTitle, description: text.fullDescription, minutes: "40–60" },
+    { id: "quick", title: text.quickTitle, description: text.quickDescription },
+    { id: "complete", title: text.fullTitle, description: text.fullDescription },
   ] as const;
   return (
     <section className={styles.start} aria-labelledby="diagnostic-depth">
@@ -421,7 +421,8 @@ function StartScreen({ locale, mode, setMode, start }: {
         <p>{text.pace}</p>
       </div>
       <div className={styles.modeGrid}>
-        {modes.map(({ id, title, description, minutes }) => {
+        {modes.map(({ id, title, description }) => {
+          const minutes = diagnosticMinutes[id];
           const { base, maximum } = getQuestionCounts(id);
           const questions = locale === "es"
             ? `${base} preguntas, hasta ${maximum} con adaptativas`

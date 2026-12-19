@@ -251,14 +251,14 @@ const seoRouteContent: readonly Omit<SeoRouteDefinition, "alternatePathname">[] 
     language: "es",
     title: "Recursos para inversionistas | Scripts TradingView y herramientas",
     description:
-      "Mis scripts open-source para TradingView y el paquete Stata-Python para reproducir la investigación El fantasma de una anomalía.",
+      "Scripts de TradingView, código en Python para evaluar TD3 y el paquete qtomdecay en Stata para estudiar el cambio de mes.",
   },
   {
     pathname: "/en/resources",
     language: "en",
     title: "Investor resources | TradingView scripts and tools",
     description:
-      "My open-source TradingView scripts and the Stata–Python package for replicating the research in The Ghost of an Anomaly.",
+      "TradingView scripts, Python code for evaluating TD3 and the qtomdecay Stata package for studying the turn of the month.",
   },
   {
     pathname: "/metodologia",
