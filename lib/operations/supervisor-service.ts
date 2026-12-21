@@ -38,7 +38,7 @@ export async function inspectIndependentPublication(now: Date) {
 export async function inspectOperations(request: Request, dependencies = {
   readJournal: readHostedJournal, readPublic: readPublicDashboard, readIndependent: inspectIndependentPublication, now: () => new Date(),
 }) {
-  if (!matchesBearer(request,process.env.OPERATIONS_READ_SECRET)) return empty(401,'UNAUTHORIZED');
+  if (process.env.OPERATIONS_READ_SECRET === process.env.CRON_SECRET || !matchesBearer(request,process.env.OPERATIONS_READ_SECRET)) return empty(401,'UNAUTHORIZED');
   // A probe never turns a preview into a reader of production's private store.
   if (process.env.VERCEL_ENV !== 'production') return empty(403,'PRODUCTION_ONLY');
   const commit = process.env.VERCEL_GIT_COMMIT_SHA;

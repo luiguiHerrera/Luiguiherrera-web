@@ -1,4 +1,5 @@
-import { BlobError, BlobPreconditionFailedError, get, put } from '@vercel/blob';
+import { BlobError, BlobPreconditionFailedError } from '@vercel/blob';
+import { get, put } from '../operations/production-blob.ts';
 import type { VxRecord } from './vx-publication.ts';
 
 const strongEtag = (etag: unknown): etag is string => typeof etag === "string" && /^"[^"\r\n]+"$/.test(etag);

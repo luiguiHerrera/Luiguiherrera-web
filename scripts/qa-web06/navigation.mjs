@@ -1,6 +1,5 @@
 // Pass an isolated Playwright installation, engine, binary, origin and output JSON.
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -11,7 +10,6 @@ const browser = await createRequire(path.join(tools, "package.json"))("playwrigh
   .launch({executablePath, timeout:15000});
 const results = [];
 const zip = "/research/tom-decay/downloads/qtomdecay-0.4.0.zip";
-const zipHash = "67032752e6707d0ec9e7bdc071b54284012ad11f34c5ffe0e7ddd4a47cc779cd";
 
 try {
   for (const width of [1440,390]) {
@@ -43,13 +41,11 @@ try {
         assert.equal(await page.locator("#resource-tab-tradingview").getAttribute("aria-selected"), "true");
         await tab.click();
         const card = page.locator("#stata [data-resource=qtomdecay]");
-        const down = page.waitForEvent("download");
-        await card.locator("a[download]").click();
-        const download = await down;
-        assert.equal(createHash("sha256").update(await readFile(await download.path())).digest("hex"),zipHash);
+        assert.equal(await card.locator("a[download]").count(), 0);
+        assert.equal((await page.request.get(base + zip)).status(), 404);
         await card.locator('a[href="'+study+'"]').click();
         await page.waitForURL(base+study);
-        assert.ok(await page.locator('a[href="'+zip+'"]').count());
+        assert.equal(await page.locator('a[href="'+zip+'"]').count(), 0);
         await page.locator("#explorer summary").click();
         const table = page.locator("#grid table");
         await table.locator("tbody tr").first().waitFor();
@@ -66,7 +62,7 @@ try {
         await page.waitForURL(base+study);
         assert.equal(await page.locator("html").getAttribute("lang"),locale);
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1));
-        row.checks.push("tabs, ZIP bytes, reciprocal study, history, width");
+        row.checks.push("tabs, restricted ZIP absent, reciprocal study, history, width");
         await page.goto(base+archive);
         const other = locale==="es"?"en":"es";
         const alternate = await page.locator('link[hreflang="'+other+'"]').getAttribute("href");

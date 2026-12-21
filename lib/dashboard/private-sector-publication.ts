@@ -1,4 +1,5 @@
-import {get,put,BlobError,BlobPreconditionFailedError} from '@vercel/blob';
+import { BlobError, BlobPreconditionFailedError } from '@vercel/blob';
+import { get, put } from '../operations/production-blob.ts';
 import {getCache} from '@vercel/functions';
 import {createSectorReadView} from './sector-retention.ts';
 import type {SectorPublication, SectorPublicationStore} from './sector-retention.ts';

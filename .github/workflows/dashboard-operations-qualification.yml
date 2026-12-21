@@ -54,6 +54,7 @@ jobs:
           bash scripts/qa-dashboard-isolate.sh bash -euo pipefail -c '
             python3 scripts/qa-web03-matrix.py --out "$RUNNER_TEMP/web03-evidence/matrix.json"
             node --import ./scripts/trends-test-register.mjs --experimental-test-module-mocks --experimental-strip-types --test --test-reporter=tap \
+              lib/operations/production-blob.test.mjs scripts/qa-web05/{blob-route,producer-auth,uuid-usage}.test.mjs \
               lib/dashboard/{sector-retention,operation-edition}.test.ts lib/dashboard/adapters/{sector-etfs,sector-data-core}.test.ts \
               lib/dashboard/{flow-operation,private-flow-store,durable-flow-publication,ewj-capital-flows-integration,private-operation-edition,private-sector-evidence,model-cron-integration}.test.mjs > "$RUNNER_TEMP/web03-evidence/contracts.tap"
             python3 scripts/qa-web03-quantitative.py --baseline "$RUNNER_TEMP/web03-baseline" --out "$RUNNER_TEMP/web03-evidence/decimal.json"

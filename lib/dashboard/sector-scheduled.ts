@@ -1,4 +1,4 @@
-import {get,put} from '@vercel/blob';
+import { get, put } from '../operations/production-blob.ts';
 import type {OperationalOutcome, OperationError, OperationStages} from '../operations/receipts.ts';
 import {latestRiskSession} from './risk-history-source.ts';
 import {acquireSectorBatch,requireCompleteSectorSnapshot,sectorModelSeed,type SectorBatch} from './adapters/sector-etfs.ts';

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { assertContains, assertHtmlSectionContains, assertPdfContains, inspectPdf, findPdfPython, substantiveNeedles } from './reports.mts';
+import { assertApprovedPdfHeading, assertContains, assertHtmlSectionContains, assertPdfContains, inspectPdf, findPdfPython, substantiveNeedles, validateIcs } from './reports.mts';
 import { buildAllReportExportModels } from '../lib/reports/report-export-model.ts';
 
 const models = buildAllReportExportModels();
@@ -19,6 +19,32 @@ const validateText = (text: string, model = october, sections = model.sections) 
 };
 
 const checklistSections = october.sections.filter(section => section.kind === 'watchlist' || section.kind === 'asset-readings');
+
+test('approved November print validates its actual cover and preserves the full text across page boundaries', () => {
+  const model = models.find(report => report.id === 'segundo-informe-noviembre-2026')!;
+  const pdf = inspectPdf(`public/reports/${model.id}.pdf`);
+  assertApprovedPdfHeading(model, pdf);
+  for (const word of ['Segundo informe', 'capital selectivo:', 'Por Luigui Herrera', 'domingo 15']) {
+    assert.throws(() => assertApprovedPdfHeading(model, { ...pdf, coverText: pdf.coverText.replace(word, '') }), /falta/);
+  }
+  // Other editions and other revisions must still pass the ordinary heading contract.
+  assert.throws(() => assertApprovedPdfHeading({ ...model, id: 'otra-edicion' }, pdf), /Edición del lunes/);
+  assert.throws(() => assertApprovedPdfHeading({ ...model, approvedPdf: { ...model.approvedPdf!, sha256: 'otro' } }, pdf), /Edición del lunes/);
+  const acrossPages = 'muestra señales bastante diferentes: el PMI manufacturero oficial quedó en 49,3';
+  assertPdfContains(pdf, acrossPages, 'China PDF');
+  assert.throws(() => assertPdfContains(pdf, acrossPages.replace('49,3', '49,4'), 'China PDF'), /falta/);
+  assert.throws(() => assertPdfContains({ ...pdf, continuousBodyText: undefined }, acrossPages, 'without page join'), /falta/);
+});
+
+test('archiving second November retains the published calendar bytes and exclusive event ends', () => {
+  const model = models.find(report => report.id === 'segundo-informe-noviembre-2026')!;
+  const file = fs.readFileSync(`public/reports/${model.id}-calendar.ics`, 'utf8');
+  validateIcs({ ...model, status: 'actual' }, file);
+  validateIcs({ ...model, status: 'archivado' }, file);
+  const wrongEnd = file.replace('DTEND;VALUE=DATE:20261210', 'DTEND;VALUE=DATE:20261211');
+  assert.throws(() => validateIcs({ ...model, status: 'actual' }, wrongEnd));
+  assert.throws(() => validateIcs({ ...model, status: 'archivado' }, wrongEnd), /calendario archivado modificado/);
+});
 
 test('HTML inline emphasis keeps punctuation and full text without merging block boundaries', () => {
   const html = '<p>Mejoró <strong>20,47 pp</strong> y <em>9,34 pp</em>.</p>';

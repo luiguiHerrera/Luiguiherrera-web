@@ -22,6 +22,15 @@ test('private inspection cannot open a producer, cross the preview boundary or c
   const path='https://example.test/api/operations/status';
   const req = new Request(path,{headers:{authorization:'Bearer '+secret}});
   assert.equal((await inspectOperations(new Request(path),fake)).status,401);
+  const previousCron = process.env.CRON_SECRET;
+  try {
+    process.env.CRON_SECRET = secret;
+    assert.equal((await inspectOperations(req,fake)).status,401);
+    assert.deepEqual(touched,[]);
+  } finally {
+    if (previousCron === undefined) delete process.env.CRON_SECRET;
+    else process.env.CRON_SECRET = previousCron;
+  }
   assert.equal((await inspectOperations(new Request(path,{headers:{'user-agent':'vercel-cron/1.0'}}),fake)).status,401);
   process.env.VERCEL_ENV='preview';
   assert.equal((await inspectOperations(req,fake)).status,403);

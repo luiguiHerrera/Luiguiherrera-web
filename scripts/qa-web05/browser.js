@@ -299,12 +299,8 @@
       }
     }
     if (/recursos|resources|anomal/.test(p)) {
-      const a = ck(q('a[href$="qtomdecay-0.4.0.zip"]'), "zip");
-      const bytes = await (await send(a.href)).arrayBuffer();
-      rec.zip = Array.from(
-        new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
-        (b) => b.toString(16).padStart(2, "0"),
-      ).join("");
+      ck(!q('a[href$="qtomdecay-0.4.0.zip"]'), "restricted download absent");
+      rec.privatePackageAbsent = true;
     }
     const item = q("main details > summary");
     if (item) {

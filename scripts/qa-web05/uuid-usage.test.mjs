@@ -2,10 +2,26 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import test from "node:test";
 import { getGldFlowPressure } from "../../lib/dashboard/adapters/gld-flow-pressure.ts";
+import { fetchCapitalFlowSource } from "../../lib/dashboard/capital-flows-source.mjs";
+import { sessionDates } from "../../lib/research/mcclellan-core.mjs";
 
-test("the public GLD reader uses no UUID method, including on an XLSX with extended formatting", async t => {
+test("the GLD readers use neither UUID generation nor filesystem globbing for XLSX input", async t => {
   const require = createRequire(import.meta.url);
   const fromExcel = createRequire(require.resolve("exceljs/package.json"));
+  const fromArchiver = createRequire(fromExcel.resolve("archiver/package.json"));
+  const fromZipStream = createRequire(fromArchiver.resolve("zip-stream/package.json"));
+  const globCalls = [];
+  const glob = fromArchiver("glob");
+  t.mock.method(glob, "sync", pattern => { globCalls.push(pattern); return [pattern]; });
+  // Both archiver-utils copies use glob.sync for filesystem expansion. The
+  // positive controls exercise their actual API with a harmless local stand-in.
+  for (const consumer of [fromArchiver, fromZipStream]) {
+    const fromUtils = createRequire(consumer.resolve("archiver-utils/package.json"));
+    assert.equal(fromUtils("glob"), glob);
+    assert.deepEqual(consumer("archiver-utils").file.expand("fixture.xlsx"), ["fixture.xlsx"]);
+  }
+  assert.deepEqual(globCalls, ["fixture.xlsx", "fixture.xlsx"]);
+  globCalls.length = 0;
   const uuid = fromExcel("uuid");
   const entry = require.cache[fromExcel.resolve("uuid")];
   const reads = new Set();
@@ -21,10 +37,11 @@ test("the public GLD reader uses no UUID method, including on an XLSX with exten
   t.after(() => { entry.exports = uuid; });
   const { Workbook } = require("exceljs");
   const book = new Workbook();
-  const sheet = book.addWorksheet("GLD");
-  sheet.addRow(["Date", "NAV", "Shares Outstanding", "Total Net Assets"]);
-  for (let day = 1; day <= 21; day++) {
-    sheet.addRow([new Date(Date.UTC(2026, 9, day)), 100, 1000, 100000]);
+  const sheet = book.addWorksheet("navhist");
+  sheet.getCell("B2").value = "GLD";
+  sheet.getRow(4).values = ["Date", "NAV", "Shares Outstanding", "Total Net Assets"];
+  for (const day of sessionDates("2024-01-03", "2026-10-21")) {
+    sheet.addRow([new Date(day + "T12:00Z"), 100, 1000, 100000]);
   }
   // An ExcelJS writer genuinely needs a UUID for this format. It is the positive control for the probe.
   sheet.addConditionalFormatting({ ref: "B2:B22", rules: [{
@@ -39,6 +56,10 @@ test("the public GLD reader uses no UUID method, including on an XLSX with exten
     return new Response(bytes);
   });
   assert.equal((await getGldFlowPressure()).nav, 100);
+  const flows = await fetchCapitalFlowSource("gold", { asOf: "2026-10-21T23:00:00Z" });
+  assert.equal(flows.cutoffDate, "2026-10-21");
+  assert.equal(flows.points.length, 400);
   assert.deepEqual([...reads], ["v4"]);
   assert.deepEqual(calls, []);
+  assert.deepEqual(globCalls, []);
 });

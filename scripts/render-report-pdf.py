@@ -1216,6 +1216,7 @@ def inspect_pdf(pdf_path):
         },
         "pageTextLengths": [len(value.strip()) for value in page_texts],
         "blankPages": [index + 1 for index, value in enumerate(page_texts) if len(value.strip()) < 20],
+        "coverText": page_texts[0] if page_texts else "",
         "text": "\n\n".join(page_texts),
     }
     print(json.dumps(payload, ensure_ascii=False))

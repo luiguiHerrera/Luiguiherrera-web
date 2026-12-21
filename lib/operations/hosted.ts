@@ -1,7 +1,8 @@
 import {revalidateTag} from 'next/cache.js';
 import {operationStatusTag} from './status-tag.ts';
 import {createHash, timingSafeEqual} from 'node:crypto';
-import {BlobError, BlobPreconditionFailedError, get, put} from '@vercel/blob';
+import { BlobError, BlobPreconditionFailedError } from '@vercel/blob';
+import { get, put, withProducerWrites } from './production-blob.ts';
 import {JournalIntegrityError, isOperationJournal, makeInitialReceipt, recoverOperationalFlows, runOperationalProcess, unverified} from './journal.ts';
 import type {FlowRecoveryWork, OperationStore} from './journal.ts';
 import {operationProcesses, scheduledDateFor, statusHttpCode, withinOperationSlot} from './receipts.ts';
@@ -25,7 +26,7 @@ const json = (body:unknown, status:number) => Response.json(body,{status,headers
 
 export function authorizeProductionCron(request:Request):Response | null {
   if(process.env.VERCEL_ENV!=='production') return json({error:'Producer disabled in this environment'},403);
-  if(!matchesBearer(request,process.env.CRON_SECRET)) return json({error:'Unauthorized'},401);
+  if(process.env.CRON_SECRET === process.env.OPERATIONS_READ_SECRET || !matchesBearer(request,process.env.CRON_SECRET)) return json({error:'Unauthorized'},401);
   return null;
 }
 export function encodeJournal(journal:OperationJournal): string {
@@ -85,7 +86,7 @@ export async function executeHostedProcess(id:ProcessId,targetSession:string|nul
   const options={process:id,targetSession,commit:sha && /^[a-f0-9]{40}$/.test(sha)?sha:null,
     schedulerClaim:request.headers.get('user-agent')==='vercel-cron/1.0'};
   if(authorizeProductionCron(request)) return unverified(makeInitialReceipt(options),'AUTHORIZATION',new Date());
-  const result = await runOperationalProcess({...options,store},work);
+  const result = await withProducerWrites(id, () => runOperationalProcess({...options,store},work));
   expirePublicStatus(result);
   return result;
 }
@@ -107,7 +108,7 @@ export async function recoverHostedFlows(request:Request, work:FlowRecoveryWork)
   if(!options.schedulerClaim || !withinOperationSlot('ofr-fsi', day, now.getTime())) return null;
   try {
     const first=(await readHostedJournal('capital-flows'))?.recent.find(r=>r.scheduledDate===day);
-    const result = first ? await recoverOperationalFlows({...options,store},first.runId,work) : null;
+    const result = first ? await withProducerWrites('capital-flows', () => recoverOperationalFlows({...options,store},first.runId,work)) : null;
     if (result) expirePublicStatus(result);
     return result;
   } catch (e) {

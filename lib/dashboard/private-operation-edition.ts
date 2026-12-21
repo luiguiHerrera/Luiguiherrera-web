@@ -1,5 +1,5 @@
 import "server-only";
-import {get, put} from "@vercel/blob";
+import { get, put } from '../operations/production-blob.ts';
 import {unstable_cache} from "next/cache";
 import {hostedCacheLoader} from "./hosted-cache-loader";
 import {DataAttemptError, hashData, type Edition, type EditionStore, type ModelPublications} from "./operation-edition";

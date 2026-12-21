@@ -1,6 +1,7 @@
 import 'server-only';
 import {createHash} from 'node:crypto';
-import {get,put,BlobPreconditionFailedError,BlobError} from '@vercel/blob';
+import { BlobPreconditionFailedError, BlobError } from '@vercel/blob';
+import { get, put } from '../operations/production-blob.ts';
 import type {DurableFlowArchive,DurableFlowStore} from './durable-flow-publication.mjs';
 
 const byteLimit=8_000_000;

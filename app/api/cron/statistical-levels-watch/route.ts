@@ -1,4 +1,4 @@
-import { timingSafeEqual } from 'node:crypto';
+import { authorizeProductionCron } from '@/lib/operations/hosted';
 import { inspectProducerSlot } from '@/lib/statistical-levels/producer-watch';
 import { loadPublishedPage } from '@/lib/statistical-levels/published-data';
 
@@ -8,12 +8,8 @@ export const dynamic = 'force-dynamic';
 const headers = {'Cache-Control':'private, no-store'};
 
 export async function GET(request: Request) {
-  const secret = process.env.CRON_SECRET;
-  const actual = new TextEncoder().encode(request.headers.get('authorization') ?? '');
-  const expected = new TextEncoder().encode(`Bearer ${secret ?? ''}`);
-  if (!secret || actual.length !== expected.length || !timingSafeEqual(expected, actual)) {
-    return Response.json({error:'Unauthorized'}, {status:401, headers});
-  }
+  const denied = authorizeProductionCron(request);
+  if (denied) return denied;
   try {
     const observation = await inspectProducerSlot(new Date().toISOString(), async () => {
       const {data, snapshot, publication} = await loadPublishedPage({asset:'SPY'});

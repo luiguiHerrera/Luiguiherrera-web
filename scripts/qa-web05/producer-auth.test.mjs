@@ -44,7 +44,7 @@ for (const { path } of schedule) {
     // Compile the actual guard. This harness grants no network, Blob SDK or host environment.
     const hosted = loadSource("lib/operations/hosted.ts", {
       "node:crypto": crypto, "next/cache.js": {}, "./status-tag.ts": {},
-      "@vercel/blob": {}, "./journal.ts": {}, "./receipts.ts": {},
+      "@vercel/blob": {}, "./production-blob.ts": {}, "./journal.ts": {}, "./receipts.ts": {},
     }, env);
     const route = loadSource("app" + path + "/route.ts", {
       "@/lib/operations/hosted": {
@@ -71,6 +71,7 @@ for (const { path } of schedule) {
       ["missing bearer", workerSecret, undefined, 401],
       ["incorrect bearer", workerSecret, "incorrect-web05-cron", 401],
       ["supervisor credential", workerSecret, readerSecret, 401],
+      ["overlapping credentials", readerSecret, readerSecret, 401],
       ["valid bearer", workerSecret, workerSecret, 200],
     ]) {
       if (configured === undefined) delete env.CRON_SECRET;
@@ -83,6 +84,16 @@ for (const { path } of schedule) {
       assert.match(response.headers.get("cache-control"), /no-store/, label);
       assert.deepEqual(calls, status === 401 ? [] : expectedCalls[name], label);
       if (status === 401) assert.deepEqual(await response.json(), { error: "Unauthorized" }, label);
+    }
+    for (const environment of ["preview", "development", ""]) {
+      env.VERCEL_ENV = environment;
+      env.CRON_SECRET = workerSecret;
+      calls.length = 0;
+      const response = await route.GET(new Request("http://127.0.0.1" + path, {
+        headers: { authorization: "Bearer " + workerSecret },
+      }));
+      assert.equal(response.status, 403);
+      assert.deepEqual(calls, []);
     }
   });
 }

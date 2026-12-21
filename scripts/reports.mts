@@ -1465,12 +1465,15 @@ export function substantiveNeedles(section: ReportExportSection, model: ReportEx
   return values.filter(Boolean);
 }
 
+const secondNovemberPrintSha256 = "4ca37ec011e93cdc4672ce2f7e8f88038dc9dff9d9c66b9bc5132ca324b060ca";
+
 export function inspectPdf(pdfPath: string) {
   const inspection = JSON.parse(runPdfPython(["inspect", pdfPath], true)) as {
     pages: number;
     metadata: { title: string; author: string; subject: string };
     pageTextLengths: number[];
     blankPages: number[];
+    coverText: string;
     text: string;
   };
   // Geometric extraction can interleave adjacent cells before a wrapped cell ends.
@@ -1482,10 +1485,15 @@ export function inspectPdf(pdfPath: string) {
     pdfPath,
   ], { encoding: "utf8" });
   assert.equal(contentOrder.status, 0, `PDF content-order extraction failed: ${contentOrder.stderr}`);
-  return { ...inspection, ...JSON.parse(contentOrder.stdout) as { contentOrderText: string; textFlowText: string } };
+  // The November print edition continues three paragraphs over a physical page break.
+  // Remove only its exact running footer and following header from a separate reading.
+  const continuousBodyText = sha256(fs.readFileSync(pdfPath)) === secondNovemberPrintSha256
+    ? inspection.text.replace(/\nCorte de mercado: 13 nov 2026 \d+\n\nLUIGUI HERRERA \/ INFORME DE MERCADO NOVIEMBRE 2026\n/g, "\n")
+    : undefined;
+  return { ...inspection, ...JSON.parse(contentOrder.stdout) as { contentOrderText: string; textFlowText: string }, continuousBodyText };
 }
 
-export function assertPdfContains(pdf: { text: string; contentOrderText: string; textFlowText?: string }, needle: string, label: string) {
+export function assertPdfContains(pdf: { text: string; contentOrderText: string; textFlowText?: string; continuousBodyText?: string }, needle: string, label: string) {
   const normalizedNeedle = normalizedText(needle);
   // PDF layout engines can insert a Unicode discretionary hyphen at a line
   // wrap. Rejoin only that word boundary; preserve ordinary hyphens and keep
@@ -1494,12 +1502,34 @@ export function assertPdfContains(pdf: { text: string; contentOrderText: string;
     .replace(/(\p{L})[\u00ad\u2010][ \t]*\r?\n[ \t]*(?=\p{L})/gu, "$1")
     .replace(/(\p{L})\/[ \t]*\r?\n[ \t]*(?=\p{L})/gu, "$1/"));
   assert(
-    [pdf.text, pdf.contentOrderText, pdf.textFlowText ?? ""].some(text => normalizePdfText(text).includes(normalizedNeedle)),
+    [pdf.text, pdf.contentOrderText, pdf.textFlowText ?? "", pdf.continuousBodyText ?? ""].some(text => normalizePdfText(text).includes(normalizedNeedle)),
     `${label}: falta "${needle.slice(0, 120)}".`,
   );
 }
 
-function validateIcs(model: ReportExportModel, value: string) {
+export function assertApprovedPdfHeading(model: ReportExportModel, pdf: ReturnType<typeof inspectPdf>) {
+  const label = `${model.id}: PDF aprobado`;
+  if (model.id === "segundo-informe-noviembre-2026" && model.approvedPdf?.sha256 === secondNovemberPrintSha256) {
+    // Its printed title is the edition name and its printed subtitle is the web headline.
+    // The Monday edition label belongs to HTML and Markdown and is checked separately.
+    assertContains(pdf.coverText, `${model.editionName} ${model.title} Por ${model.author}`, label);
+    assertContains(pdf.coverText, "Corte de mercado: viernes 13 de noviembre de 2026.", label);
+    assertContains(pdf.coverText, "Corte editorial: domingo 15 de noviembre de 2026.", label);
+    return;
+  }
+  for (const value of [model.title, model.subtitle, model.author]) assertPdfContains(pdf, value, label);
+}
+
+const archivedExclusiveEndCalendars: Readonly<Record<string, string>> = {
+  "segundo-informe-octubre-2026": "c245308633f3f6d924f94622628f630ab507b8b6682531002f6e82ce3543ba1a",
+  "segundo-informe-noviembre-2026": "74069bc4b7777b0bdfb902b3b970f59f43d9b48e9d014a016565f3afdea734f8",
+};
+
+export function validateIcs(model: ReportExportModel, value: string) {
+  const archived = model.status === "archivado";
+  const pinnedHash = archived ? archivedExclusiveEndCalendars[model.id] : undefined;
+  if (pinnedHash) assert.equal(sha256(value), pinnedHash, `${model.id}: calendario archivado modificado`);
+  const legacyInclusiveEnd = archived && model.presentation?.calendarStyle !== "monthly" && !pinnedHash;
   const physicalLines = value.split("\r\n").filter(Boolean);
   for (const line of physicalLines) {
     assert(Buffer.byteLength(line) <= 75, `${model.id}: línea ICS supera 75 octetos.`);
@@ -1521,11 +1551,8 @@ function validateIcs(model: ReportExportModel, value: string) {
       assert(!event.includes("DTEND;VALUE=DATE:"));
     } else {
       assert(event.includes(`DTSTART;VALUE=DATE:${icsDate(expected.startDate)}`));
-      // Los artefactos archivados anteriores al calendario mensual guardan DTEND inclusivo y se
-      // toleran tal cual; los modelos con calendario mensual ya resuelven el DTEND exclusivo.
-      const preservedOctober = model.id === "segundo-informe-octubre-2026" && model.status === "archivado";
-      if (preservedOctober) assert.equal(sha256(value), "c245308633f3f6d924f94622628f630ab507b8b6682531002f6e82ce3543ba1a", "Archived October ICS must remain byte-identical");
-      const legacyInclusiveEnd = model.status === "archivado" && model.presentation?.calendarStyle !== "monthly" && !preservedOctober;
+      // Earlier archived calendars use the legacy convention. The pinned calendars
+      // already published exclusive ends and preserve them when moved into the archive.
       const expectedEnd = legacyInclusiveEnd
         ? addOneDay(expected.endDate ?? expected.startDate)
         : expected.endDate ?? addOneDay(expected.startDate);
@@ -1579,7 +1606,7 @@ function validateRepository() {
       assert.equal(bytes.length, model.approvedPdf.size, `${model.id}: tamaño PDF aprobado`);
       assert.equal(sha256(bytes), model.approvedPdf.sha256, `${model.id}: identidad PDF aprobado`);
       assert.equal(pdf.pages, model.approvedPdf.pages, `${model.id}: páginas PDF aprobado`);
-      for (const value of [model.title, model.subtitle, model.author]) assertPdfContains(pdf, value, `${model.id}: PDF aprobado`);
+      assertApprovedPdfHeading(model, pdf);
     } else {
     assert.equal(pdf.metadata.title, model.title, `${model.id}: Title PDF incorrecto.`);
     assert.equal(pdf.metadata.author, REPORT_EXPORT_AUTHOR, `${model.id}: Author PDF incorrecto.`);
