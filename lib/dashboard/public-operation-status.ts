@@ -11,9 +11,11 @@ const facts = ({status,effectiveDate,dataHash}: Facts): Facts => ({status,effect
 // Cache one small projection per process for both locales and all flow vehicles.
 // Producers expire the tag after the final journal write, including failed attempts.
 async function loadStatus(id: ProcessId) {
+  if (process.env.NEXT_PHASE === 'phase-production-build') return null;
   const tag = operationStatusTag(id);
   const read = unstable_cache(hostedCacheLoader(async () => {
     const journal = await readHostedJournal(id);
+    if (journal === null) return 'absent' as const;
     const latest = journal?.recent.at(-1);
     if (!latest) return null;
     return {
@@ -25,7 +27,7 @@ async function loadStatus(id: ProcessId) {
       incidentTarget: journal?.openIncident?.targetSession ?? null,
       unverifiableRun: latest.status === 'VERIFICATION_FAILED' && !latest.items?.some(item => item.status === 'VERIFICATION_FAILED'),
     };
-  }), [tag], {tags:[tag], revalidate:86400});
+  }), [tag, 'distinguish-absent-v2'], {tags:[tag], revalidate:86400});
   try { return await read(); }
   catch (error) {
     if (error instanceof Error && 'digest' in error) throw error;
@@ -46,6 +48,7 @@ function readStatus(id: ProcessId) {
 
 export async function publishedOperationState(id: ProcessId, date: string, hash: string, asset?: FlowId) {
   const projection = await readStatus(id);
+  if (projection === 'absent') return id === 'capital-flows' && asset ? 'no-flow-journal' : 'unverified';
   const observed = asset ? projection?.items?.find(i => i.id === asset) : projection?.latest;
   if (!observed || observed.effectiveDate !== date || observed.dataHash !== hash) return 'unverified';
   if (projection?.unverifiableRun || !asset && projection?.incident) return 'retained';

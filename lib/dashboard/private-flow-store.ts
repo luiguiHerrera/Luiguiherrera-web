@@ -8,7 +8,7 @@ const byteLimit=8_000_000;
 const digest=(bytes:string)=>createHash('sha256').update(bytes).digest('hex');
 const strongEtag=(value:unknown):value is string=>typeof value==='string' && /^"[^"\r\n]+"$/.test(value);
 
-function decodeArchive(body:string):DurableFlowArchive {
+function decodeArchive(body:string) {
   if(Buffer.byteLength(body)>byteLimit)throw new Error('Private flow history too large');
   const parsed=JSON.parse(body);
   const {storageVersion,archiveHash,...archive}=parsed;
@@ -16,7 +16,7 @@ function decodeArchive(body:string):DurableFlowArchive {
   if(storageVersion!==undefined || archiveHash!==undefined) {
     if(storageVersion!==2 || archiveHash!==digest(JSON.stringify(archive)))throw new Error('Private flow history integrity failed');
   }
-  return archive as DurableFlowArchive;
+  return {value:archive as DurableFlowArchive,legacyFormat:storageVersion===undefined};
 }
 
 export function privateFlowStore(id:'eth'|'ewj'|'btc'|'gold'|'sp500'):DurableFlowStore {
@@ -33,8 +33,7 @@ export function privateFlowStore(id:'eth'|'ewj'|'btc'|'gold'|'sp500'):DurableFlo
       if(response.statusCode!==200||!response.stream)throw new Error('Private flow history could not be read');
       if(!strongEtag(response.blob.etag))throw new Error('Unusable private flow version');
       if((response.blob.size??0)>byteLimit)throw new Error('Private flow history too large');
-      const value=decodeArchive(await new Response(response.stream).text());
-      return {value,etag:response.blob.etag};
+      return {...decodeArchive(await new Response(response.stream).text()),etag:response.blob.etag};
     },
     async write(value,etag) {
       if(etag!==undefined && !strongEtag(etag))throw new Error('Unusable private flow version');

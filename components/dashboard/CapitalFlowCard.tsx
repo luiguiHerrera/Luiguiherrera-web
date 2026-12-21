@@ -133,6 +133,9 @@ export function CapitalFlowPreviewCard({ data, locale = 'es' }: { data: CapitalF
   return <article id={data.id==='sp500'?'sp500-etf-flows-preview':`${data.id}-etf-flows-preview`} className={styles.module} aria-labelledby={`${id}-title`} data-flow-preview={data.id}>
     <div className={styles.topline}><p className={styles.eyebrow}>{data.id === 'eth' ? 'Ethereum' : t(data.eyebrow)}</p><span>{sourceStatus}</span></div>
     <h3 id={`${id}-title`} className={styles.title}>{flowCardTitle(data,locale)}</h3>
+    {data.operationStatus === 'awaiting-first-receipt' && <p>{en
+      ? 'Previously published data. The first scheduled update has yet to be verified.'
+      : 'Datos publicados anteriormente. La primera actualización programada está pendiente de verificación.'}</p>}
     <div className={styles.metrics} data-flow-comparisons>
       {comparisons.map(metric=><div key={metric.sessions} data-comparison-window={metric.sessions}>
         <p>{metric.sessions}D · {data.metricBasis==='ending-nav'?t('IMPORTE IMPLÍCITO'):t(`FLUJO NETO${metric.sessions>1?' ACUMULADO':''}`)}</p>

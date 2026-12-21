@@ -9,6 +9,7 @@ export async function GET() {
     asset: model.id, universe: model.vehicles, cutoffDate: model.cutoffDate,
     latestClosedSession: model.latestClosedSession ?? null, closedSessionsBehind: model.closedSessionsBehind ?? null,
     status: model.refreshStatus, refreshMode: model.refreshMode ?? null, retrievedAt: model.retrievedAt ?? null,
+    ...(model.operationStatus ? {operationStatus:model.operationStatus} : {}),
     sourceHash: model.sourceHash ?? null, methodology: model.methodology ?? null, sessions: model.points.length,
     lastRefreshError: model.lastRefreshError ?? null,
     comparisons: model.comparisons?.map(({ sessions, current, average }) => ({ sessions, current, average })),

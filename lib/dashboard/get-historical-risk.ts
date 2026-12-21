@@ -1,6 +1,7 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
 import seed from "./risk-history-seed.json";
+import publishedCut from "./risk-published-20261218.json";
 import { fetchHistoricalRiskSource, metricsFromRiskHistory, RiskHistorySourceError, withoutRiskAcquisition, type RiskHistorySource } from "./risk-history-source";
 import type { HistoricalRiskMetrics } from "./risk-metric-types";
 
@@ -17,6 +18,15 @@ export const getCachedHistoricalRiskSource = unstable_cache(
   { revalidate: 86400, tags: [HISTORICAL_RISK_CACHE_TAG] },
 );
 
+// This is the last public SPY/absorption pair from e6cb4320, including its original references.
+const handover = publishedCut as HistoricalRiskMetrics;
+function coversHandover(metrics: HistoricalRiskMetrics) {
+  return metrics.spy.status === "available" && metrics.absorption.status === "available" &&
+    Number.isFinite(metrics.spy.var95) && Number.isFinite(metrics.spy.es95) && Number.isFinite(metrics.absorption.ratio) &&
+    (metrics.spy.lastUpdated ?? "") >= publishedCut.spy.lastUpdated &&
+    metrics.spy.lastUpdated === metrics.absorption.lastUpdated;
+}
+
 export async function getHistoricalRiskMetrics(): Promise<HistoricalRiskMetrics> {
   if (process.env.VERCEL_ENV === "production") {
     const {getPublishedModel} = await import("./private-operation-edition");
@@ -27,11 +37,13 @@ export async function getHistoricalRiskMetrics(): Promise<HistoricalRiskMetrics>
       try { previous = await withoutRiskAcquisition(read); }
       catch (error) {
         if (error instanceof Error && "digest" in error) throw error;
-        previous = seed as RiskHistorySource;
+        return handover;
       }
-      return {...metricsFromRiskHistory(previous),updateStatus:"retained"};
+      const metrics = metricsFromRiskHistory(previous);
+      return coversHandover(metrics) ? {...metrics,updateStatus:"retained"} : handover;
     }
     if (published) {
+      if (!coversHandover(published.value)) return handover;
       const {latestRiskSession} = await import("./risk-history-source");
       const {publishedOperationState} = await import("./public-operation-status");
       const state = await publishedOperationState("historical-risk", published.date, published.hash);

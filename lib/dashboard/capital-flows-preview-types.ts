@@ -15,6 +15,7 @@ export type CapitalFlowAssetPreview = {
   vehicles: string[];
   notes: string[];
   refreshMode?: 'snapshot' | 'automatic';
+  operationStatus?: 'awaiting-first-receipt';
   refreshStatus?: 'current' | 'pending' | 'delayed' | 'unavailable';
   latestClosedSession?: string;
   closedSessionsBehind?: number | null;
