@@ -11,6 +11,7 @@ export const secondDecember2026Report: MarketReport = {
   editionAt: "2026-12-21",
   editorialCutoffAt: "2026-12-18",
   automaticDataCutoffAt: "2026-12-18",
+  exportMode: "frozen-edition",
   pdfHref: "/reports/segundo-informe-diciembre-2026.pdf",
   publishedAt: null,
   publishedLabel: "Pendiente de publicación",

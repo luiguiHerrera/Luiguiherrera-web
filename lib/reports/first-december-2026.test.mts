@@ -43,3 +43,14 @@ for (const language of ["es", "en"] as const) {
     });
   });
 }
+
+test("the legacy exporter cannot overwrite either frozen December PDF", async () => {
+  const { buildAllReportExportModels } = await import("./report-export-model.ts");
+  const { secondDecember2026Report } = await import("./second-december-2026.ts");
+  const generated = new Set(buildAllReportExportModels().map(report => report.id));
+  for (const edition of [firstDecember2026Report, secondDecember2026Report]) {
+    assert.equal(generated.has(edition.id), false);
+    assert.ok(edition.pdfHref);
+    assert.ok(readFileSync("public" + edition.pdfHref).subarray(0, 5).equals(Buffer.from("%PDF-")));
+  }
+});

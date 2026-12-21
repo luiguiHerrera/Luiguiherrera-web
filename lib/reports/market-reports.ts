@@ -221,6 +221,8 @@ export type MarketReport = {
   htmlHref?: string;
   markdownHref?: string;
   pdfHref?: string;
+  /** Frozen editorial exports have their own PDF layout and must never be regenerated. */
+  exportMode?: "frozen-edition";
   status: "actual" | "archivado" | "borrador";
   /** Optional: en el formato condensado el contexto general cumple esta función. */
   thesis?: string;

@@ -333,6 +333,7 @@ export function buildReportExportModel(
 
 export function buildAllReportExportModels() {
   return marketReports
+    .filter(report => report.exportMode !== "frozen-edition")
     .filter(report => report.htmlHref || report.markdownHref || report.pdfHref || report.calendarHref)
     .map(report => buildReportExportModel(report));
 }
