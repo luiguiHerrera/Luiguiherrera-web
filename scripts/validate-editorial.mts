@@ -104,7 +104,10 @@ assert.equal(
 );
 const latestPublishedReport = [...marketReports]
   .filter((report) => report.publishedAt !== null)
-  .sort((left, right) => right.publishedAt!.localeCompare(left.publishedAt!))[0];
+  .sort((left, right) =>
+    right.publishedAt!.localeCompare(left.publishedAt!) ||
+    right.editionAt.localeCompare(left.editionAt)
+  )[0];
 assert.equal(
   marketReports.find((report) => report.status === "actual")?.id,
   latestPublishedReport?.id,

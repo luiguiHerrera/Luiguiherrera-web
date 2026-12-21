@@ -15,7 +15,7 @@ export const firstDecember2026Report: MarketReport = {
   pdfHref: "/reports/primer-informe-diciembre-2026.pdf",
   publishedAt: "2026-12-21",
   publishedLabel: "21 de diciembre de 2026",
-  modifiedAt: "2026-12-09",
+  modifiedAt: "2026-12-21",
   status: "archivado",
   summary: "Beneficios, valoración, rotación y coste del capital. Seis activos y una lectura de lo que está ocurriendo detrás del índice.",
   whatHappened: [], assetReadings: [], calendar: [], watchlist: [],

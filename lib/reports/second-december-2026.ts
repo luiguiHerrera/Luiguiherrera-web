@@ -15,7 +15,7 @@ export const secondDecember2026Report: MarketReport = {
   pdfHref: "/reports/segundo-informe-diciembre-2026.pdf",
   publishedAt: "2026-12-21",
   publishedLabel: "21 de diciembre de 2026",
-  modifiedAt: "2026-12-19",
+  modifiedAt: "2026-12-21",
   status: "actual",
   summary: "El S&P 500 volvió al punto de partida. Nueve sectores se quedaron atrás.",
   whatHappened: [], assetReadings: [], calendar: [], watchlist: [],
