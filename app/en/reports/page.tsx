@@ -29,7 +29,7 @@ export default function ReportsPage() {
       summary: currentEnglishReport.summary, excerpt: currentEnglishReport.summary,
       monthKey: edition.monthKey, monthLabel: edition.monthLabel,
       dataThrough: edition.automaticDataCutoffAt, editionAt: edition.editionAt,
-      publishedAt: edition.publishedAt, status: "actual", href: currentEnglishReport.href, downloads: [],
+      publishedAt: edition.publishedAt, status: "archivado", href: currentEnglishReport.href, downloads: [],
     },
     ...catalogue.map(report => ({
       id: report.id, title: report.title, label: report.label,

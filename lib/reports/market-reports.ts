@@ -2130,7 +2130,7 @@ export const marketReports: MarketReport[] = [
   { ...firstOctober2026Report, status: "archivado" },
   { ...secondOctober2026Report, status: "archivado" },
   { ...firstNovember2026Report, status: "archivado" },
-  secondNovember2026Report,
+  { ...secondNovember2026Report, status: "archivado" },
   firstDecember2026Report,
   secondDecember2026Report,
 ];
