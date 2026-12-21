@@ -11,6 +11,7 @@ export const firstDecember2026Report: MarketReport = {
   editionAt: "2026-12-07",
   editorialCutoffAt: "2026-12-04",
   automaticDataCutoffAt: "2026-12-04",
+  pdfHref: "/reports/primer-informe-diciembre-2026.pdf",
   publishedAt: null,
   publishedLabel: "Pendiente de publicación",
   modifiedAt: "2026-12-09",

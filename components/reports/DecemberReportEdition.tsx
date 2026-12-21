@@ -12,7 +12,7 @@ export async function DecemberReportEdition({ language }: { language: "es" | "en
     <div dangerouslySetInnerHTML={{ __html: article }} />
     <p className="chart-data-download"><a download href="/reports/primer-informe-diciembre-2026-chart-data.json">
       {language === "es" ? "Descargar datos de los gráficos (JSON)" : "Download chart data (JSON)"}
-    </a></p>
+    </a>{" · "}<a download href={language === "es" ? "/reports/primer-informe-diciembre-2026.pdf" : "/reports/first-december-2026.pdf"}>PDF</a></p>
     <DecemberReportInteractions />
   </div>;
 }

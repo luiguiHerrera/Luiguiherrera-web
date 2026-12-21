@@ -200,6 +200,9 @@ type ExpectedReportHeaders = {
 const expectedReportHeaders = new Map<string, ExpectedReportHeaders>([
   ["/reports/primer-informe-diciembre-2026-chart-data.json", { robots: "noindex, follow" }],
   ["/reports/segundo-informe-diciembre-2026-chart-data.json", { robots: "noindex, follow" }],
+  ["/reports/primer-informe-diciembre-2026.html", { robots: "noindex, nofollow" }],
+  ["/reports/primer-informe-diciembre-2026.pdf", { robots: "noindex, nofollow" }],
+  ["/reports/first-december-2026.pdf", { robots: "noindex, nofollow" }],
   ["/reports/segundo-informe-diciembre-2026.html", { robots: "noindex, nofollow" }],
   ["/reports/segundo-informe-diciembre-2026.pdf", { robots: "noindex, nofollow" }],
   ["/reports/second-december-2026.html", { robots: "noindex, nofollow" }],
@@ -219,7 +222,7 @@ for (const report of marketReports) {
       errors.push(`HTML canonical mismatch for ${report.htmlHref}`);
     }
   }
-  if (report.pdfHref) {
+  if (report.pdfHref && !expectedReportHeaders.has(report.pdfHref)) {
     expectedReportHeaders.set(report.pdfHref, { canonical: canonicalHeader });
   }
   if (report.markdownHref) {

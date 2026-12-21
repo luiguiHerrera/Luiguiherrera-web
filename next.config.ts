@@ -77,12 +77,14 @@ const nextConfig: NextConfig = {
         headers: [{ key: "Link", value: canonicalLinkHeader(source) }],
       })),
       { source: "/reports/segundo-informe-diciembre-2026-chart-data.json", headers: [{ key: "X-Robots-Tag", value: "noindex, follow" }] },
-      ...["segundo-informe-diciembre-2026", "second-december-2026"].flatMap((edition) =>
-        ["html", "pdf"].map((extension) => ({
-          source: `/reports/${edition}.${extension}`,
-          headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
-        })),
-      ),
+      ...[
+        "primer-informe-diciembre-2026.html", "primer-informe-diciembre-2026.pdf", "first-december-2026.pdf",
+        "segundo-informe-diciembre-2026.html", "segundo-informe-diciembre-2026.pdf",
+        "second-december-2026.html", "second-december-2026.pdf",
+      ].map((filename) => ({
+        source: `/reports/${filename}`,
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+      })),
       { source: "/reports/primer-informe-diciembre-2026-chart-data.json", headers: [{ key: "X-Robots-Tag", value: "noindex, follow" }] },
       ...["html", "pdf"].map((extension) => ({
         source: `/reports/segundo-informe-noviembre-2026.${extension}`,

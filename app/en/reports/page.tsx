@@ -15,14 +15,14 @@ export default function ReportsPage() {
       summary: decTwo.summary, excerpt: decTwo.summary, monthKey: secondDecember2026Report.monthKey,
       monthLabel: "December 2026", editionAt: secondDecember2026Report.editionAt,
       publishedAt: secondDecember2026Report.publishedAt, status: secondDecember2026Report.status,
-      href: decTwo.href, downloads: [],
+      href: decTwo.href, downloads: [{ label: "PDF", href: "/reports/second-december-2026.pdf" }],
     },
     {
       id: firstDecember2026Report.id, title: december.title, label: december.label,
       summary: december.summary, excerpt: december.summary, monthKey: firstDecember2026Report.monthKey,
       monthLabel: "December 2026", editionAt: firstDecember2026Report.editionAt,
       publishedAt: firstDecember2026Report.publishedAt, status: firstDecember2026Report.status,
-      href: december.href, downloads: [],
+      href: december.href, downloads: [{ label: "PDF", href: "/reports/first-december-2026.pdf" }],
     },
     {
       id: edition.id, title: currentEnglishReport.title, label: "Second report of November 2026",
