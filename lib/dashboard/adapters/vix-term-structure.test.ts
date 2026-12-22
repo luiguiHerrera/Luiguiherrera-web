@@ -5,6 +5,7 @@ import {
   buildDataFromContracts,
   parseCboeDailyPublications,
   getVixTermStructureData,
+  retainedPublicVx,
   runScheduledVx,
   parseCboeSettlements,
   selectMonthlyVixContracts,
@@ -177,6 +178,27 @@ function datedPublication(date:string,linkDate=date) {
     <table><tbody><tr><th>Symbol - Expiration Date</th><th>Settlement Price</th></tr>
     ${rows.map(([symbol,expiry,price])=>`<tr><td>${symbol}<!-- --> - <!-- -->${expiry}</td><td>${price}</td></tr>`).join('')}</tbody></table>`;
 }
+
+test('the public VX backup preserves the nine reviewed contracts and never marks the close as fresh',async t=>{
+  t.mock.method(globalThis,'fetch',async()=>{throw new Error('No network on cold read');});
+  const view=retainedPublicVx();
+  assert.ok(view);
+  const {publicationHash,refreshStatus,...curve}=view;
+  assert.equal(refreshStatus,'retained');
+  assert.equal(publicationHash,'d470e453f38100f1d7517fc0f32e22793f99db336e47daede2861beb8de5c4e4');
+  assert.equal(curve.settlementDate,'2026-12-21');
+  assert.equal(curve.retrievedAt,'2026-12-21T21:08:27.483Z');
+  assert.equal(curve.points.length,9);
+  assert.equal(curve.points[0].value,19.2039);
+  assert.equal(curve.points[8].value,22.275);
+  const {readVerifiedVx}=await import('../vx-publication.ts');
+  const record={schema:2 as const,curve,sha256:publicationHash};
+  const store={read:async()=>({value:record,etag:'"test"'})};
+  assert.equal(await readVerifiedVx(store),record);
+  curve.points[0].value=19.2;
+  assert.equal(await readVerifiedVx(store),null);
+  assert.equal(retainedPublicVx()?.points[0].value,19.2039);
+});
 
 test('the effective date belongs to the official publication, independently of query day and unchanged prices',()=>{
   const publications=parseCboeDailyPublications(datedPublication('2026-11-25')+datedPublication('2026-11-24'),'2026-11-27T02:00:00Z');

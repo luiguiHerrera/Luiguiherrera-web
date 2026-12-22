@@ -41,7 +41,8 @@ const copy = {
     source: "OFR · Escala original",
     retained: "Corte conservado",
     delayed: "Datos retrasados",
-    pending: "Publicación pendiente",
+    pending: "A la espera del próximo dato de la OFR",
+    noCurve: "Sin cierre verificado de VX",
     flows: "Flujos ETF · S&P 500",
     oneSession: "1 sesión",
     estimated: "Estimado",
@@ -78,7 +79,8 @@ const copy = {
     source: "OFR · Original scale",
     retained: "Retained snapshot",
     delayed: "Delayed data",
-    pending: "Awaiting publication",
+    pending: "Awaiting the next OFR release",
+    noCurve: "No verified VX settlement",
     flows: "ETF flows · S&P 500",
     oneSession: "1 session",
     estimated: "Estimated",
@@ -185,11 +187,12 @@ export function HomeDashboardPreview({
   const flowAvailable = flowValue != null && Number.isFinite(flowValue);
   const spot = hasVixObservation(vix?.spot) ? vix.spot : null;
   const volatilityDescription = spot ? t.volatilityDescriptions[spot.vixSeverity] ?? t.unavailable : t.unavailable;
-  const curve = buildCurve(vixTermStructure?.points ?? []);
+  const curve = buildCurve(vixTermStructure?.sourceStatus === "pending" || vixTermStructure?.sourceStatus === "unavailable"
+    ? [] : vixTermStructure?.points ?? []);
   const firstPoint = curve.points[0];
   const lastPoint = curve.points.at(-1);
-  const curveState = vixTermStructure && vixTermStructure.sourceStatus !== "unavailable"
-    ? localized(vixTermStructure.classification, locale) : t.unavailable;
+  const curveState = curve.points.length && vixTermStructure
+    ? localized(vixTermStructure.classification, locale) : null;
   const flowStatus = sp500 && flowAvailable ? flowNotice(sp500, locale) : null;
 
   return (
@@ -247,7 +250,7 @@ export function HomeDashboardPreview({
               </div>
             </article>
 
-            <div className="relative z-10 mt-3 grid gap-3 md:grid-cols-2 lg:-mt-1 lg:mr-5">
+            <div className="relative z-10 mt-3 grid gap-3 md:grid-cols-2 lg:mr-5">
               <article className="rounded-[6px] border border-line bg-white/95 p-4 shadow-[0_14px_34px_rgba(11,52,54,0.065)] transition duration-200 hover:-translate-y-0.5 md:p-5">
                 <div className="flex items-start justify-between gap-3">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#795c2d]">{t.flows}</p>
@@ -286,7 +289,7 @@ export function HomeDashboardPreview({
                   <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#795c2d]">{t.termStructure}</p>
                   <h3 className="mt-1.5 text-sm font-semibold text-ink">{t.curve}</h3>
                 </div>
-                <span className="text-xs font-semibold text-petrol">{curveState}</span>
+                {curveState && <span className="text-xs font-semibold text-petrol">{curveState}</span>}
               </div>
               {curve.points.length ? <SourceDate value={vixTermStructure?.settlementDate ?? vixTermStructure?.lastUpdated} locale={locale} /> : null}
               {curve.points.length > 0 && vixTermStructure?.refreshStatus === "retained" ? <p className="mt-1 text-xs text-muted">{t.retained}</p> : null}
@@ -310,7 +313,9 @@ export function HomeDashboardPreview({
                   </div>
                 </>
               ) : (
-                <div className="mt-4 flex h-24 items-center justify-center border-y border-line text-sm text-muted">{t.unavailable}</div>
+                <p className="mt-3 border-t border-line pt-3 text-sm text-muted">
+                  {vixTermStructure?.sourceStatus === "pending" ? t.noCurve : t.unavailable}
+                </p>
               )}
             </article>
           </div>

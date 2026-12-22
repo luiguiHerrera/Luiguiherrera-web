@@ -356,13 +356,28 @@ async function fetchCboeCurve(scheduled = false): Promise<VixTermStructureData> 
 }
 
 
+// Previously displayed on both dashboards, with this exact public observation hash.
+// Only the read path uses this close. It is never a producer input or a receipt.
+export function retainedPublicVx(): VixTermStructureData | undefined {
+  const contracts = [
+    ["VX/F7","2027-01-20","19.2039"], ["VX/G7","2027-02-17","20.0461"],
+    ["VX/H7","2027-03-17","20.5238"], ["VX/J7","2027-04-21","21.133"],
+    ["VX/K7","2027-05-18","21.3491"], ["VX/M7","2027-06-16","21.5469"],
+    ["VX/N7","2027-07-21","21.9151"], ["VX/Q7","2027-08-18","22.05"],
+    ["VX/U7","2027-09-15","22.275"],
+  ].map(([symbol,expirationDate,price])=>({product:"VX",symbol,expirationDate,price:Number(price)}));
+  const curve = coldVxPublication(buildDataFromContracts(contracts,"2026-12-21","2026-12-21T21:08:27.483Z"));
+  const publicationHash = "d470e453f38100f1d7517fc0f32e22793f99db336e47daede2861beb8de5c4e4";
+  if (curve.sourceStatus !== "automated" || createHash("sha256").update(JSON.stringify(curve)).digest("hex") !== publicationHash) return;
+  return {...curve,publicationHash,refreshStatus:"retained"};
+}
+
 const lastVerified = new Map<string,VixTermStructureData>();
 
 export async function getVixTermStructureData(): Promise<VixTermStructureData> {
   const environment = process.env.VERCEL_ENV;
   if (environment !== "production" && environment !== "preview") return coldVxPublication(await fetchCboeCurve());
   const store = privateVxStore(environment);
-  const known = lastVerified.get(environment);
   let current;
   try {
     if (environment === "production") {
@@ -373,6 +388,8 @@ export async function getVixTermStructureData(): Promise<VixTermStructureData> {
     }
   }
   catch (error) { if (!store.unavailable(error)) throw error; }
+  const known = lastVerified.get(environment) ?? retainedPublicVx();
+  if (known && !lastVerified.has(environment)) lastVerified.set(environment,known);
   const curve = current?.curve;
   if (current && curve && (!known || curve.settlementDate! > known.settlementDate! ||
       curve.settlementDate === known.settlementDate && curve.retrievedAt! >= known.retrievedAt!)) {
