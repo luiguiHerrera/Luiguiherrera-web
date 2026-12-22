@@ -2,13 +2,24 @@ import { indicatorReference } from '../indicator-history';
 import type { DashboardModuleData, LegacyVixTermStructureData, VixDashboardData, VixHistoryPoint, VixSpotData } from "@/lib/dashboard/types";
 
 type VixFetch = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
-type GetVixDataOptions = { fetcher?: VixFetch };
+type GetVixDataOptions = { fetcher?: VixFetch; previous?: VixDashboardData };
 
 const FRED_VIX_SOURCE_URL = "https://fred.stlouisfed.org/series/VIXCLS";
 const FRED_VIX_CSV_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=VIXCLS";
 const FRED_TIMEOUT_MS = 8000;
 const MIN_ANALYTICAL_HISTORY = 6;
 const RECENT_SESSION_COUNT = 24;
+const FRED_RELIABILITY_NOTE = "Dato diario de cierre publicado por FRED. Puede tener retraso, revisiones o días sin observación; no representa cotización intradía.";
+// Consecutive closes in the published second December report that matched FRED VIXCLS.
+// The December 1 and 2 figures did not match and are excluded.
+const publishedCloses: VixHistoryPoint[] = [
+  { date: "2026-12-03", value: 18.46 }, { date: "2026-12-04", value: 21.67 },
+  { date: "2026-12-07", value: 23.26 }, { date: "2026-12-08", value: 21.83 },
+  { date: "2026-12-09", value: 20.73 }, { date: "2026-12-10", value: 26.23 },
+  { date: "2026-12-11", value: 23.25 }, { date: "2026-12-14", value: 24.61 },
+  { date: "2026-12-15", value: 25.40 }, { date: "2026-12-16", value: 23.77 },
+  { date: "2026-12-17", value: 20.38 }, { date: "2026-12-18", value: 17.39 },
+];
 
 function logVixSourceIssue(reason: string, details: Record<string, unknown> = {}) {
   console.warn("[dashboard:vix]", { reason, ...details });
@@ -37,7 +48,7 @@ export function normalizeVixHistory(points: VixHistoryPoint[]) {
 
 export function parseFredCsv(csv: string): VixHistoryPoint[] {
   const rows = csv.replace(/^\uFEFF/, "").trim().split(/\r?\n/);
-  if (rows.length < 2) return [];
+  if (rows.length < 2 || !/^(?:observation_date|DATE),VIXCLS$/.test(rows[0])) return [];
   return normalizeVixHistory(rows.slice(1).flatMap((line) => {
     const separator = line.indexOf(",");
     if (separator < 0) return [];
@@ -47,23 +58,28 @@ export function parseFredCsv(csv: string): VixHistoryPoint[] {
   }));
 }
 
-async function fetchFredPublicCsv(fetcher: VixFetch): Promise<VixHistoryPoint[]> {
-  const response = await fetcher(FRED_VIX_CSV_URL, { next: { revalidate: 86400 }, signal: AbortSignal.timeout(FRED_TIMEOUT_MS) });
-  const text = await response.text();
-  if (!response.ok) {
-    logVixSourceIssue("fred_csv_error", { source: "FRED public CSV VIXCLS", status: response.status });
-    return [];
+// A timeout may serve a dated observation. A denied or invalid response stays unavailable.
+async function fetchFredPublicCsv(fetcher: VixFetch): Promise<VixHistoryPoint[] | null> {
+  const signal = AbortSignal.timeout(FRED_TIMEOUT_MS);
+  try {
+    const response = await fetcher(FRED_VIX_CSV_URL, { next: { revalidate: 86400 }, signal });
+    if (!response.ok) {
+      logVixSourceIssue("fred_csv_error", { source: "FRED public CSV VIXCLS", status: response.status });
+      return response.status === 408 || response.status === 504 ? null : [];
+    }
+    return parseFredCsv(await response.text());
+  } catch (error) {
+    logVixSourceIssue("fred_csv_request_failed", { message: error instanceof Error ? error.message : "Unknown error" });
+    const cause = error instanceof Error ? error.cause : undefined;
+    const code = cause && typeof cause === "object" && "code" in cause ? cause.code : undefined;
+    const timedOut = signal.aborted || (error instanceof Error && error.name === "TimeoutError")
+      || code === "ETIMEDOUT" || code === "UND_ERR_CONNECT_TIMEOUT" || code === "UND_ERR_HEADERS_TIMEOUT" || code === "UND_ERR_BODY_TIMEOUT";
+    return timedOut ? null : [];
   }
-  return parseFredCsv(text);
 }
 
 export async function fetchVixHistory({ fetcher = fetch }: GetVixDataOptions = {}) {
-  try {
-    return await fetchFredPublicCsv(fetcher);
-  } catch (error) {
-    logVixSourceIssue("fred_csv_request_failed", { message: error instanceof Error ? error.message : "Unknown error" });
-    return [];
-  }
+  return await fetchFredPublicCsv(fetcher) ?? [];
 }
 
 export function formatVixObservationDate(date: string) {
@@ -179,7 +195,7 @@ export function buildVixDashboardData(rawHistory: VixHistoryPoint[]): VixDashboa
   const lastUpdated = `Último cierre disponible: ${formatVixObservationDate(latest.date)}`;
   const spot: VixSpotData = {
     sourceName: "FRED VIXCLS", sourceUrl: FRED_VIX_SOURCE_URL, lastUpdated, updateFrequency: "Diaria · último cierre disponible", dataStatus: "automated",
-    reliabilityNote: "Dato diario de cierre publicado por FRED. Puede tener retraso, revisiones o días sin observación; no representa cotización intradía.",
+    reliabilityNote: FRED_RELIABILITY_NOTE,
     lastObservationDate: latest.date, latestVix: latest.value, previousVix: previous.value, change1d: latest.value - previous.value,
     change5d: latest.value - history[history.length - 6].value, change21d: history.length >= 22 ? latest.value - history[history.length - 22].value : null,
     vixPercentile: percentile, vixLevelLabel: level.vixLevelLabel, vixSeverity: composite.vixSeverity, vixDescription: level.vixDescription,
@@ -196,9 +212,33 @@ export function buildVixDashboardData(rawHistory: VixHistoryPoint[]): VixDashboa
   return { spot, termStructure: buildTermStructureFallback(latest.value, lastUpdated), module: buildModule(spot) };
 }
 
-export async function getVixData(options: GetVixDataOptions = {}): Promise<VixDashboardData> {
-  const history = await fetchVixHistory(options);
-  if (history.length < MIN_ANALYTICAL_HISTORY) logVixSourceIssue("insufficient_valid_vix_history", { source: "FRED VIXCLS", validObservations: history.length });
-  return buildVixDashboardData(history);
+function delayedVix(data: VixDashboardData): VixDashboardData {
+  const spot: VixSpotData = { ...data.spot, dataStatus: "delayed", reliabilityNote: `Datos con retraso. ${FRED_RELIABILITY_NOTE}` };
+  return { ...data, spot, module: buildModule(spot) };
+}
+
+function retainedCutoff(data: VixDashboardData | undefined) {
+  const spot = data?.spot;
+  if (!spot || !["automated", "delayed"].includes(spot.dataStatus)
+    || spot.sourceName !== "FRED VIXCLS" || spot.sourceUrl !== FRED_VIX_SOURCE_URL
+    || !Array.isArray(spot.history) || spot.history.length < MIN_ANALYTICAL_HISTORY
+    || spot.history.some((point, index, history) => !point || !isValidObservationDate(point.date) || !Number.isFinite(point.value)
+      || point.value < 0 || (index > 0 && point.date <= history[index - 1].date))) return null;
+  const last = spot.history[spot.history.length - 1];
+  return last.date === spot.lastObservationDate && last.value === spot.latestVix ? last.date : null;
+}
+
+export async function getVixData({ fetcher = fetch, previous }: GetVixDataOptions = {}): Promise<VixDashboardData> {
+  const history = await fetchFredPublicCsv(fetcher);
+  if (history && history.length < MIN_ANALYTICAL_HISTORY) {
+    logVixSourceIssue("insufficient_valid_vix_history", { source: "FRED VIXCLS", validObservations: history.length });
+    return unavailableVixData();
+  }
+  const publishedDate = publishedCloses[publishedCloses.length - 1].date;
+  const previousDate = retainedCutoff(previous);
+  const usePrevious = previous && previousDate && previousDate >= publishedDate;
+  const newestKnownDate = usePrevious ? previousDate : publishedDate;
+  if (history && history[history.length - 1].date >= newestKnownDate) return buildVixDashboardData(history);
+  return delayedVix(usePrevious ? previous : buildVixDashboardData(publishedCloses));
 }
 

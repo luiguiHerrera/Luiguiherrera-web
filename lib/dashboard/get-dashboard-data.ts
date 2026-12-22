@@ -9,7 +9,7 @@ import { getSectorEtfsData } from "@/lib/dashboard/adapters/sector-etfs";
 import { getVixData } from "@/lib/dashboard/adapters/vix";
 import { getVixTermStructureData } from "@/lib/dashboard/adapters/vix-term-structure";
 import { buildRegimeSummary } from "@/lib/dashboard/regime-scoring";
-import type { DashboardData } from "@/lib/dashboard/types";
+import type { DashboardData, VixDashboardData } from "@/lib/dashboard/types";
 import { getMcClellanData } from "./get-mcclellan-data";
 import { getPublishedCapitalFlows } from "./get-published-capital-flows";
 
@@ -22,10 +22,10 @@ async function readPublishedInputs() {
 
 const usePublishedEditions = process.env.VERCEL_ENV === "production";
 
-async function loadCommonDashboardSnapshot() {
+async function loadCommonDashboardSnapshot(previousVix?: VixDashboardData) {
   const [btcEtfFlows, vixData, gldFlowPressure, inputs] = await Promise.all([
     getBtcEtfFlowsData(),
-    getVixData(),
+    getVixData({ previous: previousVix }),
     getGldFlowPressure(),
     usePublishedEditions ? null : readPublishedInputs(),
   ]);
@@ -40,7 +40,7 @@ let refreshing: Promise<MarketCapture> | undefined;
 function captureMarketSources() {
   // The stale read and Next's background refresh can arrive together in this
   // instance. Both must observe the same set of source results.
-  refreshing ??= loadCommonDashboardSnapshot().then(capture => {
+  refreshing ??= loadCommonDashboardSnapshot(lastCapture?.vixData).then(capture => {
     lastCapture = capture;
     return capture;
   }).finally(() => { refreshing = undefined; });
