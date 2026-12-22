@@ -105,3 +105,14 @@ test("a full date grid cannot erase published values; existing gaps and numeric 
   assert.equal(completed.refreshStatus, "current");
   assert.equal(completed.changes?.revised, 1);
 });
+
+test("the 17 December handover preserves the full reviewed history and official source bytes", async () => {
+  const snapshot = await refreshOfrFsiSnapshot(previous, fetchResponse(published.csv), () => new Date(published.retrievedAt));
+  assert.equal(snapshot.refreshStatus, "current");
+  assert.equal(snapshot.sourceHash, published.sourceHash);
+  assert.equal(snapshot.sourceHash, "43056fa5af7e5e5c3f46d393f8042f8245413d6f6f59c5e40b92432821664a55");
+  assert.equal(snapshot.dataset.observations.at(-1)?.date, "2026-12-17");
+  assert.equal(snapshot.dataset.observations.at(-1)?.fsi, -1.755);
+  assert.equal(snapshot.changes?.revised, 0);
+  assert.equal(snapshot.changes?.redated, 0);
+});

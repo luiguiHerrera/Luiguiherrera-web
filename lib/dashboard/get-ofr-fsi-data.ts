@@ -3,7 +3,7 @@ import { unstable_cache } from "next/cache";
 import { hostedCacheLoader } from "./hosted-cache-loader";
 import published from "./ofr-fsi-published.json";
 import { parseOfrFsiCsv, OfrFsiDataError, type OfrFsiSnapshot } from "./ofr-fsi";
-import { compareOfrHistory, refreshOfrFsiSnapshot } from "./ofr-fsi-source";
+import { compareOfrHistory, ofrHandover, refreshOfrFsiSnapshot } from "./ofr-fsi-source";
 
 export const OFR_FSI_CACHE_TAG = "ofr-fsi-publication-v1";
 export const ofrSeed: OfrFsiSnapshot = {
@@ -20,12 +20,12 @@ export async function getOfrFsiData(): Promise<OfrFsiSnapshot> {
     const {ofrObservationStatus} = await import("./operations-targets");
     const asOf = new Date().toISOString();
     const published = await getPublishedModel("ofr-fsi");
-    if (!published || published === "unavailable") {
+    if (!published || published === "unavailable" || published.date < ofrSeed.dataset.observations.at(-1)!.date) {
       const { legacySlot } = await import("./legacy-operation-slot");
       const previous = await legacySlot<OfrFsiSnapshot>([OFR_FSI_CACHE_TAG,"full-history"],OFR_FSI_CACHE_TAG).catch(() => null);
-      const snapshot = previous ?? ofrSeed;
-      const cut = snapshot.dataset.observations.filter(point => point.fsi !== null).at(-1)?.date;
-      return {...snapshot, observationStatus:cut && ofrObservationStatus(cut, asOf) || undefined, refreshStatus:"retained",lastRefreshError:"Hosted publication could not be verified"};
+      const snapshot = ofrHandover(ofrSeed, previous, asOf);
+      const cut = snapshot.dataset.observations.at(-1)!.date;
+      return {...snapshot, observationStatus:ofrObservationStatus(cut, asOf), refreshStatus:"retained",lastRefreshError:"Hosted publication could not be verified"};
     }
     const {publishedOperationState} = await import("./public-operation-status");
     const state = await publishedOperationState("ofr-fsi", published.date, published.hash);

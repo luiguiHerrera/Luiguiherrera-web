@@ -2,11 +2,11 @@ import "server-only";
 import { legacySlot } from "./legacy-operation-slot";
 import { buildMcClellanData, fetchMcClellanSource } from "./mcclellan-source.mjs";
 import { fetchHistoricalRiskSource, metricsFromRiskHistory } from "./risk-history-source";
-import { compareOfrHistory, refreshOfrFsiSnapshot } from "./ofr-fsi-source";
+import { compareOfrHistory, ofrHandover, refreshOfrFsiSnapshot } from "./ofr-fsi-source";
 import { ofrSeed, OFR_FSI_CACHE_TAG } from "./get-ofr-fsi-data";
 import { MCCLELLAN_CACHE_TAG } from "./get-mcclellan-data";
-import { getCachedHistoricalRiskSource } from "./get-historical-risk";
-import seedRisk from "./risk-history-seed.json";
+import { readRetainedRiskHistory } from "./get-historical-risk";
+import type { HistoricalRiskMetrics } from "./risk-metric-types";
 import { type RiskHistorySource } from "./risk-history-source";
 import { type McClellanSource } from "./mcclellan-source.mjs";
 import type { McClellanPreviewData } from "./mcclellan-preview-types";
@@ -24,7 +24,10 @@ function ofrEdition(snapshot: OfrFsiSnapshot): Edition<OfrFsiSnapshot> {
 export function runScheduledOfr(target: string, asOf: string) {
   return publishEdition(productionEditionStore("ofr-fsi"), {
     target,
-    initial:async () => ofrEdition(await legacySlot<OfrFsiSnapshot>([OFR_FSI_CACHE_TAG,"full-history"],OFR_FSI_CACHE_TAG) ?? ofrSeed),
+    initial:async () => {
+      const legacy = await legacySlot<OfrFsiSnapshot>([OFR_FSI_CACHE_TAG,"full-history"],OFR_FSI_CACHE_TAG);
+      return ofrEdition(ofrHandover(ofrSeed, legacy, asOf));
+    },
     async fetch(previous) {
       const model = await refreshOfrFsiSnapshot(previous?.value ?? ofrSeed,fetch,() => new Date(asOf),(reason,acquired) => { throw new DataAttemptError(reason,acquired); });
       return ofrEdition(model);
@@ -68,8 +71,7 @@ export function runScheduledBreadth(target: string, asOf: string): Promise<Opera
   });
 }
 
-function riskEdition(source: RiskHistorySource, asOf: string) {
-  const value = metricsFromRiskHistory(source,asOf);
+function riskEdition(source: RiskHistorySource, value: HistoricalRiskMetrics) {
   if (value.absorption.status !== "available" || value.spy.status !== "available") throw new DataAttemptError("PARTIAL_SOURCE",true);
   const hash = hashData(JSON.stringify([source.cutoffDate,source.spy,source.sectors]));
   return {date:source.cutoffDate,acquiredAt:source.acquiredAt,hash,value:{...value,publicationHash:hash,
@@ -78,24 +80,15 @@ function riskEdition(source: RiskHistorySource, asOf: string) {
   }};
 }
 export function runScheduledAdjustedRisk(target: string, asOf: string) {
-  let freshlyAcquired: RiskHistorySource | undefined;
   return publishEdition(productionEditionStore("historical-risk"), {
     target,
     initial:async () => {
-      // Migrate the cut actually served by the legacy hosted Data Cache. If this
-      // is a cold miss, the existing loader has already acquired the target.
-      let prior;
-      try { prior = await getCachedHistoricalRiskSource(); }
-      catch (error) {
-        if (error instanceof Error && "digest" in error) throw error;
-        prior = seedRisk as RiskHistorySource;
-      }
-      if (prior.acquiredAt >= asOf && prior.cutoffDate === target) freshlyAcquired = prior;
-      return riskEdition(prior,new Date().toISOString());
+      const prior = await readRetainedRiskHistory(asOf);
+      return prior ? riskEdition(prior.source,prior.metrics) : null;
     },
     fetch:async () => {
-      const current = freshlyAcquired ?? await fetchHistoricalRiskSource({asOf});
-      return riskEdition(current,new Date().toISOString());
+      const current = await fetchHistoricalRiskSource({asOf});
+      return riskEdition(current,metricsFromRiskHistory(current,asOf));
     },
   });
 }

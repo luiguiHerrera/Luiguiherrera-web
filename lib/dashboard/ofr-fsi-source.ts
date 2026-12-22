@@ -47,6 +47,18 @@ export function compareOfrHistory(previous: OfrFsiDataset, next: OfrFsiDataset) 
   return { added: current.size - missing.length, revised, redated: missing.length };
 }
 
+// Only used during the handover from regional Next caches. A cache miss or
+// stale entry must preserve the same reviewed minimum cut for every reader.
+export function ofrHandover(seed: OfrFsiSnapshot, cached: OfrFsiSnapshot | null, asOf: string) {
+  const prior = cached?.dataset?.observations?.at(-1);
+  const floor = seed.dataset.observations.at(-1)!.date;
+  if (!cached || !prior || !Number.isFinite(prior.fsi) || prior.date < floor ||
+      prior.date > asOf.slice(0, 10) || !/^[a-f0-9]{64}$/.test(cached.sourceHash) ||
+      !Number.isFinite(Date.parse(cached.retrievedAt)) || cached.retrievedAt > asOf) return seed;
+  if (prior.date === floor && (cached.sourceHash === seed.sourceHash || cached.retrievedAt <= seed.retrievedAt)) return seed;
+  return compareOfrHistory(seed.dataset, cached.dataset) ? cached : seed;
+}
+
 /** A rejected refresh retains the complete previous publication and both dates. */
 export async function refreshOfrFsiSnapshot(
   previous: OfrFsiSnapshot,

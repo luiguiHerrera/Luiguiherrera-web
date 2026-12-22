@@ -27,20 +27,26 @@ function coversHandover(metrics: HistoricalRiskMetrics) {
     metrics.spy.lastUpdated === metrics.absorption.lastUpdated;
 }
 
+// Keep the legacy cache key and loader. A cold read cannot acquire from Yahoo.
+export async function readRetainedRiskHistory(asOf?: string) {
+  const read = unstable_cache(loadHistoricalRisk,legacyKeys,{revalidate:false,tags:[HISTORICAL_RISK_CACHE_TAG]});
+  let source: RiskHistorySource;
+  try { source = await withoutRiskAcquisition(read); }
+  catch (error) {
+    if (error instanceof Error && "digest" in error) throw error;
+    return null;
+  }
+  const metrics = metricsFromRiskHistory(source,asOf);
+  return coversHandover(metrics) ? {source,metrics} : null;
+}
+
 export async function getHistoricalRiskMetrics(): Promise<HistoricalRiskMetrics> {
   if (process.env.VERCEL_ENV === "production") {
     const {getPublishedModel} = await import("./private-operation-edition");
     const published = await getPublishedModel("historical-risk");
     if (!published || published === "unavailable") {
-      const read = unstable_cache(loadHistoricalRisk,legacyKeys,{revalidate:false,tags:[HISTORICAL_RISK_CACHE_TAG]});
-      let previous: RiskHistorySource;
-      try { previous = await withoutRiskAcquisition(read); }
-      catch (error) {
-        if (error instanceof Error && "digest" in error) throw error;
-        return handover;
-      }
-      const metrics = metricsFromRiskHistory(previous);
-      return coversHandover(metrics) ? {...metrics,updateStatus:"retained"} : handover;
+      const previous = await readRetainedRiskHistory();
+      return previous ? {...previous.metrics,updateStatus:"retained"} : handover;
     }
     if (published) {
       if (!coversHandover(published.value)) return handover;

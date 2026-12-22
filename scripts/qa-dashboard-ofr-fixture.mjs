@@ -1,3 +1,4 @@
+import { novemberOfrFixture } from "./qa-ofr-november-fixture.mjs";
 // Populate a disposable financial test build. No route is added to a tracked checkout.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
@@ -15,7 +16,7 @@ const load = name => import(pathToFileURL(path.join(tree,'lib/dashboard',name)).
 const {refreshOfrFsiSnapshot, OFR_FSI_SOURCE_URL} = await load('ofr-fsi-source.ts');
 const {parseOfrFsiCsv, exportOfrFsiCsv} = await load('ofr-fsi.ts');
 const {ofrFsiCopy} = await load('ofr-fsi-copy.ts');
-const seed = JSON.parse(await readFile(path.join(tree,'lib/dashboard/ofr-fsi-published.json'),'utf8'));
+const seed = novemberOfrFixture(JSON.parse(await readFile(path.join(tree,'lib/dashboard/ofr-fsi-published.json'),'utf8')));
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 assert.equal(hash(seed.csv),seed.sourceHash);
 const clock = () => new Date('2026-12-02T18:00:00Z');
