@@ -33,8 +33,8 @@ test("materialization failure falls back; changed original files reject and may 
   process.env.STAT_LEVELS_LIVE_DATA = "false";
   const original = process.cwd();
   const temp = await mkdtemp(path.join(tmpdir(), "price-projection-"));
-  const old = path.join(original,"lib/statistical-levels");
-  const clone = path.join(temp,"lib/statistical-levels");
+  const old = path.join(original,"lib/statistical-levels/web-fallback");
+  const clone = path.join(temp,"lib/statistical-levels/web-fallback");
   const dashboard = path.join(temp,"lib/dashboard");
   const artifact = path.join(dashboard,"bundled-price-projection.json");
   const provenance = path.join(clone,"generated-provenance.json");

@@ -6,7 +6,7 @@ import { loadPublishedPage, sourceForSnapshot } from './published-data.ts';
 import { RUNTIME_SCHEMA, validateRuntimeAsset } from './runtime-snapshot.ts';
 
 test('a new verified run updates the lab while prior tabs retain their file hashes', async t => {
-  const root = 'lib/statistical-levels/generated';
+  const root = 'lib/statistical-levels/web-fallback/generated';
   const first = 'a'.repeat(40), second = 'b'.repeat(40);
   const bundledCutoff = JSON.parse(readFileSync(root + '/manifest.json', 'utf8')).baseline.cutoff;
   const offsetDate = (days: number) => new Date(Date.parse(bundledCutoff) + days * 86_400_000).toISOString();

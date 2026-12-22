@@ -12,7 +12,7 @@ import type {
   StatisticalWindow,
 } from "@/lib/statistical-levels/types";
 
-const generatedDir = path.join(process.cwd(), "lib/statistical-levels/generated");
+const generatedDir = path.join(process.cwd(), "lib/statistical-levels/web-fallback/generated");
 const manifestPath = path.join(generatedDir, "manifest.json");
 const assetsDir = path.join(generatedDir, "assets");
 const seasonalityDir = path.join(generatedDir, "seasonality");

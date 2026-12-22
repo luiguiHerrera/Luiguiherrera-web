@@ -23,8 +23,8 @@ export type BundledPriceProjection = {
 type Provenance = { BASELINE_ID: string; snapshots: { FILE: string; SNAPSHOT_SHA256: string }[] };
 
 export async function checkedBundledSource() {
-  const generated = path.join(process.cwd(), "lib/statistical-levels/generated");
-  const bytes = await readFile(path.join(process.cwd(), "lib/statistical-levels/generated-provenance.json"));
+  const generated = path.join(process.cwd(), "lib/statistical-levels/web-fallback/generated");
+  const bytes = await readFile(path.join(process.cwd(), "lib/statistical-levels/web-fallback/generated-provenance.json"));
   // The admitted provenance commits to the complete 81-file source inventory.
   // New editions always go through normal Statistical Levels resolution.
   const provenance = JSON.parse(bytes.toString()) as Provenance;
