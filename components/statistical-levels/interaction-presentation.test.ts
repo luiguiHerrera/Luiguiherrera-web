@@ -380,11 +380,15 @@ test('movement table keeps every source statistic aligned when minimum moves bef
 
 test('bilingual freshness uses the selected completed daily close independently of mark, generated time and statistical frequency', () => {
   const Overview = component('components/statistical-levels/StatisticalOverview.tsx').StatisticalOverview as ComponentType<Record<string, unknown>>;
+  // These assertions replay the 1 December publication window from its frozen inputs.
+  const snapshot = 'lib/statistical-levels/web-fallback/generated';
+  const manifest = JSON.parse(readFileSync(path.join(snapshot, 'manifest.json'), 'utf8'));
+  const loadAsset = (ticker: string) => JSON.parse(readFileSync(path.join(snapshot, 'assets', ticker + '.json'), 'utf8'));
   const now = '2026-12-01T20:45:00.000Z'; // Monday's release window has ended; Tuesday's US market is still open.
   const publication = {publishedAt: '2026-12-01T19:11:00.000Z', producerCompletedAt: '2026-12-01T19:13:00.000Z', readFailure: null, producerFailureAt: null};
   for (const locale of ['es', 'en']) {
     const render = (ticker: string, lastDaily: string | null, frequency = 'weekly', evidence = publication) => {
-      const asset = JSON.parse(readFileSync(`lib/statistical-levels/generated/assets/${ticker}.json`, 'utf8'));
+      const asset = loadAsset(ticker);
       asset.dataAuthority.lastCompletedObservation.daily = asset.frequencies.daily.lastDate = lastDaily;
       asset.currentMark.date = '2026-12-01';
       return renderToStaticMarkup(createElement(Overview, {asset, frequency, window: '5Y', manifest, locale, publication: evidence, evaluatedAt: now}));
@@ -402,12 +406,12 @@ test('bilingual freshness uses the selected completed daily close independently 
     assert.match(delayed, /data-sl-operational-notice/);
     assert.match(render('BTCUSD', null), /data-sl-freshness="unavailable"/);
     const retained = {...publication, producerFailureAt: '2026-12-01T19:51:00.000Z'};
-    const failed = renderToStaticMarkup(createElement(Overview, {asset: JSON.parse(readFileSync('lib/statistical-levels/generated/assets/ETHUSD.json','utf8')), frequency: 'weekly', window: '5Y', manifest, locale, publication: retained, evaluatedAt: now}));
+    const failed = renderToStaticMarkup(createElement(Overview, {asset: loadAsset('ETHUSD'), frequency: 'weekly', window: '5Y', manifest, locale, publication: retained, evaluatedAt: now}));
     assert.match(failed, /data-sl-freshness="retained"/);
     assert.ok(failed.includes(locale === 'es' ? 'Falló una ejecución posterior' : 'A subsequent producer run failed'));
 
     const complete = {...manifest, summaries:manifest.summaries.map((row: {ticker:string}) => ({...row, historicalThroughDate:'2026-11-30'}))};
-    const focus = JSON.parse(readFileSync('lib/statistical-levels/generated/assets/SPY.json','utf8'));
+    const focus = loadAsset('SPY');
     focus.dataAuthority.lastCompletedObservation.daily = focus.frequencies.daily.lastDate = '2026-11-30';
     const verified = {...retained, producerRunId:41};
     const view = (summaries: typeof complete.summaries, readFailure: string | null = null) => renderToStaticMarkup(createElement(Overview, {asset:focus, frequency:'weekly', window:'5Y', manifest:{...complete,summaries}, locale, revision:'a'.repeat(40), publication:{...verified,readFailure}, evaluatedAt:now}));

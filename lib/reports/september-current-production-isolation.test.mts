@@ -13,7 +13,7 @@ test('current production Statistical Levels admits later values without moving t
   const frozenModel = JSON.stringify(buildReportExportModel(report));
   const snapshotRoot = 'lib/reports/snapshots/primer-informe-septiembre-2026/';
   const reportStatistics = JSON.parse(readFileSync(snapshotRoot + 'statistical.json', 'utf8'));
-  const generatedRoot = path.resolve('lib/statistical-levels/generated');
+  const generatedRoot = path.resolve('lib/statistical-levels/web-fallback/generated');
   // The historical baseline is pinned to the authentic production commit that
   // introduced this test. Daily generation must not move its September inputs.
   const fixtureRoot = path.resolve('lib/reports/fixtures/september-production-2026-09-06');

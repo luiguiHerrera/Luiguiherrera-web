@@ -10,7 +10,7 @@ assert.ok(origin && output, 'Usage: node scripts/qa-web01-operational.mjs http:/
 assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(new URL(origin).hostname), 'Use the local audited build');
 assert.ok(['chromium', 'firefox', 'webkit'].includes(engine));
 const requireTool = createRequire(new URL('./statistical-levels-release/qa-dependencies/package.json', import.meta.url));
-const readBytes = name => readFile(new URL('../lib/statistical-levels/generated/' + name + '.json', import.meta.url));
+const readBytes = name => readFile(new URL('../lib/statistical-levels/web-fallback/generated/' + name + '.json', import.meta.url));
 const manifestBytes = await readBytes('manifest');
 const manifest = JSON.parse(manifestBytes);
 const spy = JSON.parse(await readBytes('assets/SPY'));

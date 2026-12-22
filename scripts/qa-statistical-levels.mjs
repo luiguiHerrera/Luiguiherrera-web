@@ -90,7 +90,7 @@ async function select(c,selector,value){
   await sleep(400);
 }
 async function metricCheck(c,ticker,frequency,window){
-  const asset=await readJson(`lib/statistical-levels/generated/assets/${ticker}.json`),m=asset.frequencies[frequency].windows[window];
+  const asset=await readJson(`lib/statistical-levels/web-fallback/generated/assets/${ticker}.json`),m=asset.frequencies[frequency].windows[window];
   const n=m.available?Math.max(0,m.sessions-({daily:200,weekly:40,monthly:12}[frequency])+1):0;
   const actual=await c.evaluate('[...document.querySelectorAll("#sl-unusual dd")].map(e=>e.textContent)');
   assert.deepEqual(actual,[format(m.ma200ExtensionPercentile,1),(m.ma200ExtensionZScore!==null&&m.ma200ExtensionZScore>0?'+':'')+format(m.ma200ExtensionZScore),String(n)],`${ticker}/${frequency}/${window}`);

@@ -87,9 +87,9 @@ async function open(c,id){
 }
 let c;
 try {
-  const spy=await readJson('lib/statistical-levels/generated/assets/SPY.json');
-  const season=await readJson('lib/statistical-levels/generated/seasonality/SPY.json');
-  const manifest=await readJson('lib/statistical-levels/generated/manifest.json');
+  const spy=await readJson('lib/statistical-levels/web-fallback/generated/assets/SPY.json');
+  const season=await readJson('lib/statistical-levels/web-fallback/generated/seasonality/SPY.json');
+  const manifest=await readJson('lib/statistical-levels/web-fallback/generated/manifest.json');
   const viewports=[['es','desktop-es',1440,900],['en','desktop-en',1440,900],['es','large-desktop',1600,900],['es','tablet',768,1024],['es','mobile-es',390,844],['en','mobile-en',390,844]];
   report.defects=[];
   for(const [locale,name,width,height] of viewports) {

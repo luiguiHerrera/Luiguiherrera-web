@@ -57,9 +57,9 @@ async function createPage() {
 
 const report = { PASS: false, viewports: [], cases: [], errors: [] };
 const read = async file => JSON.parse(await fs.readFile(file, 'utf8'));
-const asset = await read('lib/statistical-levels/generated/assets/SPY.json');
-const season = await read('lib/statistical-levels/generated/seasonality/SPY.json');
-const manifest = await read('lib/statistical-levels/generated/manifest.json');
+const asset = await read('lib/statistical-levels/web-fallback/generated/assets/SPY.json');
+const season = await read('lib/statistical-levels/web-fallback/generated/seasonality/SPY.json');
+const manifest = await read('lib/statistical-levels/web-fallback/generated/manifest.json');
 const month = new Date(manifest.generatedAt+'T00:00:00Z').getUTCMonth()+1;
 const dates = locale => new Intl.DateTimeFormat(locale==='en'?'en-US':'es-ES',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
 const percents = locale => new Intl.NumberFormat(locale==='en'?'en-US':'es-ES',{style:'percent',minimumFractionDigits:1,maximumFractionDigits:1});
