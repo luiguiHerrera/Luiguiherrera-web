@@ -4,6 +4,9 @@ import fingerprints from './flow-handover-20261221.json';
 import {ETH_FLOW_FUNDS} from './eth-etf-flows-preview.mjs';
 import latest from './flow-handover-20261222.json';
 import publishedSpy from './sp500-handover-20261222.json';
+import backupDelta from './flow-backup-delta-20261222.json';
+import snapshots from './capital-flows-published.json';
+import japan from './ewj-etf-flows-published.json';
 
 // Fingerprint only the observed financial edition. Freshness and receipt state are evaluated at read time.
 export function handoverFingerprint(model: CapitalFlowAssetPreview) {
@@ -31,10 +34,22 @@ const spyClose = JSON.parse(publishedSpy.modelJson) as CapitalFlowAssetPreview;
 const spyEdition = {sourceHash:spyClose.sourceHash!, editionHash:handoverFingerprint(spyClose),
   observedAt:spyClose.retrievedAt!, presentationHash:presentationFingerprint(spyClose)};
 
+// Keep producer seeds intact. Reuse their common history only if the entire
+// reconstructed public edition and its attribution match the independent pins.
+function datedBackup(id:keyof typeof backupDelta):CapitalFlowAssetPreview | null {
+  const delta=backupDelta[id], pin=latest.editions[id];
+  const seed=(id==='ewj' ? japan : snapshots.find(item=>item.id===id)) as CapitalFlowAssetPreview | undefined;
+  if (!seed || seed.cutoffDate!==delta.baseCutoff) return null;
+  const tail=delta.tail.map(({date,flow})=>({date,flow,complete:true,funds:[]}));
+  const candidate={...seed,...delta.fields,points:[...seed.points.slice(tail.length),...tail],
+    sourceHash:pin.sourceHash,retrievedAt:pin.observedAt} as CapitalFlowAssetPreview;
+  return matches(candidate,pin) && presentationFingerprint(candidate)===pin.presentationHash ? candidate : null;
+}
+
 // For offline snapshots and failed reads only. These reviewed public cuts are
 // independent of the legacy-archive admission path and never stand in for a receipt.
 export function reviewedFlowBackup(model: CapitalFlowAssetPreview): CapitalFlowAssetPreview {
-  const close = model.id === 'sp500' ? spyClose : model.id === 'eth' ? latest.eth.lastClose as CapitalFlowAssetPreview : null;
+  const close = model.id === 'sp500' ? spyClose : model.id === 'eth' ? latest.eth.lastClose as CapitalFlowAssetPreview : datedBackup(model.id);
   if (!close?.cutoffDate || (model.cutoffDate && model.cutoffDate >= close.cutoffDate)) return model;
   return {...close, refreshMode:'snapshot', lastRefreshError:model.lastRefreshError,
     ...(close.id === 'eth' ? {coverage:{...close.coverage!,latestPartial:latest.eth.latestPartial}} : {})};

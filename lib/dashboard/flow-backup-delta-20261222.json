@@ -1,0 +1,427 @@
+{
+  "btc": {
+    "baseCutoff": "2026-11-30",
+    "tail": [
+      {
+        "date": "2026-12-01",
+        "flow": -314401135.0999997
+      },
+      {
+        "date": "2026-12-02",
+        "flow": 190241618.55
+      },
+      {
+        "date": "2026-12-03",
+        "flow": -715607611.5949999
+      },
+      {
+        "date": "2026-12-04",
+        "flow": -535599577.09000003
+      },
+      {
+        "date": "2026-12-07",
+        "flow": 213878751.425
+      },
+      {
+        "date": "2026-12-08",
+        "flow": 418131502.25
+      },
+      {
+        "date": "2026-12-09",
+        "flow": 177114317.85
+      },
+      {
+        "date": "2026-12-10",
+        "flow": -41051553.135000005
+      },
+      {
+        "date": "2026-12-11",
+        "flow": -197185479
+      },
+      {
+        "date": "2026-12-14",
+        "flow": -293098053.76
+      },
+      {
+        "date": "2026-12-15",
+        "flow": -250804207.7
+      },
+      {
+        "date": "2026-12-16",
+        "flow": -281630563.625
+      },
+      {
+        "date": "2026-12-17",
+        "flow": -89352004.24999999
+      },
+      {
+        "date": "2026-12-18",
+        "flow": 12551830.024999999
+      }
+    ],
+    "fields": {
+      "cutoffDate": "2026-12-18",
+      "comparisons": [
+        {
+          "sessions": 1,
+          "current": 12551830.024999999,
+          "average": -32305666.36001985,
+          "samples": 252,
+          "referenceStart": "2025-12-17",
+          "referenceEnd": "2026-12-17"
+        },
+        {
+          "sessions": 5,
+          "current": -902332999.3100001,
+          "average": -150886821.54561508,
+          "samples": 252,
+          "referenceStart": "2025-12-05",
+          "referenceEnd": "2026-12-11"
+        },
+        {
+          "sessions": 20,
+          "current": -4442873561.974999,
+          "average": -370295397.341508,
+          "samples": 252,
+          "referenceStart": "2025-10-23",
+          "referenceEnd": "2026-11-19"
+        }
+      ],
+      "magnitudeReferences": {
+        "cutoff": "2026-12-18",
+        "daily": {
+          "current": 12551830.024999999,
+          "mode": "prior-three-months",
+          "sessions": 1,
+          "minimum": 20,
+          "observations": 0,
+          "mean": null,
+          "medianAbsolute": null,
+          "percentile": null,
+          "start": null,
+          "end": null
+        },
+        "monthly": {
+          "current": null,
+          "mode": "equivalent-months",
+          "sessions": 14,
+          "minimum": 12,
+          "observations": 0,
+          "mean": null,
+          "medianAbsolute": null,
+          "percentile": null,
+          "start": null,
+          "end": null
+        }
+      },
+      "comparisonUniverse": [
+        "BITB",
+        "BRRR",
+        "BTC",
+        "BTCO",
+        "BTCW",
+        "EZBC",
+        "FBTC",
+        "GBTC",
+        "HODL",
+        "IBIT",
+        "MSBT",
+        "TBIT"
+      ],
+      "vehicles": [
+        "ARKB",
+        "BITB",
+        "BRRR",
+        "BTC",
+        "BTCO",
+        "BTCW",
+        "DEFI",
+        "EZBC",
+        "FBTC",
+        "GBTC",
+        "HODL",
+        "IBIT",
+        "MSBT",
+        "TBIT"
+      ]
+    }
+  },
+  "gold": {
+    "baseCutoff": "2026-12-01",
+    "tail": [
+      {
+        "date": "2026-12-02",
+        "flow": -200973109.2
+      },
+      {
+        "date": "2026-12-03",
+        "flow": 344922423
+      },
+      {
+        "date": "2026-12-04",
+        "flow": 204781965
+      },
+      {
+        "date": "2026-12-07",
+        "flow": 0
+      },
+      {
+        "date": "2026-12-08",
+        "flow": -173473644.5
+      },
+      {
+        "date": "2026-12-09",
+        "flow": 173657323
+      },
+      {
+        "date": "2026-12-10",
+        "flow": 0
+      },
+      {
+        "date": "2026-12-11",
+        "flow": -67630364.2
+      },
+      {
+        "date": "2026-12-14",
+        "flow": -607044909.5999999
+      },
+      {
+        "date": "2026-12-15",
+        "flow": 0
+      },
+      {
+        "date": "2026-12-16",
+        "flow": 0
+      },
+      {
+        "date": "2026-12-17",
+        "flow": -402428889.6
+      },
+      {
+        "date": "2026-12-18",
+        "flow": 1661744155
+      },
+      {
+        "date": "2026-12-21",
+        "flow": -165740663.5
+      }
+    ],
+    "fields": {
+      "cutoffDate": "2026-12-21",
+      "comparisons": [
+        {
+          "sessions": 1,
+          "current": -165740663.5,
+          "average": -4506067.251984122,
+          "samples": 252,
+          "referenceStart": "2025-12-18",
+          "referenceEnd": "2026-12-18"
+        },
+        {
+          "sessions": 5,
+          "current": 1093888379.1000001,
+          "average": -23258326.585714266,
+          "samples": 252,
+          "referenceStart": "2025-12-08",
+          "referenceEnd": "2026-12-14"
+        },
+        {
+          "sessions": 20,
+          "current": 430925725.1,
+          "average": 73796449.68412699,
+          "samples": 252,
+          "referenceStart": "2025-10-24",
+          "referenceEnd": "2026-11-20"
+        }
+      ],
+      "magnitudeReferences": {
+        "cutoff": "2026-12-21",
+        "daily": {
+          "current": -165740663.5,
+          "mode": "prior-three-months",
+          "sessions": 1,
+          "minimum": 20,
+          "observations": 63,
+          "mean": -13581291.163492063,
+          "medianAbsolute": 222268402.8,
+          "percentile": 42.857142857142854,
+          "start": "2026-09-01",
+          "end": "2026-11-30"
+        },
+        "monthly": {
+          "current": 662962654,
+          "mode": "equivalent-months",
+          "sessions": 15,
+          "minimum": 12,
+          "observations": 24,
+          "mean": 928389519.6291666,
+          "medianAbsolute": 1056706181.3,
+          "percentile": 37.5,
+          "start": "2024-12-02",
+          "end": "2026-11-20"
+        }
+      }
+    }
+  },
+  "ewj": {
+    "baseCutoff": "2026-11-24",
+    "tail": [
+      {
+        "date": "2026-11-25",
+        "flow": 0
+      },
+      {
+        "date": "2026-11-27",
+        "flow": 0
+      },
+      {
+        "date": "2026-11-30",
+        "flow": -53350928
+      },
+      {
+        "date": "2026-12-01",
+        "flow": 0
+      },
+      {
+        "date": "2026-12-02",
+        "flow": 0
+      },
+      {
+        "date": "2026-12-03",
+        "flow": 0
+      },
+      {
+        "date": "2026-12-04",
+        "flow": -220824583
+      },
+      {
+        "date": "2026-12-07",
+        "flow": 0
+      },
+      {
+        "date": "2026-12-08",
+        "flow": 0
+      },
+      {
+        "date": "2026-12-09",
+        "flow": 0
+      },
+      {
+        "date": "2026-12-10",
+        "flow": -242738519
+      },
+      {
+        "date": "2026-12-11",
+        "flow": -39190718
+      },
+      {
+        "date": "2026-12-14",
+        "flow": 0
+      },
+      {
+        "date": "2026-12-15",
+        "flow": -25860140
+      },
+      {
+        "date": "2026-12-16",
+        "flow": 25459607
+      },
+      {
+        "date": "2026-12-17",
+        "flow": 0
+      },
+      {
+        "date": "2026-12-18",
+        "flow": 0
+      }
+    ],
+    "fields": {
+      "cutoffDate": "2026-12-18",
+      "comparisons": [
+        {
+          "sessions": 1,
+          "current": 0,
+          "average": 23350468.40079365,
+          "samples": 252,
+          "referenceStart": "2025-12-17",
+          "referenceEnd": "2026-12-17"
+        },
+        {
+          "sessions": 5,
+          "current": -400533,
+          "average": 119019934.93650794,
+          "samples": 252,
+          "referenceStart": "2025-12-05",
+          "referenceEnd": "2026-12-11"
+        },
+        {
+          "sessions": 20,
+          "current": -673637403,
+          "average": 481547355.3333333,
+          "samples": 252,
+          "referenceStart": "2025-10-23",
+          "referenceEnd": "2026-11-19"
+        }
+      ],
+      "interpretations": {
+        "5": {
+          "state": "mixed",
+          "current": {
+            "total": -400533,
+            "positive": 1,
+            "negative": 1,
+            "zero": 3,
+            "sessions": 5,
+            "start": "2026-12-14",
+            "end": "2026-12-18"
+          },
+          "calibration": {
+            "windows": 252,
+            "positiveThreshold": 0.6,
+            "negativeThreshold": 0.4,
+            "start": "2025-12-05",
+            "end": "2026-12-11"
+          }
+        },
+        "20": {
+          "state": "mixed",
+          "current": {
+            "total": -673637403,
+            "positive": 1,
+            "negative": 6,
+            "zero": 13,
+            "sessions": 20,
+            "start": "2026-11-20",
+            "end": "2026-12-18"
+          },
+          "calibration": {
+            "windows": 252,
+            "positiveThreshold": 0.5,
+            "negativeThreshold": 0.3,
+            "start": "2025-10-23",
+            "end": "2026-11-19"
+          }
+        },
+        "60": {
+          "state": "mixed",
+          "current": {
+            "total": 1320698327,
+            "positive": 21,
+            "negative": 9,
+            "zero": 30,
+            "sessions": 60,
+            "start": "2026-09-25",
+            "end": "2026-12-18"
+          },
+          "calibration": {
+            "windows": 252,
+            "positiveThreshold": 0.38333333333333336,
+            "negativeThreshold": 0.21666666666666667,
+            "start": "2025-07-01",
+            "end": "2026-09-24"
+          }
+        }
+      }
+    }
+  }
+}
