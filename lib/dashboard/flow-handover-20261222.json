@@ -1,0 +1,591 @@
+{
+  "editions": {
+    "sp500": {
+      "sourceHash": "5ab6056677d8ea652f9ed530f32997ba25df21c7f1e9faa8be5fa4837200d5e4",
+      "editionHash": "6da2e3bb5d7b953261c8b1103980ad7b25c6a0036e69b8843e85d2cf81941390"
+    },
+    "gold": {
+      "sourceHash": "2b326eb062212cddf3181ee4d2d495d35e137d697befa8d36a3611e40a110e6e",
+      "editionHash": "1ce157c9e25d82ffb3d09ca9c19e687e2771b911c2e8f1e1cdfe26489b4f2694"
+    },
+    "btc": {
+      "sourceHash": "c0ae07bf5dd3b5e4b363c69767dab1b7936ce37988e7e5439f110baf0018cace",
+      "editionHash": "f3876de219e0e9567485dc50c735af9fc30d901b9b750b2dff3867ffc9c2119f"
+    }
+  },
+  "eth": {
+    "disputedArchive": {
+      "sourceHash": "43ad58a5833f7a519ab1d502f8e8a811a8067fb4a995497f3509d5cb738ffada",
+      "editionHash": "87bc46e5a73cbd78aeacde5a149a2957efde461e669a42247b58f61c68c31afa"
+    },
+    "latestPartial": {
+      "date": "2026-12-21",
+      "reported": 5,
+      "missing": [
+        "ETHA",
+        "ETHB",
+        "ETHV",
+        "QETH",
+        "EZET",
+        "ETHE"
+      ]
+    },
+    "lastClose": {
+      "magnitudeReferences": {
+        "cutoff": "2026-12-18",
+        "daily": {
+          "current": 43000000,
+          "mode": "prior-three-months",
+          "sessions": 1,
+          "minimum": 20,
+          "observations": 62,
+          "mean": -36579032.258064516,
+          "medianAbsolute": 70150000,
+          "percentile": 29.03225806451613,
+          "start": "2026-09-01",
+          "end": "2026-11-30"
+        },
+        "monthly": {
+          "current": -208000000,
+          "mode": "equivalent-months",
+          "sessions": 14,
+          "minimum": 12,
+          "observations": 4,
+          "mean": null,
+          "medianAbsolute": null,
+          "percentile": null,
+          "start": "2026-08-03",
+          "end": "2026-11-19"
+        }
+      },
+      "id": "eth",
+      "title": "Ethereum · Flujos de ETF",
+      "eyebrow": "ETHEREUM · ETF SPOT ESTADOUNIDENSES",
+      "description": "Entradas y salidas netas publicadas para los ETF estadounidenses de Ethereum.",
+      "kind": "published",
+      "metricBasis": "daily-sum",
+      "cutoffDate": "2026-12-18",
+      "points": [
+        {
+          "date": "2026-09-25",
+          "flow": 87000000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-09-28",
+          "flow": 17100000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-09-29",
+          "flow": -2800000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-09-30",
+          "flow": -59600000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-10-01",
+          "flow": -55400000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-10-02",
+          "flow": -37400000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-10-05",
+          "flow": -50800000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-10-06",
+          "flow": -201900000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-10-07",
+          "flow": -160900000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-10-08",
+          "flow": -72500000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-10-09",
+          "flow": -56100000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-10-12",
+          "flow": -85400000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-10-13",
+          "flow": 24800000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-10-14",
+          "flow": -129500000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-10-15",
+          "flow": -60300000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-10-16",
+          "flow": -69700000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-10-19",
+          "flow": -103300000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-10-20",
+          "flow": -26100000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-10-21",
+          "flow": 14900000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-10-22",
+          "flow": -110600000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-10-23",
+          "flow": null,
+          "complete": false,
+          "funds": []
+        },
+        {
+          "date": "2026-10-26",
+          "flow": -88600000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-10-27",
+          "flow": -60200000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-10-28",
+          "flow": -21400000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-10-29",
+          "flow": -105500000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-10-30",
+          "flow": -155800000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-11-02",
+          "flow": -139800000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-11-03",
+          "flow": -85400000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-11-04",
+          "flow": 53000000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-11-05",
+          "flow": -99900000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-11-06",
+          "flow": -93200000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-11-09",
+          "flow": -184500000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-11-10",
+          "flow": -1300000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-11-11",
+          "flow": -144800000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-11-12",
+          "flow": -70600000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-11-13",
+          "flow": 2300000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-11-16",
+          "flow": -8300000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-11-17",
+          "flow": -29100000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-11-18",
+          "flow": -39800000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-11-19",
+          "flow": -131200000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-11-20",
+          "flow": -97300000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-11-23",
+          "flow": -84900000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-11-24",
+          "flow": -64100000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-11-25",
+          "flow": -68500000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-11-27",
+          "flow": -69300000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-11-30",
+          "flow": -130800000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-12-01",
+          "flow": -500000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-12-02",
+          "flow": -8200000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-12-03",
+          "flow": -155300000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-12-04",
+          "flow": -70000000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-12-07",
+          "flow": -33500000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-12-08",
+          "flow": -10400000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-12-09",
+          "flow": 6100000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-12-10",
+          "flow": 19000000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-12-11",
+          "flow": -3000000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-12-14",
+          "flow": -46500000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-12-15",
+          "flow": 14000000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-12-16",
+          "flow": -12000000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-12-17",
+          "flow": 49300000,
+          "complete": true,
+          "funds": []
+        },
+        {
+          "date": "2026-12-18",
+          "flow": 43000000,
+          "complete": true,
+          "funds": []
+        }
+      ],
+      "interpretations": {
+        "5": {
+          "state": "mixed",
+          "current": {
+            "total": 47800000,
+            "positive": 3,
+            "negative": 2,
+            "zero": 0,
+            "sessions": 5,
+            "start": "2026-12-14",
+            "end": "2026-12-18"
+          },
+          "calibration": {
+            "windows": 88,
+            "positiveThreshold": 1,
+            "negativeThreshold": 1,
+            "start": "2026-07-28",
+            "end": "2026-12-11"
+          }
+        },
+        "20": {
+          "state": "unavailable",
+          "current": {
+            "total": -722900000,
+            "positive": 5,
+            "negative": 15,
+            "zero": 0,
+            "sessions": 20,
+            "start": "2026-11-20",
+            "end": "2026-12-18"
+          },
+          "calibration": {
+            "windows": 43
+          }
+        },
+        "60": {
+          "state": "unavailable",
+          "current": null,
+          "calibration": null
+        }
+      },
+      "comparisons": [
+        {
+          "sessions": 1,
+          "current": 43000000,
+          "average": -6493000,
+          "samples": 100,
+          "referenceStart": "2026-07-28",
+          "referenceEnd": "2026-12-17"
+        },
+        {
+          "sessions": 5,
+          "current": 47800000,
+          "average": -24072727.272727273,
+          "samples": 88,
+          "referenceStart": "2026-07-28",
+          "referenceEnd": "2026-12-11"
+        },
+        {
+          "sessions": 20,
+          "current": -722900000,
+          "average": 894009302.3255814,
+          "samples": 43,
+          "referenceStart": "2026-07-28",
+          "referenceEnd": "2026-10-22"
+        }
+      ],
+      "vehicles": [
+        "ETHA",
+        "ETHB",
+        "FETH",
+        "ETHW",
+        "TETH",
+        "ETHV",
+        "QETH",
+        "EZET",
+        "MSSE",
+        "ETHE",
+        "ETH"
+      ],
+      "sources": [
+        {
+          "name": "CryptoETF.today",
+          "url": "https://cryptoetf.today/en/ethereum-etf-flows"
+        },
+        {
+          "name": "Histórico · GrowYourEthereum",
+          "url": "https://growyourethereum.com/data/ethereum-etf-flows"
+        },
+        {
+          "name": "Histórico · licencia CC BY 4.0",
+          "url": "https://creativecommons.org/licenses/by/4.0/"
+        }
+      ],
+      "refreshMode": "automatic",
+      "retrievedAt": "2026-12-21T20:40:09.827Z",
+      "sourceHash": "2fb8f1f8030a402d5bf9c8f7809f9775dd69e2999bdd9e23b25540f9f9484c9e",
+      "coverage": {
+        "reported": 11,
+        "expected": 11,
+        "firstDate": "2026-07-28",
+        "sourceFirstDate": "2024-07-23",
+        "funds": [
+          {
+            "ticker": "ETHA",
+            "flow": 37900000
+          },
+          {
+            "ticker": "ETHB",
+            "flow": 0
+          },
+          {
+            "ticker": "FETH",
+            "flow": -4500000
+          },
+          {
+            "ticker": "ETHW",
+            "flow": 0
+          },
+          {
+            "ticker": "TETH",
+            "flow": 0
+          },
+          {
+            "ticker": "ETHV",
+            "flow": 0
+          },
+          {
+            "ticker": "QETH",
+            "flow": 0
+          },
+          {
+            "ticker": "EZET",
+            "flow": 0
+          },
+          {
+            "ticker": "MSSE",
+            "flow": 0
+          },
+          {
+            "ticker": "ETHE",
+            "flow": 9600000
+          },
+          {
+            "ticker": "ETH",
+            "flow": 0
+          }
+        ],
+        "latestPartial": null,
+        "updateNote": "Actualización diaria alojada a las 07:00 UTC y comprobaciones con caché horaria. Los informes llegan normalmente al día siguiente del cierre. Se conserva el historial validado en un archivo privado persistente; un fallo no convierte los datos ausentes en ceros."
+      },
+      "notes": [
+        "Universo fijo de 11 fondos estadounidenses de Ethereum, incluidos algunos con staking. No representa todos los vehículos ni flujos on-chain o hacia exchanges.",
+        "Se utilizan los flujos netos publicados por CryptoETF.today, en millones de USD. No se sustituyen por variaciones del patrimonio o de las tenencias de ETH. Se contrastan los totales con sus 11 contribuciones dentro de su precisión de redondeo.",
+        "El histórico inicial procede de GrowYourEthereum, bajo CC BY 4.0, con Farside Investors como fuente original. Solo se utilizan cierres con cifras explícitas para el mismo universo. El 23 de octubre de 2026 queda sin dato completo en ese archivo; no se completa con cero.",
+        "Desde el 26 de octubre de 2026 se incorporan los informes diarios de CryptoETF.today. Las revisiones y diferencias de redondeo del proveedor pueden variar décimas respecto al anterior preview de Farside. La procedencia cambia en esa fecha y se mantiene la misma unidad y el mismo universo.",
+        "El acceso gratuito devuelve los últimos 30 días naturales. El sitio conserva los cierres validados en un archivo privado independiente de la caché. Las revisiones completas del proveedor quedan documentadas; las observaciones ausentes nunca se convierten en cero.",
+        "Se muestra un gráfico resumido con atribución conforme a las condiciones del proveedor; no se ofrece su dataset completo ni un servicio de redistribución. El cálculo original por fondo no se reconstruye aquí a partir de participaciones y NAV oficiales."
+      ]
+    }
+  }
+}

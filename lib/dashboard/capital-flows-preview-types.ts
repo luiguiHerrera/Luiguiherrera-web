@@ -25,6 +25,7 @@ export type CapitalFlowAssetPreview = {
   lastRefreshError?: string;
   interpretations?: Record<number,FlowInterpretation>;
   coverage?: {
+    verification?:'fund-day-table';
     reported:number; expected:number; firstDate:string|null; sourceFirstDate:string|null;
     latestPartial:{date:string;reported:number;missing:string[]}|null;
     funds:{ticker:string;flow:number|null}[]; updateNote:string;

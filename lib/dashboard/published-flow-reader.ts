@@ -8,7 +8,7 @@ import {makeFlowEditionReader} from './read-flow-edition';
 import {privateFlowStore} from './private-flow-store';
 import {rollingFlowFallback} from './get-rolling-capital-flows';
 import {CAPITAL_FLOWS_CACHE_TAG} from './get-published-capital-flows';
-import {matchesHandoverEdition} from './flow-handover';
+import {matchesHandoverEdition, readEthHandover, isDisputedEthArchive} from './flow-handover';
 
 const read = makeFlowEditionReader(privateFlowStore, async id => {
   if (id === 'ewj') return ewj as CapitalFlowAssetPreview;
@@ -17,18 +17,21 @@ const read = makeFlowEditionReader(privateFlowStore, async id => {
 });
 const readEdition = unstable_cache(async (id: CapitalFlowAssetPreview['id']) => {
   const {legacyFormat, ...model} = await read(id);
-  return {model, handover: legacyFormat === true && matchesHandoverEdition(model)};
-}, ['dashboard-readonly-flow-edition-v2'],
+  const legacy = legacyFormat === true;
+  const disputed = legacy && isDisputedEthArchive(model);
+  return {model:readEthHandover(model,legacy) ?? model, disputed,
+    handover:legacy && (matchesHandoverEdition(model) || disputed)};
+}, ['dashboard-readonly-flow-edition-v3'],
   {revalidate:86400,tags:[CAPITAL_FLOWS_CACHE_TAG,operationStatusTag("capital-flows")]});
 
 export async function readPublishedFlow(id: CapitalFlowAssetPreview['id']) {
-  const {model, handover} = await readEdition(id);
+  const {model, handover, disputed} = await readEdition(id);
   if (!model.cutoffDate || !model.sourceHash || model.lastRefreshError) return model;
   const {publishedOperationState} = await import('./public-operation-status');
   const state = await publishedOperationState('capital-flows', model.cutoffDate, model.sourceHash, id);
   if (state === 'no-flow-journal' && handover) {
     return {...model, refreshMode:'snapshot' as const, operationStatus:'awaiting-first-receipt' as const};
   }
-  return state === 'verified' || state === 'pending' ? model
+  return !disputed && (state === 'verified' || state === 'pending') ? model
     : {...model, lastRefreshError:'Latest scheduled check could not be verified'};
 }

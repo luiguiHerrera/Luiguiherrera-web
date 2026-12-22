@@ -1,6 +1,6 @@
 import type {CapitalFlowAssetPreview} from './capital-flows-preview-types';
 import type {AggregatePoint} from './sp500-etf-flows.mjs';
-export type EthFeed={symbol:string;windowDays:number;days:{date:string;totalUsdM:number|null;status?:string;funds:{ticker:string;netFlowUsdM:number|null;issuer?:string}[]}[]};
+export type EthFeed={symbol:string;windowDays:number;coverageSource?:"fund-day-table";days:{date:string;totalUsdM:number|null;status?:string;funds:{ticker:string;netFlowUsdM:number|null;issuer?:string}[]}[]};
 export type EthHistory={points:AggregatePoint[];sourceFirstDate?:string;[key:string]:unknown};
 export const ETH_MCP_URL:string;
 export const ETH_PUBLIC_SOURCE:string;
