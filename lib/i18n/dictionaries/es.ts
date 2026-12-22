@@ -31,6 +31,7 @@ export const es = {
       { href: "/fragilidad-de-portafolio", label: "Fragilidad de portafolio", shortLabel: "Fragilidad", description: "Concentración, comportamiento histórico, stress y contrafactuales sin subir el portafolio." },
     ],
     researchItems: [
+      { href: "/investigacion/cien-acciones-nasdaq", label: "¿Pueden desaparecer 100 acciones antes de que parpadees?", shortLabel: "100 acciones", description: "Qué revela la cola de órdenes sobre la liquidez visible diez milisegundos después." },
       { href: "/investigacion/el-fantasma-de-una-anomalia", label: "El fantasma de una anomalía", shortLabel: "TOM decay", description: "Cuánto de la prima turn-of-the-month sigue perteneciendo al mercado actual." },
       { href: "/investigacion/td3", label: "Evaluación realista de claims DRL", shortLabel: "TD3", description: "Costes, cash explícito, benchmarks comparables y validación estadística." },
     ],

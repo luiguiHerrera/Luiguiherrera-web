@@ -31,6 +31,7 @@ export const en = {
       { href: "/en/portfolio-fragility", label: "Portfolio fragility", shortLabel: "Fragility", description: "Concentration, historical behavior, stress, and counterfactuals without uploading the portfolio." },
     ],
     researchItems: [
+      { href: "/en/research/one-hundred-nasdaq-shares", label: "Can 100 shares vanish before you blink?", shortLabel: "100 shares", description: "What the order queue reveals about visible liquidity ten milliseconds later." },
       { href: "/en/research/the-ghost-of-an-anomaly", label: "The Ghost of an Anomaly", shortLabel: "TOM decay", description: "How much of the turn-of-the-month premium still belongs to today's market." },
       { href: "/en/research/td3", label: "Realistic evaluation of DRL portfolio claims", shortLabel: "TD3", description: "Costs, explicit cash, matched benchmarks and statistical validation." },
     ],
