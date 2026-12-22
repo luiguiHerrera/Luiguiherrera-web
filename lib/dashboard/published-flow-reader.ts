@@ -21,7 +21,7 @@ const readEdition = unstable_cache(async (id: CapitalFlowAssetPreview['id']) => 
   const disputed = legacy && isDisputedEthArchive(model);
   return {model:readEthHandover(model,legacy) ?? model, disputed,
     handover:legacy && (matchesHandoverEdition(model) || disputed)};
-}, ['dashboard-readonly-flow-edition-v3'],
+}, ['dashboard-readonly-flow-edition-v4'],
   {revalidate:86400,tags:[CAPITAL_FLOWS_CACHE_TAG,operationStatusTag("capital-flows")]});
 
 export async function readPublishedFlow(id: CapitalFlowAssetPreview['id']) {

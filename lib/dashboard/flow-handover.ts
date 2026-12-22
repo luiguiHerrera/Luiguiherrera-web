@@ -21,22 +21,27 @@ function matches(model:CapitalFlowAssetPreview, edition:Edition | undefined) {
     handoverFingerprint(model) === edition.editionHash;
 }
 
-// A second read of identical issuer bytes is not a new financial edition.
-function repeatedEdition(model:CapitalFlowAssetPreview) {
-  if ((model.id !== 'gold' && model.id !== 'btc') || !model.retrievedAt) return null;
-  const pin = latest.editions[model.id];
-  const time = Date.parse(model.retrievedAt);
-  if (!Number.isFinite(time) || new Date(time).toISOString() !== model.retrievedAt ||
-      time > Date.now() || time < Date.parse(pin.observedAt)) return null;
+function presentationFingerprint(model:CapitalFlowAssetPreview) {
   const display = [model.title,model.eyebrow,model.description,model.kind,model.sources,model.notes];
-  if (createHash('sha256').update(JSON.stringify(display)).digest('hex') !== pin.presentationHash) return null;
-  const historical = {...model, retrievedAt:pin.observedAt};
-  return matches(historical,pin) ? historical : null;
+  return createHash('sha256').update(JSON.stringify(display)).digest('hex');
 }
 
 // Preserve the exact published decimal representation through the JS minifier.
 const spyClose = JSON.parse(publishedSpy.modelJson) as CapitalFlowAssetPreview;
-const spyEdition = {sourceHash:spyClose.sourceHash!, editionHash:handoverFingerprint(spyClose)};
+const spyEdition = {sourceHash:spyClose.sourceHash!, editionHash:handoverFingerprint(spyClose),
+  observedAt:spyClose.retrievedAt!, presentationHash:presentationFingerprint(spyClose)};
+
+// A second read of identical issuer bytes is not a new financial edition.
+function repeatedEdition(model:CapitalFlowAssetPreview) {
+  if (model.id === 'eth' || !model.retrievedAt) return null;
+  const pin = model.id === 'sp500' ? spyEdition : latest.editions[model.id];
+  const time = Date.parse(model.retrievedAt);
+  if (!Number.isFinite(time) || new Date(time).toISOString() !== model.retrievedAt ||
+      time > Date.now() || time < Date.parse(pin.observedAt)) return null;
+  if (presentationFingerprint(model) !== pin.presentationHash) return null;
+  const historical = {...model, retrievedAt:pin.observedAt};
+  return matches(historical,pin) ? historical : null;
+}
 
 // Use the dated issuer-derived edition only after a legacy archive matched a pinned
 // fingerprint and the receipt reader established that the first journal is absent.
@@ -46,8 +51,11 @@ export function retainedHandoverModel(model:CapitalFlowAssetPreview) {
 }
 
 export function matchesHandoverEdition(model: CapitalFlowAssetPreview) {
-  return !!repeatedEdition(model) || matches(model, fingerprints[model.id]) || matches(model, additions[model.id]) ||
-    (model.id === 'sp500' && matches(model, spyEdition));
+  if (model.id !== 'eth') {
+    const pinned = model.id === 'sp500' ? spyEdition : latest.editions[model.id];
+    if (model.sourceHash === pinned.sourceHash) return repeatedEdition(model) !== null;
+  }
+  return matches(model, fingerprints[model.id]) || matches(model, additions[model.id]);
 }
 
 function hasConfirmedEthClose(model:CapitalFlowAssetPreview) {

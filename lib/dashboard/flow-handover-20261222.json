@@ -1,5 +1,11 @@
 {
   "editions": {
+    "ewj": {
+      "sourceHash": "f4a29ee111e22c5178c449ca4551c9f07f34bcc115ae9eab683abb0b253a52ee",
+      "observedAt": "2026-12-22T07:44:56.099Z",
+      "editionHash": "6109de619110d472892f2643938f3f4bf93f2d6f1849d4a3658031fdfda70bc3",
+      "presentationHash": "575992868050a93d5ae99e458f51c232329f041a85a382b7c16f83f1eab73b44"
+    },
     "sp500": {
       "sourceHash": "5ab6056677d8ea652f9ed530f32997ba25df21c7f1e9faa8be5fa4837200d5e4",
       "editionHash": "6da2e3bb5d7b953261c8b1103980ad7b25c6a0036e69b8843e85d2cf81941390"
