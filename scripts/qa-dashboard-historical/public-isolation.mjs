@@ -61,13 +61,25 @@ function loadRoute(relative, bindings) {
   return routeModule.exports;
 }
 const legacy = loadRoute('app/(es)/informe-semanal/page.tsx', {});
-assert.throws(legacy.default, error => error.digest === 'NEXT_REDIRECT;replace;/analisisyperpectivas;307;');
+assert.throws(legacy.default, error => error.digest === 'NEXT_REDIRECT;replace;/analisisyperpectivas;308;');
+const {Children, Fragment} = require('react');
 const edition = function Edition() {};
+const schema = function JsonLd() {};
+const report = {title: 'title', summary: 'summary', publishedAt: '2026-11-16', modifiedAt: '2026-11-17'};
 const english = loadRoute('app/en/weekly-report/page.tsx', {
+  '@/components/seo/JsonLd': {JsonLd: schema},
+  '@/lib/seo/structured-data': {buildArticleJsonLd: (page, type, dates) => ({page,type,dates})},
   '@/components/reports/EnglishNovemberReportEdition': {EnglishNovemberReportEdition: edition},
-  '@/lib/reports/second-november-2026.en': {secondNovember2026EnglishReport: {title: 'title', summary: 'summary'}},
+  '@/lib/reports/second-november-2026.en': {secondNovember2026EnglishReport: report},
   '@/lib/seo/site': {getRouteMetadata: () => ({}), SITE_URL: 'https://example.invalid'},
 });
-assert.equal(english.default().type, edition);
+const page = english.default();
+assert.equal(page.type, Fragment);
+const children = Children.toArray(page.props.children);
+assert.deepEqual(children.map(child => child.type), [schema, edition]);
+assert.deepEqual(children[0].props.data, {
+  page: {pathname: '/en/weekly-report', language: 'en', name: report.title, description: report.summary},
+  type: 'Article', dates: {datePublished: report.publishedAt, dateModified: report.modifiedAt},
+});
 console.log(JSON.stringify({routes:results,
   spanishWeeklyRedirect:'/analisisyperpectivas', englishWeeklyEdition:'secondNovember2026EnglishReport'}, null, 2));
