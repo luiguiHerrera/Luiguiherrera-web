@@ -3,11 +3,10 @@ import { unstable_cache } from 'next/cache';
 import snapshot from './capital-flows-published.json';
 import ewjSnapshot from './ewj-etf-flows-published.json';
 import type { CapitalFlowAssetPreview } from './capital-flows-preview-types';
-import { CAPITAL_FLOW_IDS, CapitalFlowSourceError, btcFlowRefreshStatus, overnightFlowAvailability } from './capital-flows-source.mjs';
+import { CAPITAL_FLOW_IDS, CapitalFlowSourceError, capitalFlowAvailability } from './capital-flows-source.mjs';
 import {getEthAutomaticModel} from './get-eth-capital-flows';
 import {getEwjAutomaticModel} from './get-ewj-capital-flows';
 import {getRollingAutomaticModel, rollingFlowFallback} from './get-rolling-capital-flows';
-import {expectedEthFlowSession} from './eth-capital-flows-source.mjs';
 import {createDevelopmentSourceCache} from './development-source-cache.mjs';
 
 export const CAPITAL_FLOWS_CACHE_TAG = 'dashboard-capital-flows-automatic-v3-magnitude';
@@ -47,7 +46,8 @@ export async function getCachedCapitalFlow(id:string) {
     const model = id === 'ewj' ? ewjSnapshot as CapitalFlowAssetPreview
       : (snapshot as CapitalFlowAssetPreview[]).find(item => item.id === id);
     if (!model) throw new CapitalFlowSourceError('Unknown preview flow asset');
-    return {...model, refreshMode:'snapshot' as const};
+    const {reviewedFlowBackup} = await import('./flow-handover');
+    return {...reviewedFlowBackup(model), refreshMode:'snapshot' as const};
   }
   if (process.env.VERCEL_ENV === 'production') {
     const {readPublishedFlow} = await import('./published-flow-reader');
@@ -60,11 +60,7 @@ const publicRefreshError = 'Latest scheduled check could not be verified';
 
 export async function getPublishedCapitalFlows(): Promise<CapitalFlowAssetPreview[]> {
   const asOf = new Date().toISOString();
-  const availability = (model: CapitalFlowAssetPreview) => {
-    if (model.id === 'btc') return {refreshStatus: btcFlowRefreshStatus(model.cutoffDate, asOf)};
-    if (model.id === 'eth') return {refreshStatus: model.cutoffDate && model.cutoffDate >= expectedEthFlowSession(asOf) ? 'current' as const : 'delayed' as const};
-    return overnightFlowAvailability(model.cutoffDate, asOf);
-  };
+  const availability = (model: CapitalFlowAssetPreview) => capitalFlowAvailability(model.id, model.cutoffDate, asOf);
   return Promise.all(PUBLISHED_CAPITAL_FLOW_IDS.map(async id => {
     try {
       const model = await getCachedCapitalFlow(id);
@@ -78,7 +74,9 @@ export async function getPublishedCapitalFlows(): Promise<CapitalFlowAssetPrevie
       const fallback = id === 'ewj' ? ewjSnapshot as CapitalFlowAssetPreview
         : id === 'sp500' || id === 'gold' || id === 'btc' ? await rollingFlowFallback(id)
         : (snapshot as CapitalFlowAssetPreview[]).find(model => model.id === id)!;
-      return { ...fallback, ...availability(fallback), refreshMode: 'automatic' as const, refreshStatus: 'unavailable' as const, lastRefreshError: publicRefreshError };
+      const {reviewedFlowBackup} = await import('./flow-handover');
+      const held = reviewedFlowBackup(fallback);
+      return { ...held, ...availability(held), refreshStatus: 'unavailable' as const, lastRefreshError: publicRefreshError };
     }
   }));
 }

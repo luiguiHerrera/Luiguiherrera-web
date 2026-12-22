@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFileSync} from 'node:fs';
-import {createSectorPublicationReader,sectorSnapshotHash} from './sector-retention.ts';
+import {createSectorPublicationReader,createSectorReadView,sectorSnapshotHash,SECTOR_RETAINED_NOTE} from './sector-retention.ts';
+import {translateDashboardText} from './translate-dashboard-copy.ts';
 import type {SectorPublication} from './sector-retention.ts';
 import {buildSectorResult,buildUnavailableSectorResult,SECTOR_ETFS} from './adapters/sector-data-core.ts';
 import {requireCompleteSectorSnapshot,SectorDataUnavailableError} from './adapters/sector-etfs.ts';
@@ -40,6 +41,49 @@ test('the recovered published output identifies eleven governed ETFs and keeps i
  assert.equal(recovery.cutoffDate,'2026-11-25');assert.equal(seed.quantRisk.ewmaVolAnnualized,18.438774625801035);
  assert.equal(seed.quantRisk.garchVolForecast,17.490960941838164);
  assert.equal(seed.rotation,null,'a model result must not fabricate individual histories or rankings');
+});
+test('public sector reads keep their newest validated close when the archive goes backwards',async t=>{
+  const now=Date.parse('2026-12-22T23:45:00Z');
+  function record(cutoffDate:string):SectorPublication {
+    const capturedAt=cutoffDate+'T23:45:00Z';
+    const snapshot=complete(cutoffDate,Date.parse(capturedAt));
+    return {schemaVersion:1,kind:'complete',cutoffDate,snapshot,capturedAt,lastAttemptAt:capturedAt,
+      snapshotHash:sectorSnapshotHash(snapshot),state:'complete'};
+  }
+  const older=record('2026-12-18'), newer=record('2026-12-21'), latest=record('2026-12-22');
+  for(const first of ['archive','cache']){
+    await t.test(first,async()=>{
+      let stored:SectorPublication|null=first==='archive'?newer:null;
+      let cached=first==='cache'?newer:null;
+      let archiveReads=0,cacheReads=0,cacheWrites=0;
+      const read=createSectorReadView({seed,now:()=>now,validate:requireCompleteSectorSnapshot,
+        isSourceError:e=>e instanceof SectorDataUnavailableError,
+        store:{read:async()=>{archiveReads++;return stored&&{value:stored,etag:'local'};},
+          write:async()=>assert.fail('public read wrote to archive'),isConflict:()=>false,isUnavailable:()=>false},
+        cache:{get:async()=>{cacheReads++;return cached;},set:async(_key,value)=>{cacheWrites++;cached=value as SectorPublication;}}});
+      const seen=await read();
+      assert.equal(seen.quantRisk.sectorPublicationHash,newer.snapshotHash);
+      stored=older;
+      const [held,concurrent]=await Promise.all([read(),read()]);
+      assert.deepEqual(concurrent,held);
+      assert.equal(held.quantRisk.lastUpdated,seen.quantRisk.lastUpdated);
+      assert.equal(held.quantRisk.sectorPublicationHash,newer.snapshotHash);
+      assert.equal(held.quantRisk.refreshStatus,'retained');
+      assert.equal(cached?.snapshotHash,newer.snapshotHash);
+      assert.equal(cacheWrites,first==='archive'?1:0);
+      stored=latest;
+      const recovered=await read();
+      assert.equal(recovered.quantRisk.sectorPublicationHash,latest.snapshotHash);
+      assert.equal(recovered.quantRisk.refreshStatus,'current');
+      assert.equal(archiveReads,3);assert.equal(cacheReads,first==='cache'?1:0);
+    });
+  }
+});
+test('sector retention notes distinguish a pending update from a provider response in both languages',()=>{
+  assert.equal(SECTOR_RETAINED_NOTE,'Se conserva el último corte sectorial validado con su fecha original. Actualización pendiente.');
+  assert.equal(translateDashboardText(SECTOR_RETAINED_NOTE),'The last validated sector snapshot is retained with its original date. Update pending.');
+  const legacy='Se conserva el último corte sectorial validado con su fecha original. Actualización pendiente: la fuente no ha devuelto un nuevo corte completo válido.';
+  assert.equal(translateDashboardText(legacy),'The last validated sector snapshot is retained with its original date. Update pending: the source has not returned a new complete valid snapshot.');
 });
 test('quota failure retains every validated metric and date across cold instances and both locales',async()=>{
  const h=harness();const expected=complete();let calls=0;

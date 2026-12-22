@@ -39,6 +39,26 @@ test("risk overview groups VIX with VX, EWMA with GARCH, then retains distinct S
   assert.equal(items.some(item => /ES95/.test(item.label)), false, "ES stays in the existing risk detail");
 });
 
+test("the collapsed risk cards disclose retained history and delayed spot independently of current sector models and VX", () => {
+  for (const locale of ["es", "en"] as const) {
+    const source = inputs();
+    const current = buildRiskOverview(source, locale);
+    source.quantRisk.historicalRisk!.updateStatus = "retained";
+    source.vixSpot.dataStatus = "delayed";
+    const held = buildRiskOverview(source, locale);
+    const retained = locale === "es" ? "Corte conservado" : "Retained snapshot";
+    const delayed = locale === "es" ? "Datos con retraso" : "Delayed data";
+    assert.equal(held[0].detail, current[0].detail + " · " + delayed);
+    assert.deepEqual(held[0].secondary, current[0].secondary);
+    assert.deepEqual(held[1], current[1]);
+    for (const i of [2, 3]) {
+      assert.deepEqual(held[i], { ...current[i], detail: current[i].detail + " · " + retained });
+    }
+    source.quantRisk.historicalRisk!.spy.observations = 0;
+    assert.ok(!buildRiskOverview(source, locale)[2].detail?.includes(retained));
+  }
+});
+
 test("every measure keeps its own date instead of borrowing the newest source cut", () => {
   const items = buildRiskOverview(inputs(), "en");
   assert.equal(items[0].date, "Nov 23, 2026");

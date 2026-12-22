@@ -5,7 +5,7 @@ import { flowMagnitudeReferences, magnitudePercentileText } from '@/lib/dashboar
 import { type PointerEvent, useId, useMemo, useRef, useState } from 'react';
 import { dashboardText, type DashboardLocale } from '@/lib/dashboard/dashboard-localization';
 import { DashboardChartCursor } from './DashboardChartCursor';
-import { flowCardTitle, formatFlowAmount } from '@/lib/dashboard/dashboard-overview';
+import { flowCardTitle, flowNotice, formatFlowAmount } from '@/lib/dashboard/dashboard-overview';
 import { DashboardDisclosureButton } from './DashboardPrimitives';
 import { compareFlowWindow, selectFlowWindow, summarizeFlowWindow, type FlowDisplayWindow } from '@/lib/dashboard/capital-flow-comparison.mjs';
 import { interpretFlows } from '@/lib/dashboard/sp500-etf-flows.mjs';
@@ -108,9 +108,8 @@ export function CapitalFlowPreviewCard({ data, locale = 'es' }: { data: CapitalF
   const [sessionsOpen, setSessionsOpen] = useState(false);
   const [contextOpen, setContextOpen] = useState(false);
   const id = useId();
-  const sourceStatus = data.id==='ewj' && !data.cutoffDate ? t('Sin datos oficiales importados') : data.refreshMode === 'automatic'
-    ? data.refreshStatus === 'unavailable' ? t('Último corte conservado') : data.refreshStatus === 'pending' ? (en ? 'Awaiting provider update' : 'Pendiente de actualización del proveedor') : data.refreshStatus === 'delayed' ? t('Datos retrasados') : t('Datos automatizados')
-    : data.refreshMode === 'snapshot' ? t('Corte importado') : data.kind === 'estimated' ? t('Datos oficiales · cálculo propio') : t('Flujos publicados');
+  const sourceStatus = data.id==='ewj' && !data.cutoffDate ? t('Sin datos oficiales importados') : flowNotice(data,locale) ||
+    (data.refreshMode === 'automatic' ? t('Datos automatizados') : data.kind === 'estimated' ? t('Datos oficiales · cálculo propio') : t('Flujos publicados'));
   const coverage = useMemo(() => selectFlowWindow(data.points, data.cutoffDate, window), [data.points, data.cutoffDate, window]);
   const points = coverage.points;
   const observation = useMemo(() => typeof window === 'number'

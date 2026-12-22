@@ -31,6 +31,15 @@ const spyClose = JSON.parse(publishedSpy.modelJson) as CapitalFlowAssetPreview;
 const spyEdition = {sourceHash:spyClose.sourceHash!, editionHash:handoverFingerprint(spyClose),
   observedAt:spyClose.retrievedAt!, presentationHash:presentationFingerprint(spyClose)};
 
+// For offline snapshots and failed reads only. These reviewed public cuts are
+// independent of the legacy-archive admission path and never stand in for a receipt.
+export function reviewedFlowBackup(model: CapitalFlowAssetPreview): CapitalFlowAssetPreview {
+  const close = model.id === 'sp500' ? spyClose : model.id === 'eth' ? latest.eth.lastClose as CapitalFlowAssetPreview : null;
+  if (!close?.cutoffDate || (model.cutoffDate && model.cutoffDate >= close.cutoffDate)) return model;
+  return {...close, refreshMode:'snapshot', lastRefreshError:model.lastRefreshError,
+    ...(close.id === 'eth' ? {coverage:{...close.coverage!,latestPartial:latest.eth.latestPartial}} : {})};
+}
+
 // A second read of identical issuer bytes is not a new financial edition.
 function repeatedEdition(model:CapitalFlowAssetPreview) {
   if (model.id === 'eth' || !model.retrievedAt) return null;

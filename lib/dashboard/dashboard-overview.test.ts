@@ -21,6 +21,25 @@ test('each fund retains its effective close while sharing the same calendar mont
   assert.equal(result[0].value,'+30.0 M USD');assert.equal(result[1].value,'+32.0 M USD');
   assert.equal(result[0].date,'Nov 20, 2026');assert.equal(result[1].date,'Nov 23, 2026');
 });
+test('flow summaries distinguish the publication evidence from a pending or delayed close in both languages',()=>{
+  for (const locale of ['es','en'] as const) {
+    const en = locale === 'en';
+    const source = model();
+    const current = flowOverviewItems([source],locale,asOf)[0];
+    for (const [status,notice] of [
+      ['current', ''], ['pending', en ? 'Awaiting publication' : 'Publicación pendiente'],
+      ['delayed', en ? 'Delayed data' : 'Datos retrasados'],
+      ['unavailable', en ? 'Retained snapshot' : 'Corte conservado'],
+    ] as const) {
+      const flow = {...source, refreshStatus:status};
+      const plain = flowOverviewItems([flow],locale,asOf)[0];
+      assert.deepEqual(plain,{...current,detail:[current.detail,notice].filter(Boolean).join(' · ')});
+      const imported = flowOverviewItems([{...flow,operationStatus:'awaiting-first-receipt'}],locale,asOf)[0];
+      const earlier = en ? 'Previously published' : 'Publicado anteriormente';
+      assert.equal(imported.detail,status==='unavailable' ? plain.detail : [current.detail,earlier,notice].filter(Boolean).join(' · '));
+    }
+  }
+});
 test('a missing, incomplete or null session never becomes a zero or a compressed window',()=>{
   for(const kind of ['absent','partial','null']) {
     const source=model();

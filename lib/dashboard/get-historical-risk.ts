@@ -27,6 +27,19 @@ function coversHandover(metrics: HistoricalRiskMetrics) {
     metrics.spy.lastUpdated === metrics.absorption.lastUpdated;
 }
 
+// The cross-deployment cache contains JSON from older releases. Check its shape
+// before invoking the typed model, which checks provenance and the price windows.
+function hasCachedHistoryShape(source: RiskHistorySource | null | undefined) {
+  const isPriceSeries = (prices: RiskHistorySource["spy"]) =>
+    Array.isArray(prices) && prices.every(point => typeof point?.date === "string" && Number.isFinite(point.close));
+  return source?.schema === "dashboard-adjusted-risk-history.v1" &&
+    typeof source.cutoffDate === "string" && typeof source.acquiredAt === "string" &&
+    Array.isArray(source.provenance) && source.provenance.every(entry =>
+      typeof entry?.symbol === "string" && typeof entry.sha256 === "string" && entry.adjustedClose === true) &&
+    isPriceSeries(source.spy) && Array.isArray(source.sectors) &&
+    source.sectors.every(sector => typeof sector?.symbol === "string" && isPriceSeries(sector.prices));
+}
+
 // Keep the legacy cache key and loader. A cold read cannot acquire from Yahoo.
 export async function readRetainedRiskHistory(asOf?: string) {
   const read = unstable_cache(loadHistoricalRisk,legacyKeys,{revalidate:false,tags:[HISTORICAL_RISK_CACHE_TAG]});
@@ -36,8 +49,14 @@ export async function readRetainedRiskHistory(asOf?: string) {
     if (error instanceof Error && "digest" in error) throw error;
     return null;
   }
-  const metrics = metricsFromRiskHistory(source,asOf);
-  return coversHandover(metrics) ? {source,metrics} : null;
+  if (!hasCachedHistoryShape(source)) return null;
+  try {
+    const metrics = metricsFromRiskHistory(source,asOf);
+    return coversHandover(metrics) ? {source,metrics} : null;
+  } catch (error) {
+    if (error instanceof RiskHistorySourceError && !("digest" in error)) return null;
+    throw error;
+  }
 }
 
 export async function getHistoricalRiskMetrics(): Promise<HistoricalRiskMetrics> {

@@ -4,7 +4,7 @@ import {buildUnavailableSectorResult, sectorObservationDate, SectorObservationDa
 import type {DashboardDataSource} from "./types.ts";
 import type {SectorEtfsResult} from './adapters/sector-data-core.ts';
 
-export const SECTOR_RETAINED_NOTE='Se conserva el último corte sectorial validado con su fecha original. Actualización pendiente: la fuente no ha devuelto un nuevo corte completo válido.';
+export const SECTOR_RETAINED_NOTE='Se conserva el último corte sectorial validado con su fecha original. Actualización pendiente.';
 const DAY=86_400_000,LEASE=300_000;
 const DATE_REPAIR = 'Stored sector publication has inconsistent observation dates';
 export type SectorPublication={schemaVersion:1;kind:'complete'|'published-risk';snapshot:SectorEtfsResult;cutoffDate:string;snapshotHash:string;capturedAt:string;lastAttemptAt:string;state:'refreshing'|'complete';lastRefreshError?:string;attempt?:SectorAttempt;acquisition?:SectorAcquisitionLink};
@@ -160,13 +160,17 @@ export function createSectorReadView({store,cache,seed,validate,isSourceError,no
     Pick<Parameters<typeof createSectorPublicationReader>[0],'store'|'cache'|'seed'|'validate'|'isSourceError'|'now'>) {
   const seedHash=seed && sectorSnapshotHash(seed);
   let lastRead:SectorPublication|undefined;
-  return async ():Promise<SectorEtfsResult> => {
+  let pending:Promise<SectorEtfsResult>|undefined;
+  async function read():Promise<SectorEtfsResult> {
     const instant=now(), asOf=new Date(instant).toISOString();
     const available=(v:unknown):v is SectorPublication=>inspectSectorRecord(v,seedHash,()=>instant,validate,isSourceError)==='valid';
     let reason='No complete sector archive';
     try {
       const current=await store.read();
       if(current && available(current.value)) {
+        if(lastRead && current.value.cutoffDate < lastRead.cutoffDate && available(lastRead)) {
+          return presentSectorPublication({...lastRead,lastRefreshError:'Sector archive returned an older closing session'},instant);
+        }
         if(current.value.snapshotHash!==lastRead?.snapshotHash) {
           try { await cache.set('publication',current.value,{ttl:3600}); }
           catch(error){ if(error instanceof Error && 'digest' in error)throw error; }
@@ -182,12 +186,17 @@ export function createSectorReadView({store,cache,seed,validate,isSourceError,no
     if(available(lastRead))return presentSectorPublication({...lastRead,lastRefreshError:reason},instant);
     try {
       const prior=await cache.get('publication');
-      if(available(prior))return presentSectorPublication({...prior,lastRefreshError:reason},instant);
+      if(available(prior)){
+        lastRead=prior;
+        return presentSectorPublication({...prior,lastRefreshError:reason},instant);
+      }
     } catch(error){ if(error instanceof Error && 'digest' in error)throw error; }
     const cut=seed && dateOf(seed);
     return seed && seedHash && cut && cut<=latestRiskSession(asOf)
       ? presentSectorPublication({schemaVersion:1,kind:'published-risk',snapshot:seed,snapshotHash:seedHash,cutoffDate:cut,
           state:'complete',capturedAt:asOf,lastAttemptAt:asOf,lastRefreshError:reason},instant)
       : buildUnavailableSectorResult(reason);
-  };
+  }
+  // Concurrent requests share the read, so an earlier response cannot overwrite a newer close.
+  return ()=>pending??=(read().finally(()=>{pending=undefined;}));
 }

@@ -7,7 +7,7 @@ import {
 import { translateDashboardText } from "@/lib/dashboard/translate-dashboard-copy";
 import { buildOfrFsiSummary, type OfrFsiSnapshot } from "@/lib/dashboard/ofr-fsi";
 import { ofrFsiCopy } from "@/lib/dashboard/ofr-fsi-copy";
-import { formatFlowAmount } from "@/lib/dashboard/dashboard-overview";
+import { flowNotice, formatFlowAmount } from "@/lib/dashboard/dashboard-overview";
 import { metricAt } from "@/lib/dashboard/capital-flow-comparison.mjs";
 import type { CapitalFlowAssetPreview } from "@/lib/dashboard/capital-flows-preview-types";
 import { hasVixObservation } from "@/lib/dashboard/vix-presentation";
@@ -190,9 +190,7 @@ export function HomeDashboardPreview({
   const lastPoint = curve.points.at(-1);
   const curveState = vixTermStructure && vixTermStructure.sourceStatus !== "unavailable"
     ? localized(vixTermStructure.classification, locale) : t.unavailable;
-  const flowNotice = sp500?.refreshStatus === "pending" ? t.pending
-    : sp500?.refreshStatus === "delayed" ? t.delayed
-    : sp500?.refreshStatus === "unavailable" ? t.retained : null;
+  const flowStatus = sp500 && flowAvailable ? flowNotice(sp500, locale) : null;
 
   return (
     <section className="border-b border-line bg-paper" aria-labelledby={locale === "en" ? "market-preview-title-en" : "market-preview-title-es"} data-home-dashboard-preview>
@@ -260,7 +258,7 @@ export function HomeDashboardPreview({
                 </h3>
                 <p className="mt-3 text-sm leading-6 text-muted">{sp500?.vehicles.length ? `${sp500.vehicles.join(" · ")} · ${t.estimated}` : t.flowDescription}</p>
                 {flowAvailable ? <SourceDate value={sp500?.cutoffDate} locale={locale} /> : null}
-                {flowAvailable && flowNotice ? <p className="mt-1 text-xs text-muted">{flowNotice}</p> : null}
+                {flowStatus ? <p className="mt-1 text-xs text-muted">{flowStatus}</p> : null}
               </article>
 
               <article className="rounded-[6px] border border-line bg-white/95 p-4 shadow-[0_14px_34px_rgba(11,52,54,0.065)] transition duration-200 hover:-translate-y-0.5 md:p-5">

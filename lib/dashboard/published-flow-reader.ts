@@ -8,7 +8,7 @@ import {makeFlowEditionReader} from './read-flow-edition';
 import {privateFlowStore} from './private-flow-store';
 import {rollingFlowFallback} from './get-rolling-capital-flows';
 import {CAPITAL_FLOWS_CACHE_TAG} from './get-published-capital-flows';
-import {matchesHandoverEdition, readEthHandover, isDisputedEthArchive, retainedHandoverModel} from './flow-handover';
+import {matchesHandoverEdition, readEthHandover, isDisputedEthArchive, retainedHandoverModel, reviewedFlowBackup} from './flow-handover';
 
 const read = makeFlowEditionReader(privateFlowStore, async id => {
   if (id === 'ewj') return ewj as CapitalFlowAssetPreview;
@@ -26,7 +26,8 @@ const readEdition = unstable_cache(async (id: CapitalFlowAssetPreview['id']) => 
 
 export async function readPublishedFlow(id: CapitalFlowAssetPreview['id']) {
   const {model, handover, disputed} = await readEdition(id);
-  if (!model.cutoffDate || !model.sourceHash || model.lastRefreshError) return model;
+  if (model.lastRefreshError) return reviewedFlowBackup(model);
+  if (!model.cutoffDate || !model.sourceHash) return model;
   const {publishedOperationState} = await import('./public-operation-status');
   const state = await publishedOperationState('capital-flows', model.cutoffDate, model.sourceHash, id);
   if (state === 'no-flow-journal' && handover) {

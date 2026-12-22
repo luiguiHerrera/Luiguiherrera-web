@@ -26,6 +26,17 @@ export function flowMonthCaption(locale:DashboardLocale = 'es', asOf = new Date(
   const label = new Intl.DateTimeFormat(locale === 'en' ? 'en-US' : 'es-ES',{month:'long',year:'numeric',timeZone:'Europe/Madrid'}).format(asOf);
   return `${label[0].toUpperCase()}${label.slice(1)} · USD`;
 }
+// A close can be on time even while its first scheduled receipt is pending.
+export function flowNotice(model: CapitalFlowAssetPreview, locale: DashboardLocale) {
+  const en = locale === 'en';
+  if (!model.cutoffDate) return en ? 'No close available' : 'Sin cierre disponible';
+  if (model.lastRefreshError || model.refreshStatus === 'unavailable') return en ? 'Retained snapshot' : 'Corte conservado';
+  const origin = model.operationStatus === 'awaiting-first-receipt' ? (en ? 'Previously published' : 'Publicado anteriormente')
+    : model.refreshMode === 'snapshot' ? (en ? 'Imported snapshot' : 'Corte importado') : '';
+  const timing = model.refreshStatus === 'pending' ? (en ? 'Awaiting publication' : 'Publicación pendiente')
+    : model.refreshStatus === 'delayed' ? (en ? 'Delayed data' : 'Datos retrasados') : '';
+  return [origin, timing].filter(Boolean).join(' · ');
+}
 export function flowOverviewItems(models:CapitalFlowAssetPreview[], locale:DashboardLocale = 'es', asOf = new Date()):DashboardOverviewItem[] {
   const month = monthKey(asOf);
   return models.map(model=>{
@@ -43,7 +54,7 @@ export function flowOverviewItems(models:CapitalFlowAssetPreview[], locale:Dashb
     const daily = model.metricBasis==='ending-nav' && !observations ? (inMonth ? flowMagnitudeReferences(model).daily.current : null) : inMonth && points.at(-1)?.date === cutoff ? metricAt(points,1,points.length-1,observations) : null;
     const percentileText = inMonth && current !== null ? magnitudePercentileText(ref,locale) : null;
     return {reference:percentileText ? {text:`${percentileText} · ${locale==='en'?'MTD':'mes en curso'}`,period:referenceYears(ref.start,ref.end,ref.observations)} : undefined,id:model.id,label:assetNames[locale][model.id],value:current == null ? (locale === 'en' ? 'Not enough monthly data' : 'Datos mensuales insuficientes') : formatFlowAmount(current,locale),
-      detail:`1D${model.metricBasis === 'ending-nav' ? (locale === 'en' ? ' implied' : ' implícito') : ''} · ${formatFlowAmount(daily,locale)}`,
+      detail:[`1D${model.metricBasis === 'ending-nav' ? (locale === 'en' ? ' implied' : ' implícito') : ''} · ${formatFlowAmount(daily,locale)}`, cutoff && flowNotice(model,locale)].filter(Boolean).join(' · '),
       date:cutoff ? formatCapitalFlowDate(cutoff,locale) : locale === 'en' ? 'No close available' : 'Sin cierre disponible',
       tone:current == null || current === 0 ? 'neutral' : current > 0 ? 'positive' : 'negative'};
   });
