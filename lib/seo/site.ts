@@ -312,6 +312,8 @@ const seoRouteContent: readonly Omit<SeoRouteDefinition, "alternatePathname">[] 
       "A long backtest can preserve the statistical memory of a market that no longer exists. A reproducible study of turn-of-the-month decay.",
     socialCard: "summary_large_image",
   },
+  {"pathname": "/investigacion/cien-acciones-nasdaq", "language": "es", "title": "¿Pueden desaparecer 100 acciones antes de que parpadees?", "description": "Qué revela la cola de órdenes sobre la liquidez visible diez milisegundos después.", "type": "article"},
+  {"pathname": "/en/research/one-hundred-nasdaq-shares", "language": "en", "title": "Can 100 shares vanish before you blink?", "description": "What the order queue reveals about visible liquidity ten milliseconds later.", "type": "article"},
   {
     pathname: "/investigacion/td3",
     language: "es",

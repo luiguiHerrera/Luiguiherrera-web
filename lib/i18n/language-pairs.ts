@@ -21,6 +21,7 @@ export const bilingualRoutePairs = [
   { es: "/sobre-mi", en: "/en/about" },
   { es: "/metodologia", en: "/en/methodology" },
   { es: "/investigacion", en: "/en/research" },
+  { es: "/investigacion/cien-acciones-nasdaq", en: "/en/research/one-hundred-nasdaq-shares" },
   { es: "/investigacion/td3", en: "/en/research/td3" },
   { es: "/investigacion/el-fantasma-de-una-anomalia", en: "/en/research/the-ghost-of-an-anomaly" },
   ...reportLanguagePairs,

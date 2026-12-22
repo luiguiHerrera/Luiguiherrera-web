@@ -34,6 +34,7 @@ export const researchIndexContent: Record<"es" | "en", ResearchIndexContent> = {
     methodsLabel: "Método",
     note: "Contenido educativo y de investigación. No es asesoramiento de inversión ni una recomendación de operar.",
     entries: [
+      {"href": "/investigacion/cien-acciones-nasdaq", "kicker": "Microestructura de mercado", "title": "¿Pueden desaparecer 100 acciones antes de que parpadees?", "summary": "Qué revela la cola de órdenes sobre la liquidez visible diez milisegundos después.", "methods": ["Brier", "Replay"], "publishedAt": "2026-12-22"},
       {
         href: tomDecayEditorial.es.pathname,
         kicker: "Anomalías de calendario · Estabilidad temporal",
@@ -65,6 +66,7 @@ export const researchIndexContent: Record<"es" | "en", ResearchIndexContent> = {
     methodsLabel: "Method",
     note: "Educational and research content. It is not investment advice or a recommendation to trade.",
     entries: [
+      {"href": "/en/research/one-hundred-nasdaq-shares", "kicker": "Market microstructure", "title": "Can 100 shares vanish before you blink?", "summary": "What the order queue reveals about visible liquidity ten milliseconds later.", "methods": ["Brier", "Replay"], "publishedAt": "2026-12-22"},
       {
         href: tomDecayEditorial.en.pathname,
         kicker: "Calendar anomalies · Temporal stability",
