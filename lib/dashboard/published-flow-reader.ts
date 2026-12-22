@@ -8,7 +8,7 @@ import {makeFlowEditionReader} from './read-flow-edition';
 import {privateFlowStore} from './private-flow-store';
 import {rollingFlowFallback} from './get-rolling-capital-flows';
 import {CAPITAL_FLOWS_CACHE_TAG} from './get-published-capital-flows';
-import {matchesHandoverEdition, readEthHandover, isDisputedEthArchive} from './flow-handover';
+import {matchesHandoverEdition, readEthHandover, isDisputedEthArchive, retainedHandoverModel} from './flow-handover';
 
 const read = makeFlowEditionReader(privateFlowStore, async id => {
   if (id === 'ewj') return ewj as CapitalFlowAssetPreview;
@@ -30,7 +30,7 @@ export async function readPublishedFlow(id: CapitalFlowAssetPreview['id']) {
   const {publishedOperationState} = await import('./public-operation-status');
   const state = await publishedOperationState('capital-flows', model.cutoffDate, model.sourceHash, id);
   if (state === 'no-flow-journal' && handover) {
-    return {...model, refreshMode:'snapshot' as const, operationStatus:'awaiting-first-receipt' as const};
+    return {...retainedHandoverModel(model), refreshMode:'snapshot' as const, operationStatus:'awaiting-first-receipt' as const};
   }
   return !disputed && (state === 'verified' || state === 'pending') ? model
     : {...model, lastRefreshError:'Latest scheduled check could not be verified'};

@@ -27,7 +27,7 @@ export type CapitalFlowAssetPreview = {
   coverage?: {
     verification?:'fund-day-table';
     reported:number; expected:number; firstDate:string|null; sourceFirstDate:string|null;
-    latestPartial:{date:string;reported:number;missing:string[]}|null;
+    latestPartial:{date:string;reported:number;missing:string[];observedAt?:string}|null;
     funds:{ticker:string;flow:number|null}[]; updateNote:string;
   };
   referenceUniverses?: Record<string,string[]>;

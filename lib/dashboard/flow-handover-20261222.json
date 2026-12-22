@@ -20,15 +20,15 @@
     },
     "latestPartial": {
       "date": "2026-12-21",
-      "reported": 5,
+      "reported": 6,
       "missing": [
-        "ETHA",
         "ETHB",
         "ETHV",
         "QETH",
         "EZET",
         "ETHE"
-      ]
+      ],
+      "observedAt": "2026-12-22T07:18:49.066Z"
     },
     "lastClose": {
       "magnitudeReferences": {

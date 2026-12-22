@@ -3,6 +3,7 @@ import type {CapitalFlowAssetPreview} from './capital-flows-preview-types';
 import fingerprints from './flow-handover-20261221.json';
 import {ETH_FLOW_FUNDS} from './eth-etf-flows-preview.mjs';
 import latest from './flow-handover-20261222.json';
+import publishedSpy from './sp500-handover-20261222.json';
 
 // Fingerprint only the observed financial edition. Freshness and receipt state are evaluated at read time.
 export function handoverFingerprint(model: CapitalFlowAssetPreview) {
@@ -20,8 +21,19 @@ function matches(model:CapitalFlowAssetPreview, edition:Edition | undefined) {
     handoverFingerprint(model) === edition.editionHash;
 }
 
+const spyClose = publishedSpy as CapitalFlowAssetPreview;
+const spyEdition = {sourceHash:publishedSpy.sourceHash, editionHash:handoverFingerprint(spyClose)};
+
+// Use the dated issuer-derived edition only after a legacy archive matched a pinned
+// fingerprint and the receipt reader established that the first journal is absent.
+export function retainedHandoverModel(model:CapitalFlowAssetPreview) {
+  return model.id === 'sp500' && model.cutoffDate && model.cutoffDate < publishedSpy.cutoffDate
+    ? spyClose : model;
+}
+
 export function matchesHandoverEdition(model: CapitalFlowAssetPreview) {
-  return matches(model, fingerprints[model.id]) || matches(model, additions[model.id]);
+  return matches(model, fingerprints[model.id]) || matches(model, additions[model.id]) ||
+    (model.id === 'sp500' && matches(model, spyEdition));
 }
 
 function hasConfirmedEthClose(model:CapitalFlowAssetPreview) {
