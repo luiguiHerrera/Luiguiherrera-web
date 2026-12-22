@@ -1,10 +1,11 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "git": { "deploymentEnabled": { "vercel-deployment": false } },
+  "git": { "deploymentEnabled": { "vercel-deployment": false, "integration/web06-informe-diciembre-20261209": false } },
   "crons": [
-    { "path": "/api/cron/mcclellan", "schedule": "0 17 * * *" },
+    { "path": "/api/cron/mcclellan", "schedule": "0 23 * * *" },
     { "path": "/api/cron/capital-flows", "schedule": "0 7 * * *" },
     { "path": "/api/cron/ofr-fsi", "schedule": "15 17 * * *" },
-    { "path": "/api/cron/risk", "schedule": "15 23 * * *" }
+    { "path": "/api/cron/risk", "schedule": "15 23 * * *" },
+    { "path": "/api/cron/statistical-levels-watch", "schedule": "37 21 * * 2-6" }
   ]
 }

@@ -10,11 +10,17 @@ const archivedSpanishPaths: Readonly<Record<string, string>> = {
   "/en/reports/first-november-2026": "/informes/primer-informe-noviembre-2026"
 };
 
+export const reportLanguagePairs = [
+  { es: "/informes/segundo-informe-diciembre-2026", en: "/en/reports/second-december-2026" },
+  { es: "/informes/primer-informe-diciembre-2026", en: "/en/reports/first-december-2026" },
+  ...Object.entries(archivedSpanishPaths).map(([en, es]) => ({ es, en })),
+  { es: "/informes/segundo-informe-noviembre-2026", en: "/en/weekly-report" },
+];
+
 export function archivedReportSpanishPath(pathname: string) {
   return archivedSpanishPaths[pathname] ?? null;
 }
 
 export function englishReportPath(pathname: string) {
-  if (pathname === "/informes/segundo-informe-noviembre-2026") return "/en/weekly-report";
-  return Object.entries(archivedSpanishPaths).find(([, spanishPath]) => spanishPath === pathname)?.[0] ?? null;
+  return reportLanguagePairs.find(pair => pair.es === pathname)?.en ?? null;
 }

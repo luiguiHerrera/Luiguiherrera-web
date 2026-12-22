@@ -1,0 +1,59 @@
+{
+  "contract": "pfl-observed-metrics/0.1.0-rc.1",
+  "status": "CANDIDATE",
+  "parentFixtureSha256": "258ed43a62d88b1f568c0a8bafdbe9f2cc7e7a737a82b8f264bb9a5fa9cb42f6",
+  "rules": {
+    "sample": "Identical common valuation grid for this candidate; no removal, fill, proxy or FX. Before annualization require DAILY/WEEKDAYS, each weekday covered or declared closed, with matching declarations across assets. Closures are user declarations. Retain 60 to 252 eligible returns and factor 252.",
+    "risk": "Use the same admitted covariance and fixed normalized weights. Assess volatility independently from contributions and diversification. Keep the legacy 1e-15 normalization floor and -1e-15 variance rejection boundary; report the numeric observed volatility inside the floor.",
+    "correlation": "A zero variance requires an exact zero covariance row. Correlations involving zero variance are null, including the diagonal of that row. Positive finite variances define pairwise correlations. Clip only tolerated boundary residues within 1e-12 of [-1,1]. Full-portfolio groups require the frozen grouping input and minimum.",
+    "stress": "Apply (1-lambda)R+lambda J to pairs with positive volatility, then apply explicit volatility multipliers. Zero stressed volatility gives zero covariance and undefined pairwise correlations. Mirror the computed triangle and preserve all original weights.",
+    "drawdown": "Retain observed drawdown depths and underwater segmentation. Select the earliest underwater episode with depth within 1e-12 of the worst depth; use the retained earliest tied trough and latest associated peak within tolerance. A path with no episode outside 1e-12 of its running peak has NO_DRAWDOWN, with dates and durations null. Recovery is the first later observation at or above peak*(1-1e-12). Total underwater duration is peak to recovery or as-of, in calendar days and aligned observation intervals.",
+    "robustness": "Validate finite symmetric covariance, nonnegative diagonal and PSD by diagonally scaled complete diagonal pivoting with tolerance 32*binary64_epsilon*positive_dimension. No projection or covariance repair. Require finite output.",
+    "comparison": { "absolute": 1e-10, "relative": 1e-9 }
+  },
+  "riskVectors": [
+    {
+      "id": "cash-sixty-forty", "ids": ["ASSET","CASH"], "weights": [0.6,0.4],
+      "covariance": [[0.057272626489,0],[0,0]], "volatility": 0.1435902,
+      "percentage": [1,0], "diversification": 1, "correlation": [[1,null],[null,null]]
+    },
+    {
+      "id": "constant", "ids": ["A","B"], "weights": [0.3,0.7], "covariance": [[0,0],[0,0]],
+      "volatility": 0, "percentage": null, "diversification": null, "correlation": [[null,null],[null,null]]
+    },
+    {
+      "id": "perfect-hedge", "ids": ["A","B","CASH"], "weights": [0.25,0.25,0.5],
+      "covariance": [[0.0625,-0.0625,0],[-0.0625,0.0625,0],[0,0,0]],
+      "volatility": 0, "percentage": null, "diversification": null,
+      "correlation": [[1,-1,null],[-1,1,null],[null,null,null]],
+      "stress": { "multipliers": [1,1,2], "convergence": 1, "volatility": 0.125, "diversification": 1,
+        "covariance": [[0.0625,0.0625,0],[0.0625,0.0625,0],[0,0,0]] }
+    },
+    {
+      "id": "extreme-valid-scale", "ids": ["A","B"], "weights": [0.5,0.5],
+      "covariance": [[1e-300,1e-151],[1e-151,1]], "volatility": 0.5,
+      "percentage": [1e-151,1], "diversification": 1, "correlation": [[1,0.1],[0.1,1]],
+      "stress": { "multipliers": [1,0], "convergence": 0.35, "volatility": 5e-151,
+        "diversification": null, "covariance": [[1e-300,0],[0,0]] }
+    }
+  ],
+  "drawdownDates": ["2024-01-02","2024-01-03","2024-01-04","2024-01-05","2024-01-08"],
+  "drawdownVectors": [
+    { "id": "rising", "wealth": [100,101,102,103,104], "depth": 0, "state": "NO_DRAWDOWN", "dates": [null,null,null], "days": [null,null,null] },
+    { "id": "flat", "wealth": [100,100,100,100,100], "depth": 0, "state": "NO_DRAWDOWN", "dates": [null,null,null], "days": [null,null,null] },
+    { "id": "tolerated-residue", "wealth": [1,0.9999999999999,1,1,1], "depth": -1e-13, "state": "NO_DRAWDOWN", "dates": [null,null,null], "days": [null,null,null] },
+    { "id": "exact-recovery", "wealth": [100,110,90,95,110], "depth": -0.18181818181818182, "state": "RECOVERED", "dates": ["2024-01-03","2024-01-04","2024-01-08"], "days": [1,4,5] },
+    { "id": "tolerant-recovery", "wealth": [100,110,90,95,109.99999999995], "depth": -0.18181818181818182, "state": "RECOVERED", "dates": ["2024-01-03","2024-01-04","2024-01-08"], "days": [1,4,5] },
+    { "id": "latest-equal-peak-open", "wealth": [100,100,90,95,96], "depth": -0.1, "state": "NOT_RECOVERED_BY_AS_OF", "dates": ["2024-01-03","2024-01-04",null], "days": [1,null,5] },
+    { "id": "earliest-tied-episode", "wealth": [100,80,100,80,99], "depth": -0.2, "state": "RECOVERED", "dates": ["2024-01-02","2024-01-03","2024-01-04"], "days": [1,1,2] }
+  ],
+  "calendarVectors": [
+    { "id": "weekend", "dates": ["2024-01-05","2024-01-08"], "declarations": [{"frequency":"DAILY","calendar":"WEEKDAYS"}], "issue": null },
+    { "id": "declared-closure", "dates": ["2024-01-12","2024-01-16"], "declarations": [{"frequency":"DAILY","calendar":"WEEKDAYS","closed_dates":["2024-01-15"]}], "issue": null },
+    { "id": "undeclared-gap", "dates": ["2024-01-12","2024-01-16"], "declarations": [{"frequency":"DAILY","calendar":"WEEKDAYS"}], "issue": "MISSING_SESSION" },
+    { "id": "every-day", "dates": ["2024-01-05","2024-01-06"], "declarations": [{"frequency":"DAILY","calendar":"EVERY_DAY"}], "issue": "UNQUALIFIED_CALENDAR" },
+    { "id": "weekly", "dates": ["2024-01-05","2024-01-12"], "declarations": [{"frequency":"WEEKLY","calendar":"WEEKDAYS"}], "issue": "UNQUALIFIED_CALENDAR" },
+    { "id": "mixed", "dates": ["2024-01-05","2024-01-08"], "declarations": [{"frequency":"DAILY","calendar":"WEEKDAYS"},{"frequency":"MONTHLY","calendar":"WEEKDAYS"}], "issue": "UNQUALIFIED_CALENDAR" },
+    { "id": "weekend-observation", "dates": ["2024-01-05","2024-01-06"], "declarations": [{"frequency":"DAILY","calendar":"WEEKDAYS"}], "issue": "UNEXPECTED_SESSION" }
+  ]
+}

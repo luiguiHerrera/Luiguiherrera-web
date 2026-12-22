@@ -1,4 +1,9 @@
-import { readObservedResponse } from "@/lib/regime-engine-v2/operations/pipeline-capture";
+import { createHash } from "node:crypto";
+import { firstVxMonth, isVxDate, vxContractSlot, VX_DEPTH } from "../vx-monthlies.ts";
+import { coldVxPublication, keepVerifiedVx, readVerifiedVx, vxContractsDigest } from "../vx-publication.ts";
+import type { OperationalOutcome } from "../../operations/receipts.ts";
+import { latestRiskSession } from "../risk-history-source.ts";
+import { privateVxStore } from "../private-vx-publication.ts";
 import type { VixTermStructureClassification, VixTermStructureData, VixTermStructurePoint } from "@/lib/dashboard/types";
 
 export type CboeSettlementRow = {
@@ -10,7 +15,7 @@ export type CboeSettlementRow = {
 
 const CBOE_SETTLEMENT_SOURCE_URL = "https://www.cboe.com/markets/us/futures/market-statistics/settlement/futures/daily/";
 const MONTHLY_VX_SYMBOL_PATTERN = /^VX\/[FGHJKMNQUVXZ][0-9]$/;
-const MAX_MONTHLY_CONTRACTS = 9;
+
 const REQUEST_TIMEOUT_MS = 8000;
 
 function logVixTermStructure(details: Record<string, unknown>) {
@@ -95,10 +100,9 @@ function parseCsvRows(csv: string) {
 }
 
 function parseSettlementPrice(value: string) {
-  const cleaned = value.replace(/,/g, "").match(/-?\d+(?:\.\d+)?/)?.[0];
-  if (!cleaned) return null;
-  const parsed = Number(cleaned);
-  return Number.isFinite(parsed) ? parsed : null;
+  if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(value.trim())) return null;
+  const parsed = Number(value.replace(/,/g, ""));
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 }
 
 function normalizeHeader(value: string) {
@@ -137,48 +141,28 @@ export function parseCboeSettlements(csv: string): CboeSettlementRow[] {
     });
 }
 
-function isIsoDate(value: string) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const parsed = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
-}
-
 export function selectMonthlyVixContracts(
   rows: CboeSettlementRow[],
   settlementDate: string,
-  limit = MAX_MONTHLY_CONTRACTS,
+  limit = VX_DEPTH,
 ) {
-  if (!isIsoDate(settlementDate) || limit <= 0) return [];
-
-  const normalized = rows
-    .map((row) => ({
-      product: row.product.trim().toUpperCase(),
-      symbol: row.symbol.trim().toUpperCase(),
-      expirationDate: row.expirationDate.trim(),
-      price: row.price !== null && Number.isFinite(row.price) ? row.price : null,
-    }))
-    .filter((row) => (
-      row.product === "VX" &&
-      MONTHLY_VX_SYMBOL_PATTERN.test(row.symbol) &&
-      isIsoDate(row.expirationDate) &&
-      row.expirationDate > settlementDate
-    ))
-    .sort((a, b) => (
-      a.expirationDate.localeCompare(b.expirationDate) ||
-      Number(b.price !== null) - Number(a.price !== null) ||
-      a.symbol.localeCompare(b.symbol)
-    ));
-  const seenSymbols = new Set<string>();
-  const seenExpirations = new Set<string>();
-
-  return normalized
-    .filter((row) => {
-      if (seenSymbols.has(row.symbol) || seenExpirations.has(row.expirationDate)) return false;
-      seenSymbols.add(row.symbol);
-      seenExpirations.add(row.expirationDate);
-      return true;
-    })
-    .slice(0, limit);
+  const firstMonth = firstVxMonth(settlementDate);
+  if (firstMonth === null || !Number.isInteger(limit) || limit <= 0) return [];
+  const slots = new Map<number, CboeSettlementRow>();
+  const ambiguous = new Set<number>();
+  for (const raw of rows) {
+    const row = { ...raw, product: raw.product.trim().toUpperCase(), symbol: raw.symbol.trim().toUpperCase(),
+      expirationDate: raw.expirationDate.trim(), price: raw.price !== null && Number.isFinite(raw.price) && raw.price > 0 ? raw.price : null };
+    if (row.product !== "VX" || !MONTHLY_VX_SYMBOL_PATTERN.test(row.symbol) || row.expirationDate <= settlementDate) continue;
+    const slot = vxContractSlot(row.symbol, row.expirationDate, firstMonth);
+    if (slot === null || slot >= limit) continue;
+    const old = slots.get(slot);
+    if (old && (old.expirationDate !== row.expirationDate ||
+        (old.price !== null && row.price !== null && old.price !== row.price))) ambiguous.add(slot);
+    if (!old || old.price === null) slots.set(slot, row);
+  }
+  return [...slots].sort(([a],[b]) => a - b).map(([slot, row]) =>
+    ambiguous.has(slot) ? {...row, price: null} : row);
 }
 
 function htmlText(html: string) {
@@ -194,7 +178,7 @@ export function parseCboeDailyPublications(html: string, asOf: string) {
   for (let index = 0; index < headings.length; index++) {
     const heading = headings[index];
     const date = htmlText(heading[1]).match(/^Settlement Prices for (\d{4}-\d{2}-\d{2})$/)?.[1];
-    if (!date || !isIsoDate(date) || date > asOf.slice(0, 10)) continue;
+    if (!date || !isVxDate(date) || date > asOf.slice(0, 10)) continue;
     const section = html.slice(heading.index! + heading[0].length, headings[index + 1]?.index ?? html.length);
     // Require Cboe's own dated download link beside the publication heading.
     const links = [...section.matchAll(/<a\b[^>]*href=["']([^"']+)["']/gi)];
@@ -260,13 +244,21 @@ function interpretationFor(classification: VixTermStructureClassification) {
 }
 
 export function buildDataFromContracts(contracts: CboeSettlementRow[], settlementDate: string, retrievedAt?: string): VixTermStructureData {
-  const points: VixTermStructurePoint[] = contracts.slice(0, MAX_MONTHLY_CONTRACTS).map((contract, index) => ({
-    label: `VX${index + 1}` as VixTermStructurePoint["label"],
-    symbol: contract.symbol,
-    contract: contractLabel(contract.expirationDate),
-    expirationDate: contract.expirationDate,
-    value: contract.price,
-  }));
+  const firstMonth = firstVxMonth(settlementDate);
+  const points: VixTermStructurePoint[] = [];
+  for (const row of selectMonthlyVixContracts(contracts, settlementDate)) {
+    const slot = vxContractSlot(row.symbol, row.expirationDate, firstMonth)!;
+    while (points.length <= slot) {
+      points.push({ label: `VX${points.length + 1}` as VixTermStructurePoint["label"],
+        symbol: null, contract: null, expirationDate: null, value: null });
+    }
+    points[slot] = { ...points[slot], symbol: row.symbol, contract: contractLabel(row.expirationDate),
+      expirationDate: row.expirationDate, value: row.price };
+  }
+  // On the official roll date the dated table can contain nine listings of
+  // which one expires today. Its actual row is evidence for an eight-point cold start.
+  const expiring = contracts.find(row => row.product.trim().toUpperCase() === "VX" &&
+    row.expirationDate === settlementDate && vxContractSlot(row.symbol, row.expirationDate, firstMonth === null ? null : firstMonth - 1) === 0);
   const vx1 = points[0]?.value ?? null;
   const vx2 = points[1]?.value ?? null;
   const vx3 = points[2]?.value ?? null;
@@ -283,6 +275,7 @@ export function buildDataFromContracts(contracts: CboeSettlementRow[], settlemen
     lastUpdated: `Último settlement disponible: ${formatSettlementDate(settlementDate)}`,
     settlementDate,
     retrievedAt: retrievedAt ?? null,
+    ...(expiring ? { expiringMonthly: { symbol: expiring.symbol, expirationDate: expiring.expirationDate } } : {}),
     points,
     m1m2Spread,
     m1m2SlopePct,
@@ -297,14 +290,54 @@ export function buildDataFromContracts(contracts: CboeSettlementRow[], settlemen
   };
 }
 
-export async function getVixTermStructureData(): Promise<VixTermStructureData> {
+// The economic date is already bound to the Cboe HTML heading and download
+// link. A second representation can confirm eight listings on ordinary days.
+// A dated URL or a filename alone is insufficient: every contract and quote
+// must match, and a ninth unexpired serial in either representation is a veto.
+async function confirmShortRoster(curve: VixTermStructureData, scheduled: boolean) {
+  const date = curve.settlementDate!;
+  if (curve.points.length !== VX_DEPTH - 1 || curve.points.some(p => p.value === null) ||
+      coldVxPublication(curve).sourceStatus === "automated") return curve;
+  try {
+    const url = "https://www-api.cboe.com/us/futures/market_statistics/settlement/csv?dt=" + date;
+    const response = await fetch(url,{headers:{Accept:"text/csv"}, ...sourceCache(scheduled), signal:AbortSignal.timeout(REQUEST_TIMEOUT_MS)});
+    const attachment = response.headers.get("content-disposition") ?? "";
+    const filename = attachment.match(/(?:^|;)\s*filename=(?:"([^"]+)"|([^;\s]+))/i);
+    if (!response.ok || (filename?.[1] ?? filename?.[2]) !== `FuturesSettlements_${date}.csv`) return curve;
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    const rows = parseCboeSettlements(new TextDecoder().decode(bytes));
+    const first = firstVxMonth(date);
+    // Inspect even unpriced monthly rows. A malformed in-horizon identity
+    // must not disappear during selection and make a short file look complete.
+    const expectedSymbols = new Set(curve.points.map(p=>p.symbol));
+    for (const row of rows) {
+      if (row.product !== "VX" || !MONTHLY_VX_SYMBOL_PATTERN.test(row.symbol)) continue;
+      if (!isVxDate(row.expirationDate)) return curve;
+      if (row.expirationDate <= date) continue;
+      const slot = vxContractSlot(row.symbol,row.expirationDate,first);
+      if (slot !== null && !expectedSymbols.has(row.symbol)) return curve;
+      if (row.expirationDate <= curve.points.at(-1)!.expirationDate! && slot === null) return curve;
+    }
+    const corroborated = buildDataFromContracts(rows,date);
+    const contractsSha256 = vxContractsDigest(curve);
+    if (vxContractsDigest(corroborated) !== contractsSha256) return curve;
+    return {...curve,rosterConfirmation:{settlementDate:date,contractsSha256,csvSha256:createHash("sha256").update(bytes).digest("hex")}};
+  } catch {
+    return curve;
+  }
+}
+
+function sourceCache(scheduled: boolean): RequestInit {
+  return scheduled ? {cache:"no-store"} : {next:{revalidate:21600}};
+}
+
+async function fetchCboeCurve(scheduled = false): Promise<VixTermStructureData> {
   try {
     const response = await fetch(CBOE_SETTLEMENT_SOURCE_URL, {
       headers: {Accept:"text/html", "User-Agent":"LuiguiHerreraDashboard/1.0 (market context dashboard)"},
-      next: {revalidate:21600}, signal:AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      ...sourceCache(scheduled), signal:AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
-    const html = await readObservedResponse(response, {sourceId:"VX_OFFICIAL",
-      sourceVersion:"cboe-cfe-dated-publication/2.0.0",sourceUrl:CBOE_SETTLEMENT_SOURCE_URL});
+    const html = await response.text();
     const retrievedAt = new Date().toISOString();
     if (!response.ok) throw new Error(`Cboe publication HTTP ${response.status}`);
     for (const publication of parseCboeDailyPublications(html, retrievedAt)) {
@@ -312,12 +345,83 @@ export async function getVixTermStructureData(): Promise<VixTermStructureData> {
       if (!selected.some(row => row.price !== null)) continue;
       logVixTermStructure({source:"cboe_settlement",settlementDate:publication.settlementDate,
         retrievedAt,selectedSymbols:selected.map(row=>row.symbol),sourceStatus:"automated"});
-      return buildDataFromContracts(selected, publication.settlementDate, retrievedAt);
+      return await confirmShortRoster(buildDataFromContracts(publication.rows, publication.settlementDate, retrievedAt),scheduled);
     }
     return buildFallbackData("pending", "dated_cboe_publication_unavailable");
   } catch (error) {
     logVixTermStructure({source:"cboe_settlement",reason:"request_or_parse_failed",
       message:error instanceof Error?error.message:"Unknown error",sourceStatus:"unavailable"});
     return buildFallbackData("unavailable", "request_or_parse_failed");
+  }
+}
+
+
+const lastVerified = new Map<string,VixTermStructureData>();
+
+export async function getVixTermStructureData(): Promise<VixTermStructureData> {
+  const environment = process.env.VERCEL_ENV;
+  if (environment !== "production" && environment !== "preview") return coldVxPublication(await fetchCboeCurve());
+  const store = privateVxStore(environment);
+  const known = lastVerified.get(environment);
+  let current;
+  try {
+    if (environment === "production") {
+      const {readPublishedVx} = await import("../read-published-vx");
+      current = await readPublishedVx();
+    } else {
+      current = await readVerifiedVx(store);
+    }
+  }
+  catch (error) { if (!store.unavailable(error)) throw error; }
+  const curve = current?.curve;
+  if (current && curve && (!known || curve.settlementDate! > known.settlementDate! ||
+      curve.settlementDate === known.settlementDate && curve.retrievedAt! >= known.retrievedAt!)) {
+    const view = {...curve,publicationHash:current.sha256};
+    lastVerified.set(environment,view);
+    let verified = false;
+    if (environment === "production") {
+      const {publishedOperationState} = await import("../public-operation-status");
+      verified = await publishedOperationState("cboe-vx",curve.settlementDate!,current.sha256) === "verified";
+    }
+    return verified && curve.settlementDate! >= latestRiskSession() ? view : {...view,refreshStatus:"retained"};
+  }
+  return known ? {...known,refreshStatus:"retained"}
+    : buildFallbackData("pending","no_verified_scheduled_cboe_publication");
+}
+
+export async function runScheduledVx(target: string, store = privateVxStore("production"),
+  load = () => fetchCboeCurve(true)): Promise<OperationalOutcome> {
+  const stages = {sourceChecked:false,acquired:false,validated:false,persisted:false,published:false,readBack:false};
+  let previousDate: string | null = null;
+  let sourceUnavailable = false;
+  try {
+    const previous = await readVerifiedVx(store);
+    previousDate = previous?.curve.settlementDate ?? null;
+    const curve = await keepVerifiedVx(async () => {
+      stages.sourceChecked = true;
+      const fresh = await load();
+      sourceUnavailable = fresh.sourceStatus === "unavailable";
+      stages.acquired = fresh.sourceStatus === "automated";
+      return fresh;
+    }, {...store, async write(record, etag) {
+      await store.write(record,etag);
+      stages.persisted = true;
+    }});
+    const record = await readVerifiedVx(store);
+    if (!record) return {status:"VERIFICATION_FAILED",previousDate,stages,error:"READER"};
+    const facts = {previousDate, effectiveDate:record.curve.settlementDate, dataHash:record.sha256,
+      sourceRevision:vxContractsDigest(record.curve),stages};
+    stages.readBack = true;
+    if (!stages.acquired) return {...facts,status:"RETAINED",error:sourceUnavailable ? "TRANSPORT" : "INVALID_DATA"};
+    if (curve.refreshStatus === "retained" || JSON.stringify(curve) !== JSON.stringify(record.curve)) {
+      return {...facts,status:"RETAINED",error:"INVALID_DATA"};
+    }
+    stages.validated = true;
+    if (!stages.persisted && record.sha256 !== previous?.sha256) return {...facts,status:"VERIFICATION_FAILED",error:"CONFLICT"};
+    stages.published = stages.persisted;
+    if (record.curve.settlementDate! < target) return {...facts,status:"RETAINED",error:"STALE"};
+    return {...facts,status:stages.published ? "PUBLISHED" : "UNCHANGED"};
+  } catch {
+    return {status:"VERIFICATION_FAILED",previousDate,stages,error:"STORAGE"};
   }
 }

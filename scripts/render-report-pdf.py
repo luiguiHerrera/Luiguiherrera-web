@@ -1197,6 +1197,11 @@ def generate_pdf(model_path, output_path, root):
 def inspect_pdf(pdf_path):
     reader = PDF["PdfReader"](str(pdf_path))
     metadata = reader.metadata or {}
+
+    def text_metadata(key):
+        value = metadata.get(key)
+        return value if isinstance(value, str) else None
+
     page_texts = []
     with PDF["pdfplumber"].open(str(pdf_path)) as pdf:
         for page in pdf.pages:
@@ -1205,12 +1210,13 @@ def inspect_pdf(pdf_path):
     payload = {
         "pages": len(reader.pages),
         "metadata": {
-            "title": metadata.get("/Title", ""),
-            "author": metadata.get("/Author", ""),
-            "subject": metadata.get("/Subject", ""),
+            "title": text_metadata("/Title"),
+            "author": text_metadata("/Author"),
+            "subject": text_metadata("/Subject"),
         },
         "pageTextLengths": [len(value.strip()) for value in page_texts],
         "blankPages": [index + 1 for index, value in enumerate(page_texts) if len(value.strip()) < 20],
+        "coverText": page_texts[0] if page_texts else "",
         "text": "\n\n".join(page_texts),
     }
     print(json.dumps(payload, ensure_ascii=False))

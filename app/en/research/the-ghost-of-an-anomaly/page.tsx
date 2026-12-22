@@ -1,9 +1,7 @@
-import { TomDecayResearchPage } from "@/components/research/tom-decay/TomDecayResearchPage";
-import { tomDecayContent } from "@/lib/research/tom-decay/content";
-import { getRouteMetadata } from "@/lib/seo/site";
+import { PublishedEdition, editionMetadata } from "@/components/research/tom-decay/PublishedEdition";
 
-export const metadata = getRouteMetadata("/en/research/the-ghost-of-an-anomaly");
+export const metadata = editionMetadata("en");
 
-export default function GhostOfAnAnomalyPage() {
-  return <TomDecayResearchPage content={tomDecayContent.en} />;
+export default function ResearchPage() {
+  return <PublishedEdition lang="en" />;
 }

@@ -1,0 +1,22 @@
+{
+  "sp500": {
+    "sourceHash": "5ab6056677d8ea652f9ed530f32997ba25df21c7f1e9faa8be5fa4837200d5e4",
+    "editionHash": "3fec09cc5e1da8f3901ad817bb05a386abc87b729ff8f5b610e4d2773cc68197"
+  },
+  "gold": {
+    "sourceHash": "77e3555fb7defdc30e8317f7a238a5ca8c810728847ff9af19eeb0f66bb61899",
+    "editionHash": "97e5165970d60831a8cdbd6ae52c8df1d4bc8b1e330c743f3e0679129997401f"
+  },
+  "btc": {
+    "sourceHash": "c0ae07bf5dd3b5e4b363c69767dab1b7936ce37988e7e5439f110baf0018cace",
+    "editionHash": "3abc51efb18af37790948d68a4ddf1665e74273e1e2995e9aab93d96451a183e"
+  },
+  "eth": {
+    "sourceHash": "2fb8f1f8030a402d5bf9c8f7809f9775dd69e2999bdd9e23b25540f9f9484c9e",
+    "editionHash": "babd932a9871e6ea3b29fb716903f842de7d9cb706ec070eaaab3a9f12d4da9c"
+  },
+  "ewj": {
+    "sourceHash": "5f4577133a6d082757e09c30c4cb51fb663f562e507d8141ad9182eec648a126",
+    "editionHash": "7903703d46a39bbfb32f002b9d2e360731fe8025f36a24df28e7a634586a913d"
+  }
+}

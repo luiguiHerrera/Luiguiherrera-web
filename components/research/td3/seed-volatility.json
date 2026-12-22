@@ -1,0 +1,72 @@
+[
+  {
+    "version": "V3",
+    "protocol": "zero_cash",
+    "cap": 70,
+    "pathVol": 0.09769877123762447,
+    "seedVol": 0.12439220287226549
+  },
+  {
+    "version": "V4",
+    "protocol": "zero_cash",
+    "cap": 70,
+    "pathVol": 0.07594821060106333,
+    "seedVol": 0.10280411044803288
+  },
+  {
+    "version": "V5",
+    "protocol": "zero_cash",
+    "cap": 50,
+    "pathVol": 0.09890172574955956,
+    "seedVol": 0.1208053719342258
+  },
+  {
+    "version": "V7",
+    "protocol": "zero_cash",
+    "cap": 80,
+    "pathVol": 0.08429722705585517,
+    "seedVol": 0.12734486503333614
+  },
+  {
+    "version": "V8",
+    "protocol": "zero_cash",
+    "cap": null,
+    "pathVol": 0.11610593053679893,
+    "seedVol": 0.17401530089892564
+  },
+  {
+    "version": "V3",
+    "protocol": "bil_cash",
+    "cap": 70,
+    "pathVol": 0.08859914508206367,
+    "seedVol": 0.11271750611312423
+  },
+  {
+    "version": "V4",
+    "protocol": "bil_cash",
+    "cap": 80,
+    "pathVol": 0.09232252023717893,
+    "seedVol": 0.12132762522533261
+  },
+  {
+    "version": "V5",
+    "protocol": "bil_cash",
+    "cap": 70,
+    "pathVol": 0.10275918216785676,
+    "seedVol": 0.12985712356100038
+  },
+  {
+    "version": "V7",
+    "protocol": "bil_cash",
+    "cap": 80,
+    "pathVol": 0.10014368837105105,
+    "seedVol": 0.14658148536191717
+  },
+  {
+    "version": "V8",
+    "protocol": "bil_cash",
+    "cap": 70,
+    "pathVol": 0.09220441529547799,
+    "seedVol": 0.12193597375898528
+  }
+]

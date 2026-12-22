@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { trendCatalog, trendPath, trendsMethodologyPath } from "../trends/catalog.ts";
 import {
   bilingualRoutePairs,
+  findBilingualRoutePair,
   getTranslatedPathname,
 } from "../i18n/language-pairs.ts";
 
@@ -156,14 +157,14 @@ const seoRouteContent: readonly Omit<SeoRouteDefinition, "alternatePathname">[] 
       "Analyze portfolio concentration, diversification, correlation, risk contribution, drawdown, and stress with bundled or local historical data.",
   },
   {
-    pathname: "/proteccion",
+    pathname: "/simuladordedecisiones",
     language: "es",
     title: "Simulador de decisiones financieras | Protección",
     description:
       "Simulador educativo de decisiones financieras para revisar deuda, productos con referidos, finca raíz, ETF, portafolio familiar y señales de alerta antes de invertir.",
   },
   {
-    pathname: "/en/protection",
+    pathname: "/en/financial-decision-simulator",
     language: "en",
     title: "Financial decision simulator | Risk protection",
     description:
@@ -172,16 +173,16 @@ const seoRouteContent: readonly Omit<SeoRouteDefinition, "alternatePathname">[] 
   {
     pathname: "/protege-tu-dinero",
     language: "es",
-    title: "Alertas para tu dinero | Checklist antes de invertir",
+    title: "Protege tu dinero | Diligencia previa y actuación",
     description:
-      "Checklist educativo basado en criterios públicos de protección al inversor para revisar entidad, producto, documentación, presión comercial, promesas y señales de alerta.",
+      "Revisa una propuesta de inversión según su servicio y jurisdicción. Consulta fuentes oficiales y medidas si ya entregaste dinero.",
   },
   {
     pathname: "/en/protect-your-money",
     language: "en",
-    title: "Money warning signs | Checklist before investing",
+    title: "Protect your money | Due diligence and response",
     description:
-      "An educational checklist for reviewing entities, products, documentation, custody, promises, commercial pressure, liquidity and exit rights.",
+      "Review an investment offer by service and jurisdiction. Find official sources and practical steps if you have already sent money.",
   },
   {
     pathname: "/dashboard",
@@ -250,14 +251,14 @@ const seoRouteContent: readonly Omit<SeoRouteDefinition, "alternatePathname">[] 
     language: "es",
     title: "Recursos para inversionistas | Scripts TradingView y herramientas",
     description:
-      "Herramientas open-source que he desarrollado para estudiar niveles estadísticos y contexto de mercado en TradingView.",
+      "Scripts de TradingView, código en Python para evaluar TD3 y el paquete qtomdecay en Stata para estudiar el cambio de mes.",
   },
   {
     pathname: "/en/resources",
     language: "en",
     title: "Investor resources | TradingView scripts and tools",
     description:
-      "Open-source tools I have developed to study statistical levels and market context in TradingView.",
+      "TradingView scripts, Python code for evaluating TD3 and the qtomdecay Stata package for studying the turn of the month.",
   },
   {
     pathname: "/metodologia",
@@ -311,12 +312,14 @@ const seoRouteContent: readonly Omit<SeoRouteDefinition, "alternatePathname">[] 
       "A long backtest can preserve the statistical memory of a market that no longer exists. A reproducible study of turn-of-the-month decay.",
     socialCard: "summary_large_image",
   },
+  {"pathname": "/investigacion/cien-acciones-nasdaq", "language": "es", "title": "¿Pueden desaparecer 100 acciones antes de que parpadees?", "description": "Qué revela la cola de órdenes sobre la liquidez visible diez milisegundos después.", "type": "article"},
+  {"pathname": "/en/research/one-hundred-nasdaq-shares", "language": "en", "title": "Can 100 shares vanish before you blink?", "description": "What the order queue reveals about visible liquidity ten milliseconds later.", "type": "article"},
   {
     pathname: "/investigacion/td3",
     language: "es",
     title: "Evaluación realista de claims DRL | Market Lab",
     description:
-      "Paper interactivo sobre evaluación TD3 con costes, cash explícito, benchmarks comparables y validación estadística.",
+      "Qué ventaja conserva TD3 frente a reglas de inversión sencillas al igualar fechas y costes, medir diez entrenamientos y comprobar la incertidumbre estadística.",
     type: "article",
   },
   {
@@ -324,7 +327,7 @@ const seoRouteContent: readonly Omit<SeoRouteDefinition, "alternatePathname">[] 
     language: "en",
     title: "Realistic evaluation of DRL portfolio claims | Market Lab",
     description:
-      "Interactive paper on TD3 evaluation with costs, explicit cash, matched benchmarks and statistical validation.",
+      "Testing claims about TD3 portfolio allocation against simple rules with matched dates and costs, ten training runs and statistical controls.",
     type: "article",
   },
   {
@@ -372,20 +375,28 @@ export function getSeoRoute(pathname: string) {
 }
 
 export function languageAlternates(pathname: string) {
-  const route = getSeoRoute(pathname);
-  if (!route?.alternatePathname) return null;
+  const pair = findBilingualRoutePair(pathname);
+  if (!pair) return null;
+  return { es: absoluteUrl(pair.es), en: absoluteUrl(pair.en), "x-default": absoluteUrl(pair.es) };
+}
 
-  const alternate = getSeoRoute(route.alternatePathname);
-  if (!alternate) return null;
+export const seoCanonicalAliases: Readonly<Record<string, string>> = {
+  "/en/market": "/en/dashboard",
+  "/en/quant-lab": "/en/research/td3",
+  "/mercado": "/dashboard",
+  "/quant-lab": "/investigacion/td3",
+};
 
-  const esPathname = route.language === "es" ? route.pathname : alternate.pathname;
-  const enPathname = route.language === "en" ? route.pathname : alternate.pathname;
-
-  return {
-    es: absoluteUrl(esPathname),
-    en: absoluteUrl(enPathname),
-    "x-default": absoluteUrl(esPathname),
-  };
+export function canonicalLinkHeader(pathname: string) {
+  const canonical = seoCanonicalAliases[pathname] ?? pathname;
+  const alternates = languageAlternates(canonical);
+  const links = [`<${absoluteUrl(canonical)}>; rel="canonical"`];
+  if (alternates) {
+    for (const [language, url] of Object.entries(alternates)) {
+      links.push(`<${url}>; rel="alternate"; hreflang="${language}"`);
+    }
+  }
+  return links.join(", ");
 }
 
 export function buildSeoMetadata(definition: SeoRouteDefinition): Metadata {
@@ -427,4 +438,3 @@ export function getRouteMetadata(pathname: string): Metadata {
   if (!definition) throw new Error(`Missing SEO route definition for ${pathname}`);
   return buildSeoMetadata(definition);
 }
-

@@ -32,6 +32,7 @@ const approvedSpanish = [
   'Me ocupa entender con claridad qué estoy arriesgando, de dónde viene ese riesgo y qué margen tengo si las cosas no salen como esperaba.',
   'Busco reunir en un mismo lugar lo que uso para hacer seguimiento a mis inversiones: análisis cuantitativo, escenarios y herramientas que voy investigando y construyendo para reconocer patrones en el mercado y entender cómo encajan las distintas caras de esa figura.',
   'También quiero que se entienda de forma sencilla cómo llego a cada observación: qué datos la sostienen, qué límites tiene y qué me llevaría a revisarla.',
+  'No ofrezco ningún tipo de asesoramiento financiero a través de esta web. Comparto información para que puedas leerla y decidir, según tu propio criterio, si te resulta útil y cómo usarla.',
 ];
 function text(html: string) { return html.replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/&#x27;/g, "'").replace(/\s+/g, ' ').trim(); }
 

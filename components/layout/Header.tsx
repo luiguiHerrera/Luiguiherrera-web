@@ -2,7 +2,7 @@
 
 import { PreserveReportLink as Link } from "./PreserveReportLink";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 import type { FocusEvent, KeyboardEvent, MouseEvent, ReactNode } from "react";
 import { MarketLabMark } from "@/components/brand/MarketLabMark";
 import { LanguageSwitcher } from "@/components/layout/LanguageSwitcher";
@@ -15,7 +15,7 @@ const navHrefs = {
     start: "/empezar",
     investor: "/inversionista",
     research: "/investigacion",
-    protection: "/proteccion",
+    protection: "/simuladordedecisiones",
     resources: "/recursos",
     about: "/sobre-mi",
   },
@@ -24,17 +24,20 @@ const navHrefs = {
     start: "/en/start",
     investor: "/en/investor",
     research: "/en/research",
-    protection: "/en/protection",
+    protection: "/en/financial-decision-simulator",
     resources: "/en/resources",
     about: "/en/about",
   },
 };
+
+type DiagnosticChoice = { href: string; shortLabel: string; minutes: string };
 
 type NavDropdownItem = {
   description: string;
   href: string;
   label: string;
   shortLabel: string;
+  choices?: DiagnosticChoice[];
 };
 
 function withDiagnosticRestart(href: string) {
@@ -58,18 +61,21 @@ function HeaderLink({
   children,
   className,
   href,
+  onFollow,
 }: {
   ariaCurrent?: "page";
   children: ReactNode;
   className: string;
   href: string;
+  onFollow?: () => void;
 }) {
   const router = useRouter();
   const pathname = usePathname();
   const prefetch = pathname === "/analisiscuantitativo" || pathname === "/en/quantitative-analysis" ? false : undefined;
 
   function handleClick(event: MouseEvent<HTMLAnchorElement>) {
-    if (event.currentTarget.target === "_blank" || event.ctrlKey || event.metaKey || !isDiagnosticHref(href)) return;
+    if (event.currentTarget.target === "_blank" || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || !isDiagnosticHref(href)) return;
+    onFollow?.();
     event.preventDefault();
     router.push(withDiagnosticRestart(href));
   }
@@ -78,6 +84,97 @@ function HeaderLink({
     <Link prefetch={prefetch} aria-current={ariaCurrent} href={href} onClick={handleClick} className={className}>
       {children}
     </Link>
+  );
+}
+
+function menuRowClass(desktop: boolean, active = false) {
+  if (desktop) {
+    return [
+      "block rounded-[4px] border-l-2 px-3 py-2.5 text-[11px] text-muted transition hover:border-brass/55 hover:bg-paper hover:text-petrol focus-visible:border-brass/55 focus-visible:bg-paper focus-visible:text-petrol focus-visible:outline-none",
+      active ? "border-brass bg-paper text-petrol" : "border-transparent",
+    ].join(" ");
+  }
+  return [
+    "block rounded-[4px] border bg-paper/70 px-3 py-2 text-sm text-muted transition hover:border-petrol/35 hover:bg-white hover:text-petrol",
+    active ? "border-brass/55 bg-white text-petrol" : "border-line/80",
+  ].join(" ");
+}
+
+function MenuRowText({ label, description, descriptionId, indicator }: {
+  label: string;
+  description: string;
+  descriptionId?: string;
+  indicator?: ReactNode;
+}) {
+  return (
+    <>
+      <span className="flex items-center justify-between gap-2 font-semibold text-ink">{label}{indicator}</span>
+      <span id={descriptionId} className="block pt-1 text-xs leading-5 xl:text-[11px]">{description}</span>
+    </>
+  );
+}
+
+function DiagnosticChoices({ label, description, choices, flyout = false, onChoose }: {
+  label: string;
+  description: string;
+  choices: DiagnosticChoice[];
+  flyout?: boolean;
+  onChoose: () => void;
+}) {
+  const [openedBy, setOpenedBy] = useState<"hover" | "button" | null>(null);
+  const expanded = openedBy !== null;
+  const panelId = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+
+  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (flyout && event.key === "ArrowRight") {
+      event.preventDefault();
+      setOpenedBy("button");
+      requestAnimationFrame(() => panel.current?.querySelector("a")?.focus());
+    } else if (expanded && (event.key === "Escape" || (flyout && event.key === "ArrowLeft"))) {
+      event.preventDefault();
+      event.stopPropagation();
+      setOpenedBy(null);
+      trigger.current?.focus();
+    }
+  }
+
+  return (
+    <div className="relative"
+      onPointerEnter={(event) => {
+        if (flyout && event.pointerType === "mouse") setOpenedBy((current) => current ?? "hover");
+      }}
+      onPointerLeave={(event) => {
+        if (flyout && event.pointerType === "mouse" && !event.currentTarget.querySelector(":focus-visible")) setOpenedBy(null);
+      }}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpenedBy(null);
+      }}
+      onKeyDown={handleKeyDown}
+    >
+      <button ref={trigger} type="button" aria-label={label} aria-describedby={panelId + "-description"} aria-expanded={expanded} aria-controls={panelId}
+        onClick={() => setOpenedBy((current) => current === "button" ? null : "button")}
+        className={`${menuRowClass(flyout, expanded)} w-full text-left`}>
+        <MenuRowText label={label} description={description} descriptionId={panelId + "-description"} indicator={
+          <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"
+            className={`size-3 shrink-0 text-petrol ${flyout ? "" : expanded ? "-rotate-90" : "rotate-90"}`}>
+            <path d="m6 3.5 4.5 4.5L6 12.5" />
+          </svg>
+        } />
+      </button>
+      <div ref={panel} id={panelId} hidden={!expanded} role="group" aria-label={label}
+        className="pt-1 xl:absolute xl:-top-2 xl:left-full xl:z-10 xl:w-56 xl:pt-0 xl:pl-4">
+        <div className="grid gap-1 rounded-[6px] border border-line bg-[#fffdf8] p-2 xl:border-t-petrol/55 xl:shadow-[0_18px_42px_rgba(11,52,54,0.12)]">
+          {choices.map((choice) => (
+            <HeaderLink key={choice.href} href={choice.href} onFollow={() => { setOpenedBy(null); onChoose(); }}
+              className={menuRowClass(flyout)}>
+              <MenuRowText label={choice.shortLabel} description={`≈${choice.minutes} min`} />
+            </HeaderLink>
+          ))}
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -104,8 +201,8 @@ function DesktopDropdown({
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key !== "Escape") return;
-    setOpen(false);
     event.currentTarget.querySelector<HTMLButtonElement>("button")?.focus();
+    setOpen(false);
   }
 
   return (
@@ -115,7 +212,9 @@ function DesktopDropdown({
       onFocus={() => setOpen(true)}
       onKeyDown={handleKeyDown}
       onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => setOpen(false)}
+      onMouseLeave={(event) => {
+        if (!event.currentTarget.querySelector(":focus-visible")) setOpen(false);
+      }}
     >
       <div className="flex items-center">
         <HeaderLink
@@ -146,18 +245,16 @@ function DesktopDropdown({
         <div className={`grid gap-1 rounded-[6px] border border-line border-t-petrol/55 p-2 shadow-[0_18px_42px_rgba(11,52,54,0.12)] ${
           isHome ? "bg-[#fffdf8]/90 backdrop-blur-xl" : "bg-[#fffdf8]"
         }`}>
-          {items.map((item) => (
+          {items.map((item) => item.choices ? (
+            <DiagnosticChoices key={item.href} label={item.label} description={item.description} choices={item.choices} flyout onChoose={() => setOpen(false)} />
+          ) : (
             <HeaderLink
               key={`${item.href}-${item.label}`}
               href={item.href}
               ariaCurrent={pathMatches(pathname, item.href) ? "page" : undefined}
-              className={[
-                "block rounded-[4px] border-l-2 px-3 py-2.5 text-[11px] text-muted transition hover:border-brass/55 hover:bg-paper hover:text-petrol focus-visible:border-brass/55 focus-visible:bg-paper focus-visible:text-petrol focus-visible:outline-none",
-                pathMatches(pathname, item.href) ? "border-brass bg-paper text-petrol" : "border-transparent",
-              ].join(" ")}
+              className={menuRowClass(true, pathMatches(pathname, item.href))}
             >
-              <span className="block font-semibold text-ink">{item.label}</span>
-              <span className="block pt-1 leading-5">{item.description}</span>
+              <MenuRowText label={item.label} description={item.description} />
             </HeaderLink>
           ))}
         </div>
@@ -187,8 +284,8 @@ function pathMatches(pathname: string, href: string) {
 }
 
 const personalFinancePaths = {
-  es: ["/empezar", "/presupuesto", "/deudas", "/diagnostico", "/proteccion", "/protege-tu-dinero"],
-  en: ["/en/start", "/en/budget", "/en/debt", "/en/diagnostic", "/en/protection", "/en/protect-your-money"],
+  es: ["/empezar", "/presupuesto", "/deudas", "/diagnostico", "/simuladordedecisiones", "/protege-tu-dinero"],
+  en: ["/en/start", "/en/budget", "/en/debt", "/en/diagnostic", "/en/financial-decision-simulator", "/en/protect-your-money"],
 } as const;
 
 function HeaderForPathname({ pathname }: { pathname: string }) {
@@ -200,11 +297,10 @@ function HeaderForPathname({ pathname }: { pathname: string }) {
   const isInvestorEntry = pathname === "/inversionista" || pathname === "/en/investor";
   const entryCtaHref = isInvestorEntry ? (locale === "en" ? "/en/dashboard" : "/dashboard") : hrefs.start;
   const entryCtaLabel = isInvestorEntry ? (locale === "en" ? "Open dashboard" : "Ver dashboard") : dictionary.layout.cta;
-  const debtHref = locale === "es" ? "/deudas" : "/en/debt";
-  const startMenuItems = dictionary.layout.startItems.flatMap<NavDropdownItem>((item) => {
-    if (isDiagnosticHref(item.href)) return [];
-    return item.href === debtHref ? [item, dictionary.layout.diagnosticMenuItem] : [item];
-  });
+  const startMenuItems: NavDropdownItem[] = [
+    { ...dictionary.layout.diagnosticMenuItem, choices: dictionary.layout.diagnosticItems },
+    ...dictionary.layout.startItems.filter((item) => !isDiagnosticHref(item.href)),
+  ];
   const navGroups = [
     {
       href: hrefs.start,
@@ -285,18 +381,16 @@ function HeaderForPathname({ pathname }: { pathname: string }) {
                 </HeaderLink>
                 {group.items?.length ? (
                   <div className="grid gap-1 pb-2 sm:grid-cols-2">
-                    {group.items.map((item) => (
+                    {group.items.map((item: NavDropdownItem) => item.choices ? (
+                      <DiagnosticChoices key={item.href} label={item.label} description={item.description} choices={item.choices} onChoose={() => setMobileOpen(false)} />
+                    ) : (
                       <HeaderLink
                         key={`${item.href}-${item.label}`}
                         href={item.href}
                         ariaCurrent={pathMatches(pathname, item.href) ? "page" : undefined}
-                        className={[
-                          "rounded-[4px] border bg-paper/70 px-3 py-2 text-sm text-muted transition hover:border-petrol/35 hover:bg-white hover:text-petrol",
-                          pathMatches(pathname, item.href) ? "border-brass/55 bg-white text-petrol" : "border-line/80",
-                        ].join(" ")}
+                        className={menuRowClass(false, pathMatches(pathname, item.href))}
                       >
-                        <span className="block font-semibold text-ink">{item.label}</span>
-                        <span className="mt-1 block text-xs leading-5">{item.description}</span>
+                        <MenuRowText label={item.label} description={item.description} />
                       </HeaderLink>
                     ))}
                   </div>

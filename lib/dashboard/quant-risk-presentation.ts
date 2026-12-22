@@ -128,14 +128,9 @@ const statusLabels: Record<QuantRiskLocale, Record<DataStatus, string>> = {
   },
 };
 
-function formatPercent(value: number | null, locale: QuantRiskLocale) {
+function formatLevel(value: number | null, locale: QuantRiskLocale, digits: number, unit = "") {
   if (value === null || !Number.isFinite(value)) return copy[locale].insufficient;
-  const sign = value > 0 ? "+" : "";
-  return `${sign}${value.toFixed(1)}%`;
-}
-
-function formatCorrelation(value: number | null, locale: QuantRiskLocale) {
-  return value === null || !Number.isFinite(value) ? copy[locale].insufficient : value.toFixed(2);
+  return new Intl.NumberFormat(locale, {minimumFractionDigits: digits, maximumFractionDigits: digits}).format(value) + unit;
 }
 
 function translateDynamic(value: string, locale: QuantRiskLocale) {
@@ -234,21 +229,21 @@ export function buildQuantRiskPresentation(data: QuantRiskData, locale: QuantRis
       {
         id: "ewma",
         label: labels.ewma,
-        value: formatPercent(data.ewmaVolAnnualized, locale),
+        value: formatLevel(data.ewmaVolAnnualized, locale, 1, "%"),
         available: data.ewmaVolAnnualized !== null && Number.isFinite(data.ewmaVolAnnualized),
         note: labels.annualized,
       },
       {
         id: "garch",
         label: labels.garch,
-        value: formatPercent(garchAvailable ? data.garchVolForecast : null, locale),
+        value: formatLevel(garchAvailable ? data.garchVolForecast : null, locale, 1, "%"),
         available: garchAvailable,
         note: `${labels.annualized} · ${labels.fixedParameters}`,
       },
       {
         id: "correlation",
         label: labels.correlation,
-        value: formatCorrelation(data.averageCorrelation21d, locale),
+        value: formatLevel(data.averageCorrelation21d, locale, 2),
         available: data.averageCorrelation21d !== null && Number.isFinite(data.averageCorrelation21d),
       },
     ],
@@ -266,8 +261,8 @@ export function buildQuantRiskPresentation(data: QuantRiskData, locale: QuantRis
     spyDateRange: spy?.firstReturnDate && spy.lastUpdated ? `${spy.firstReturnDate} – ${spy.lastUpdated}` : null,
     absorptionDateRange: absorption?.firstReturnDate && absorption.lastUpdated ? `${absorption.firstReturnDate} – ${absorption.lastUpdated}` : null,
     dispersion: [
-      { label: "1W", value: formatPercent(data.sectorDispersion1w, locale) },
-      { label: "1M", value: formatPercent(data.sectorDispersion1m, locale) },
+      { label: "1W", value: formatLevel(data.sectorDispersion1w, locale, 1, " pp") },
+      { label: "1M", value: formatLevel(data.sectorDispersion1m, locale, 1, " pp") },
     ],
     modelState,
     readiness: [

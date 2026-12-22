@@ -15,15 +15,19 @@ export type CapitalFlowAssetPreview = {
   vehicles: string[];
   notes: string[];
   refreshMode?: 'snapshot' | 'automatic';
-  refreshStatus?: 'current' | 'delayed' | 'unavailable';
+  operationStatus?: 'awaiting-first-receipt';
+  refreshStatus?: 'current' | 'pending' | 'delayed' | 'unavailable';
+  latestClosedSession?: string;
+  closedSessionsBehind?: number | null;
   retrievedAt?: string;
   sourceHash?: string;
   methodology?: string;
   lastRefreshError?: string;
   interpretations?: Record<number,FlowInterpretation>;
   coverage?: {
+    verification?:'fund-day-table';
     reported:number; expected:number; firstDate:string|null; sourceFirstDate:string|null;
-    latestPartial:{date:string;reported:number;missing:string[]}|null;
+    latestPartial:{date:string;reported:number;missing:string[];observedAt?:string}|null;
     funds:{ticker:string;flow:number|null}[]; updateNote:string;
   };
   referenceUniverses?: Record<string,string[]>;

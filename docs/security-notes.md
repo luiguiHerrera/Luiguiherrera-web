@@ -1,52 +1,7 @@
-# Security Notes
+# Seguridad y privacidad
 
-## Current MVP security posture
+La web publica datos de mercado y resultados científicos. Las herramientas de finanzas personales procesan las entradas en memoria del navegador. La infraestructura del dashboard incluye funciones de Next.js, productores programados, Vercel Blob y una cadena de publicación de Statistical Levels con GitHub Actions y AWS.
 
-The MVP is designed as a public educational platform with no user accounts and no persistence of user financial data.
+Las respuestas individuales, patrimonio, posiciones de cartera, nombres, correos y texto libre quedan fuera de la analítica. Las exportaciones solicitadas por el usuario crean archivos locales. El historial de mercado que consulta Portfolio Fragility Lab procede de un recurso público de la web.
 
-Current decisions:
-- No login.
-- No database.
-- No backend.
-- No cookies.
-- No real analytics.
-- No external APIs.
-- No localStorage or sessionStorage for financial answers.
-- No diagnostic answers are persisted.
-- No portfolio data, patrimony, risk tolerance or individual results are stored.
-
-## Analytics
-
-Analytics will be added later using privacy-friendly, aggregated events only.
-
-Allowed event examples:
-- page_view
-- diagnostic_started
-- diagnostic_step_completed
-- diagnostic_completed
-- dashboard_module_opened
-- quant_lab_opened
-- red_flags_completed
-
-Forbidden analytics data:
-- Patrimony
-- Portfolio composition
-- Individual answers
-- Names
-- Emails
-- Free text inputs
-- IP addresses
-- Persistent user identifiers
-
-## npm audit
-
-Current status:
-- `npm audit` reports 2 moderate vulnerabilities related to `postcss <8.5.10`.
-- The affected package is currently transitive through Next.js.
-- `npm audit fix --force` was not applied because it proposes a breaking downgrade to `next@9.3.3`.
-
-Decision:
-- Do not apply forced downgrade.
-- Keep Next.js on the current maintained version.
-- Monitor future Next.js releases that resolve the transitive advisory.
-- Re-run `npm audit` before production deployment.
+La auditoría del 4 de diciembre de 2026 contiene la matriz de controles, la evidencia de navegador, los avisos de dependencias y las verificaciones pendientes del alojamiento. [Informe WEB-05](security/WEB-05.md)

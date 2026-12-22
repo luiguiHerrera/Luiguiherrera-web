@@ -1,3 +1,5 @@
+import { diagnosticMinutes } from "../../diagnostic/types.ts";
+
 export const en = {
   layout: {
     brand: "Market Lab",
@@ -12,14 +14,14 @@ export const en = {
       resources: "Resources",
       about: "About me",
     },
-    diagnosticMenuItem: { href: "/en/diagnostic", label: "Investor diagnostic", shortLabel: "Diagnostic", description: "Explore your financial capacity and risk tolerance. Choose the quick or full diagnostic." },
+    diagnosticMenuItem: { href: "/en/diagnostic", label: "Investor diagnostic", shortLabel: "Diagnostic", description: "Explore your financial capacity and risk tolerance." },
     startItems: [
       { href: "/en/diagnostic?mode=quick", label: "Quick diagnostic", shortLabel: "Quick", description: "Compact read on horizon, liquidity, tolerance and biases." },
       { href: "/en/diagnostic?mode=complete", label: "Full diagnostic", shortLabel: "Full", description: "Deeper assessment across capacity, goals, behavior and consistency." },
       { href: "/en/budget", label: "Personal budget", shortLabel: "Budget", description: "Organize income, expenses, protection, enjoyment, investing, and growth." },
       { href: "/en/debt", label: "Debt management", shortLabel: "Debt", description: "Check whether your debt is competing with cash flow and your ability to invest." },
-      { href: "/en/protection", label: "Financial decision simulator", shortLabel: "Simulator", description: "Short cases to train better questions before putting money at risk." },
-      { href: "/en/protect-your-money", label: "Money warning signs", shortLabel: "Warnings", description: "Red flags before committing capital." },
+      { href: "/en/financial-decision-simulator", label: "Financial decision simulator", shortLabel: "Simulator", description: "Short cases to train better questions before putting money at risk." },
+      { href: "/en/protect-your-money", label: "Protect your money", shortLabel: "Protection", description: "Check an offer before investing." },
     ],
     investorItems: [
       { href: "/en/dashboard", label: "Market dashboard", shortLabel: "Dashboard", description: "Volatility, sector rotation, flows and cross-readings." },
@@ -29,20 +31,21 @@ export const en = {
       { href: "/en/portfolio-fragility", label: "Portfolio fragility", shortLabel: "Fragility", description: "Concentration, historical behavior, stress, and counterfactuals without uploading the portfolio." },
     ],
     researchItems: [
+      { href: "/en/research/one-hundred-nasdaq-shares", label: "Can 100 shares vanish before you blink?", shortLabel: "100 shares", description: "What the order queue reveals about visible liquidity ten milliseconds later." },
       { href: "/en/research/the-ghost-of-an-anomaly", label: "The Ghost of an Anomaly", shortLabel: "TOM decay", description: "How much of the turn-of-the-month premium still belongs to today's market." },
       { href: "/en/research/td3", label: "Realistic evaluation of DRL portfolio claims", shortLabel: "TD3", description: "Costs, explicit cash, matched benchmarks and statistical validation." },
     ],
     diagnosticItems: [
-      { href: "/en/diagnostic?mode=quick", label: "Quick diagnostic", shortLabel: "Quick", description: "A concise investor read for horizon, liquidity, tolerance and key biases." },
-      { href: "/en/diagnostic?mode=complete", label: "Full diagnostic", shortLabel: "Full", description: "A deeper block-by-block assessment across capacity, goals and behavior." },
+      { href: "/en/diagnostic?mode=quick", label: "Quick diagnostic", shortLabel: "Quick", minutes: diagnosticMinutes.quick, description: "A concise investor read for horizon, liquidity, tolerance and key biases." },
+      { href: "/en/diagnostic?mode=complete", label: "Full diagnostic", shortLabel: "Full", minutes: diagnosticMinutes.complete, description: "A deeper block-by-block assessment across capacity, goals and behavior." },
     ],
     protectionItems: [
-      { href: "/en/protection", label: "Financial decision simulator", shortLabel: "Simulator", description: "Short cases to train better questions before putting money at risk." },
-      { href: "/en/protect-your-money", label: "Money warning signs", shortLabel: "Warnings", description: "Practical red flags before reviewing an entity, product or proposal." },
+      { href: "/en/financial-decision-simulator", label: "Financial decision simulator", shortLabel: "Simulator", description: "Short cases to train better questions before putting money at risk." },
+      { href: "/en/protect-your-money", label: "Protect your money", shortLabel: "Protection", description: "Review an offer or see what to do after sending money." },
     ],
     resourcesItems: [
       { href: "/en/resources#tradingview", label: "TradingView", shortLabel: "TradingView", description: "Public scripts for levels, market context and visual tracking." },
-      { href: "/en/resources#python", label: "Python", shortLabel: "Python", description: "Notebooks, simulators and analysis utilities." },
+      { href: "/en/resources#python", label: "Python", shortLabel: "Python", description: "Code and results from the TD3 evaluation." },
       { href: "/en/resources#r", label: "R", shortLabel: "R", description: "Statistics, visualization and reproducible analysis." },
       { href: "/en/resources#stata", label: "Stata", shortLabel: "Stata", description: "Applied econometrics and academic templates." },
       { href: "/en/resources#cpp", label: "C++", shortLabel: "C++", description: "Efficient computation and lower-level experiments." },
@@ -53,4 +56,3 @@ export const en = {
     legal: "Legal",
   },
 };
-

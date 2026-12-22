@@ -13,8 +13,8 @@ const routeSuffixes: Record<string, string> = {
   beginner: "protect-your-money", "unstable-income": "budget", "no-surplus": "budget", "expensive-debt": "debt",
   "no-emergency-fund": "budget", "near-capital-need": "budget", "capacity-high-tolerance-low": "quantitative-analysis",
   "capacity-low-tolerance-high": "budget", "experienced-fragile": "debt", "overconfident-knowledge-gap": "protect-your-money",
-  "leverage-gap": "protect-your-money", "options-gap": "protect-your-money", fomo: "protection",
-  "unrealistic-expectations": "protection", "solid-experienced": "quantitative-analysis",
+  "leverage-gap": "protect-your-money", "options-gap": "protect-your-money", fomo: "financial-decision-simulator",
+  "unrealistic-expectations": "financial-decision-simulator", "solid-experienced": "quantitative-analysis",
 };
 
 function comparable(result: DiagnosticResult) {

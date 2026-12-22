@@ -1,0 +1,5 @@
+# The published checksums cover the original bytes, including line endings.
+data/** -text
+downloads/** -text
+downloads/tablas_anteriores.csv whitespace=cr-at-eol
+edition-040/surface-*.svg -text whitespace=-trailing-space

@@ -22,7 +22,13 @@ const sourceFiles = [
   { key: "researchReport", file: "research_report.json" },
 ];
 
-const downloadFiles = ["reproduce_tom_decay.do", "qtomdecay_v0_3_1_statanow185.zip"];
+// These additional tables are read by the static explorer and are not embedded in the catalogue.
+const explorerFiles = [
+  "calendar_concentration.csv", "event_months.csv", "exploratory_breakpoint_grid.csv",
+  "pressure_reversal_by_settlement.csv", "relative_day_map.csv", "settlement_adjacent_tests.csv",
+  "settlement_regime_summary.csv", "settlement_timing_summary.csv",
+];
+const downloadFiles = ["reproduce_tom_decay.do"];
 
 function sha256(buffer) {
   return createHash("sha256").update(buffer).digest("hex");
@@ -40,17 +46,17 @@ function collect() {
     sources[id] = {};
     hashes[id] = {};
 
-    for (const { key, file } of sourceFiles) {
+    for (const { key, file } of [...sourceFiles, ...explorerFiles.map((file) => ({ file }))]) {
       const bytes = readFileSync(join(dataRoot, directory, file));
       const digest = sha256(bytes);
-      const declared = manifest.files[file]?.sha256;
-      if (declared && declared !== digest) {
+      const declared = manifest.files[file];
+      if (declared?.sha256 !== digest || declared.bytes !== bytes.length) {
         throw new Error(
           `${directory}/${file} does not match its frozen manifest hash `
-            + `(manifest ${declared}, file ${digest})`,
+            + `(manifest ${declared?.sha256}, file ${digest})`,
         );
       }
-      sources[id][key] = bytes.toString("utf8");
+      if (key) sources[id][key] = bytes.toString("utf8");
       hashes[id][file] = digest;
     }
   }
@@ -117,7 +123,7 @@ if (process.argv.includes("--check")) {
   }
   console.log(
     `TOM decay data check passed: qtomdecay ${collected.toolVersion}, `
-      + `${datasets.length} datasets, ${sourceFiles.length} frozen files each.`,
+      + `${datasets.length} datasets, ${sourceFiles.length + explorerFiles.length} frozen files each.`,
   );
 } else {
   writeFileSync(outputPath, rendered);

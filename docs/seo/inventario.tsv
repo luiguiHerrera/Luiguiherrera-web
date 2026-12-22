@@ -1,0 +1,301 @@
+Ruta	Clasificación	HTTP local	Idioma HTML	Canónica o destino	Equivalente	Robots	Bytes archivo	SHA-256 archivo
+/	indexable	200	es	https://www.luiguiherrera.com	https://www.luiguiherrera.com/en	—	—	—
+/[...not-found]	interna o desarrollo	sin petición	—	—	—	—	—	—
+/_global-error	interna o desarrollo	sin petición	—	—	—	—	—	—
+/_not-found	interna o desarrollo	sin petición	—	—	—	—	—	—
+/analisiscuantitativo	indexable	200	es	https://www.luiguiherrera.com/analisiscuantitativo	https://www.luiguiherrera.com/en/quantitative-analysis	—	—	—
+/analisisyperpectivas	indexable	200	es	https://www.luiguiherrera.com/analisisyperpectivas	https://www.luiguiherrera.com/en/reports	—	—	—
+/api/cron/capital-flows	endpoint operativo	sin petición	—	—	—	—	—	—
+/api/cron/mcclellan	endpoint operativo	sin petición	—	—	—	—	—	—
+/api/cron/ofr-fsi	endpoint operativo	sin petición	—	—	—	—	—	—
+/api/cron/risk	endpoint operativo	sin petición	—	—	—	—	—	—
+/api/cron/statistical-levels-watch	endpoint operativo	sin petición	—	—	—	—	—	—
+/api/dashboard/capital-flows/status	endpoint operativo	sin petición	—	—	—	—	—	—
+/api/dashboard/risk/status	endpoint operativo	sin petición	—	—	—	—	—	—
+/api/operations/status	endpoint operativo	sin petición	—	—	—	—	—	—
+/api/statistical-levels/asset	endpoint operativo	sin petición	—	—	—	—	—	—
+/brand/luigui-herrera/v1/luigui-herrera-android-icon-192.png	recurso público	200	—	—	—	—	10230	18ce585cafb7e60d59a02accc9a399148c098d3e333df78480c58b89c38052c2
+/brand/luigui-herrera/v1/luigui-herrera-android-icon-512.png	recurso público	200	—	—	—	—	42978	cb38ca3f93ae230ae05227447c6455638bfb8626b62f692b9274b112989c1f4a
+/brand/luigui-herrera/v1/luigui-herrera-apple-touch-icon-180.png	recurso público	200	—	—	—	—	9248	31ad23d4e12b8361a61b23e8a68b3acd0bbbea689013e31d996d75d096bed5cd
+/brand/luigui-herrera/v1/luigui-herrera-favicon.ico	recurso público	200	—	—	—	—	27681	aa28c1a2945ddf58800bb50f75e9ccd1e78d10bf211ed0fc2010e1d9d5363fe2
+/brand/luigui-herrera/v1/luigui-herrera-monograma-lh-transparent-lossless.webp	recurso público	200	—	—	—	—	171384	86ad16c47ab6d5bacc9b355ec375d709f2f0bb9e6fde213f9fcaa5b2ecdab86d
+/dashboard	indexable	200	es	https://www.luiguiherrera.com/dashboard	https://www.luiguiherrera.com/en/dashboard	—	—	—
+/dashboard/preview-entorno-financiero	interna o desarrollo	200	es	—	—	noindex, nofollow	—	—
+/dashboard/preview-flujos-eth	desarrollo (404 con build de producción)	404	—	—	—	—	—	—
+/dashboard/preview-precio-participacion	interna o desarrollo	200	es	—	—	noindex, nofollow	—	—
+/dashboard/preview-riesgo	interna o desarrollo	200	es	—	—	noindex, nofollow	—	—
+/deudas	indexable	200	es	https://www.luiguiherrera.com/deudas	https://www.luiguiherrera.com/en/debt	—	—	—
+/diagnostico	indexable	200	es	https://www.luiguiherrera.com/diagnostico	https://www.luiguiherrera.com/en/diagnostic	—	—	—
+/empezar	indexable	200	es	https://www.luiguiherrera.com/empezar	https://www.luiguiherrera.com/en/start	—	—	—
+/en	indexable	200	en	https://www.luiguiherrera.com/en	https://www.luiguiherrera.com	—	—	—
+/en/[...not-found]	interna o desarrollo	sin petición	—	—	—	—	—	—
+/en/about	indexable	200	en	https://www.luiguiherrera.com/en/about	https://www.luiguiherrera.com/sobre-mi	—	—	—
+/en/budget	indexable	200	en	https://www.luiguiherrera.com/en/budget	https://www.luiguiherrera.com/presupuesto	—	—	—
+/en/dashboard	indexable	200	en	https://www.luiguiherrera.com/en/dashboard	https://www.luiguiherrera.com/dashboard	—	—	—
+/en/dashboard/financial-environment-preview	interna o desarrollo	200	en	—	—	noindex, nofollow	—	—
+/en/dashboard/price-participation-preview	interna o desarrollo	200	en	—	—	noindex, nofollow	—	—
+/en/dashboard/risk-preview	interna o desarrollo	200	en	—	—	noindex, nofollow	—	—
+/en/debt	indexable	200	en	https://www.luiguiherrera.com/en/debt	https://www.luiguiherrera.com/deudas	—	—	—
+/en/diagnostic	indexable	200	en	https://www.luiguiherrera.com/en/diagnostic	https://www.luiguiherrera.com/diagnostico	—	—	—
+/en/financial-decision-simulator	indexable	200	en	https://www.luiguiherrera.com/en/financial-decision-simulator	https://www.luiguiherrera.com/simuladordedecisiones	—	—	—
+/en/investor	indexable	200	en	https://www.luiguiherrera.com/en/investor	https://www.luiguiherrera.com/inversionista	—	—	—
+/en/legal	indexable	200	en	https://www.luiguiherrera.com/en/legal	https://www.luiguiherrera.com/legal	—	—	—
+/en/market	redirección	308	—	/en/dashboard	—	—	—	—
+/en/methodology	indexable	200	en	https://www.luiguiherrera.com/en/methodology	https://www.luiguiherrera.com/metodologia	—	—	—
+/en/portfolio-fragility	indexable	200	en	https://www.luiguiherrera.com/en/portfolio-fragility	https://www.luiguiherrera.com/fragilidad-de-portafolio	—	—	—
+/en/protect-your-money	indexable	200	en	https://www.luiguiherrera.com/en/protect-your-money	https://www.luiguiherrera.com/protege-tu-dinero	—	—	—
+/en/protection	redirección	308	—	/en/financial-decision-simulator	—	—	—	—
+/en/quant-lab	redirección	308	—	/en/research/td3	—	—	—	—
+/en/quantitative-analysis	indexable	200	en	https://www.luiguiherrera.com/en/quantitative-analysis	https://www.luiguiherrera.com/analisiscuantitativo	—	—	—
+/en/reports	indexable	200	en	https://www.luiguiherrera.com/en/reports	https://www.luiguiherrera.com/analisisyperpectivas	—	—	—
+/en/reports/[slug]	interna o desarrollo	sin petición	—	—	—	—	—	—
+/en/reports/first-august-2026	indexable	200	en	https://www.luiguiherrera.com/en/reports/first-august-2026	https://www.luiguiherrera.com/informes/primer-informe-agosto-2026	—	—	—
+/en/reports/first-july-2026	indexable	200	en	https://www.luiguiherrera.com/en/reports/first-july-2026	https://www.luiguiherrera.com/informes/primer-informe-julio-2026	—	—	—
+/en/reports/first-november-2026	indexable	200	en	https://www.luiguiherrera.com/en/reports/first-november-2026	https://www.luiguiherrera.com/informes/primer-informe-noviembre-2026	—	—	—
+/en/reports/first-october-2026	indexable	200	en	https://www.luiguiherrera.com/en/reports/first-october-2026	https://www.luiguiherrera.com/informes/primer-informe-octubre-2026	—	—	—
+/en/reports/first-september-2026	indexable	200	en	https://www.luiguiherrera.com/en/reports/first-september-2026	https://www.luiguiherrera.com/informes/primer-informe-septiembre-2026	—	—	—
+/en/reports/second-august-2026	indexable	200	en	https://www.luiguiherrera.com/en/reports/second-august-2026	https://www.luiguiherrera.com/informes/segundo-informe-agosto-2026	—	—	—
+/en/reports/second-july-2026	indexable	200	en	https://www.luiguiherrera.com/en/reports/second-july-2026	https://www.luiguiherrera.com/informes/segundo-informe-julio-2026	—	—	—
+/en/reports/second-october-2026	indexable	200	en	https://www.luiguiherrera.com/en/reports/second-october-2026	https://www.luiguiherrera.com/informes/segundo-informe-octubre-2026	—	—	—
+/en/reports/second-september-2026	indexable	200	en	https://www.luiguiherrera.com/en/reports/second-september-2026	https://www.luiguiherrera.com/informes/segundo-informe-septiembre-2026	—	—	—
+/en/research	indexable	200	en	https://www.luiguiherrera.com/en/research	https://www.luiguiherrera.com/investigacion	—	—	—
+/en/research/td3	indexable	200	en	https://www.luiguiherrera.com/en/research/td3	https://www.luiguiherrera.com/investigacion/td3	—	—	—
+/en/research/the-ghost-of-an-anomaly	indexable	200	en	https://www.luiguiherrera.com/en/research/the-ghost-of-an-anomaly	https://www.luiguiherrera.com/investigacion/el-fantasma-de-una-anomalia	—	—	—
+/en/research/the-ghost-of-an-anomaly/opengraph-image	pública no indexable	200	—	—	—	—	—	—
+/en/resources	indexable	200	en	https://www.luiguiherrera.com/en/resources	https://www.luiguiherrera.com/recursos	—	—	—
+/en/start	indexable	200	en	https://www.luiguiherrera.com/en/start	https://www.luiguiherrera.com/empezar	—	—	—
+/en/statistical-levels	redirección	308	—	/en/quantitative-analysis	—	—	—	—
+/en/trends	indexable	200	en	https://www.luiguiherrera.com/en/trends	https://www.luiguiherrera.com/tendencias	—	—	—
+/en/trends/[slug]	interna o desarrollo	sin petición	—	—	—	—	—	—
+/en/trends/artificial-intelligence	indexable	200	en	https://www.luiguiherrera.com/en/trends/artificial-intelligence	https://www.luiguiherrera.com/tendencias/inteligencia-artificial	—	—	—
+/en/trends/automation	indexable	200	en	https://www.luiguiherrera.com/en/trends/automation	https://www.luiguiherrera.com/tendencias/automatizacion	—	—	—
+/en/trends/bitcoin-and-crypto-infrastructure	redirección	308	—	/en/trends/blockchain	—	—	—	—
+/en/trends/blockchain	indexable	200	en	https://www.luiguiherrera.com/en/trends/blockchain	https://www.luiguiherrera.com/tendencias/blockchain	—	—	—
+/en/trends/cities-and-infrastructure	indexable	200	en	https://www.luiguiherrera.com/en/trends/cities-and-infrastructure	https://www.luiguiherrera.com/tendencias/ciudades-e-infraestructura	—	—	—
+/en/trends/critical-materials	indexable	200	en	https://www.luiguiherrera.com/en/trends/critical-materials	https://www.luiguiherrera.com/tendencias/materiales-criticos	—	—	—
+/en/trends/cybersecurity	indexable	200	en	https://www.luiguiherrera.com/en/trends/cybersecurity	https://www.luiguiherrera.com/tendencias/ciberseguridad	—	—	—
+/en/trends/defense-and-security	indexable	200	en	https://www.luiguiherrera.com/en/trends/defense-and-security	https://www.luiguiherrera.com/tendencias/defensa-y-seguridad	—	—	—
+/en/trends/education-and-work	indexable	200	en	https://www.luiguiherrera.com/en/trends/education-and-work	https://www.luiguiherrera.com/tendencias/educacion-y-trabajo-del-futuro	—	—	—
+/en/trends/energy-and-infrastructure	indexable	200	en	https://www.luiguiherrera.com/en/trends/energy-and-infrastructure	https://www.luiguiherrera.com/tendencias/energia-e-infraestructura	—	—	—
+/en/trends/financial-digitization	indexable	200	en	https://www.luiguiherrera.com/en/trends/financial-digitization	https://www.luiguiherrera.com/tendencias/digitalizacion-financiera	—	—	—
+/en/trends/future-consumption	indexable	200	en	https://www.luiguiherrera.com/en/trends/future-consumption	https://www.luiguiherrera.com/tendencias/consumo-del-futuro	—	—	—
+/en/trends/health-and-longevity	indexable	200	en	https://www.luiguiherrera.com/en/trends/health-and-longevity	https://www.luiguiherrera.com/tendencias/salud-y-longevidad	—	—	—
+/en/trends/methodology	indexable	200	en	https://www.luiguiherrera.com/en/trends/methodology	https://www.luiguiherrera.com/tendencias/metodologia	—	—	—
+/en/trends/precious-metals	indexable	200	en	https://www.luiguiherrera.com/en/trends/precious-metals	https://www.luiguiherrera.com/tendencias/metales-preciosos	—	—	—
+/en/trends/quantum-computing	indexable	200	en	https://www.luiguiherrera.com/en/trends/quantum-computing	https://www.luiguiherrera.com/tendencias/computacion-cuantica	—	—	—
+/en/trends/robotics	indexable	200	en	https://www.luiguiherrera.com/en/trends/robotics	https://www.luiguiherrera.com/tendencias/robotica	—	—	—
+/en/trends/space	indexable	200	en	https://www.luiguiherrera.com/en/trends/space	https://www.luiguiherrera.com/tendencias/espacio	—	—	—
+/en/trends/water-and-food	indexable	200	en	https://www.luiguiherrera.com/en/trends/water-and-food	https://www.luiguiherrera.com/tendencias/agua-y-alimentos	—	—	—
+/en/weekly-report	indexable	200	en	https://www.luiguiherrera.com/en/weekly-report	https://www.luiguiherrera.com/informes/segundo-informe-noviembre-2026	—	—	—
+/fonts/OFL-Playfair-Display.txt	descarga	200	—	—	—	—	4448	0bb2b43ffd21233963b5d0c0eb6f1abffa776ec53c56131b5818708f2730ffd6
+/fonts/playfair-display-500.ttf	recurso público	200	—	—	—	—	123608	b60ffb0ee2b4e09d71d67ff3ea16d6a23cf2e0cf637c5f4e36fff2e3b1465252
+/fragilidad-de-portafolio	indexable	200	es	https://www.luiguiherrera.com/fragilidad-de-portafolio	https://www.luiguiherrera.com/en/portfolio-fragility	—	—	—
+/images/about/many-faces.webp	recurso público	200	—	—	—	—	93470	6db695d9a8d40b48814d7db95d2bc6dcb94e22242face3c068ef511bf188c44d
+/images/budget/panorama.webp	recurso público	200	—	—	—	—	60756	cad397aeffd15ca319f65c83dd1a7b970099f74147cf14181415cac419c874f0
+/images/debt/panorama.webp	recurso público	200	—	—	—	—	54296	713d943ccc59ab080385c283a42a9ae0d956d8e0b9410b19046324ab4e6ef114
+/images/diagnostic/panorama.webp	recurso público	200	—	—	—	—	73548	8b61bc90ce759456c84f2624cce845db7e92af00533095b2256e429443f4da0c
+/images/hero-abstract-architecture.png	recurso público	200	—	—	—	—	1543640	877affe3562f8d3bc788ed2370b527a3d3ca113b17c5a88cd64a444bc629373e
+/images/hero-family-sculptural-ascent.png	recurso público	200	—	—	—	—	1751843	f9005be1b9eb28e2fe347a98a52f72dfbac1739975bebbccb7e7b7740a7d0718
+/images/investor-observatory.webp	recurso público	200	—	—	—	—	118152	305b518a3e84104eaeebca9a14144911c48a25067580ab45c6d43edd1d284e28
+/images/investor/monaco-hero.webp	recurso público	200	—	—	—	—	268332	d8de14facafd106c3047488bbf052ab8248511cb3e24652cdaf2c6352695dd51
+/images/methodology/methodology-study.webp	recurso público	200	—	—	—	—	110664	a1ccace57ca33748a30483e71accb6ba8a437be7e6fffb0ed24b882588086544
+/images/personal-finance-staircase-hero.webp	recurso público	200	—	—	—	—	271412	f121ce6a86b7fda20cbb6dbe3d17723adcc0f828dbc0459d2ad9025d6c23e3a4
+/images/personal-finance/patrimony-hero.webp	recurso público	200	—	—	—	—	162038	dddd2b2003e80b097ef0503af0bb7ac3461cd7095628091dbf9d7e35bbb6b31b
+/images/pfl/lab-hero-mobile.avif	recurso público	200	—	—	—	—	15647	06499eda5b1647bb779790c222af5ea5ad82113c17421e5f4a4763c2e49881d5
+/images/pfl/lab-hero.webp	recurso público	200	—	—	—	—	86128	c21e725cf14b9d26e276f629b413898db246ce22e68868fb26a4a0348a8d1ac1
+/images/protection/decision-panorama.webp	recurso público	200	—	—	—	—	55652	3cb2cf9b66f3debce9d5dc9d3af95759c64dbdac331c6a153277d92215ba9952
+/images/protection/due-diligence-hero.webp	recurso público	200	—	—	—	—	75498	9ed5621bd0ca8bac676fd89fb3f2af5fd28bdc94a1fbd13cbc1e3be62b3dd065
+/images/report-november-2026-map-compass.webp	recurso público	200	—	—	—	—	354260	7f2f59511156e8edbea4dea80cc6b62fca963d10fa0d184ba5d998e2784300f5
+/images/reports/segundo-informe-julio-2026/01-momentum-caida.png	recurso público	200	—	—	—	—	171701	5933540101cf06f1dceecbb1df7121723282a6343337e1717971da8c4e4ebeb6
+/images/reports/segundo-informe-julio-2026/02-volatilidad-gs.png	recurso público	200	—	—	—	—	266960	2a5b77de71f9ae1be1d3ecda0e8ebc0f7ec2338a89b32d95b4108bb238d3c8e4
+/images/reports/segundo-informe-julio-2026/03-concentracion-crecimiento-eps-sp500.png	recurso público	200	—	—	—	—	162847	abcc9987f1480672e253601503a37af67d5d263934d65728d1c3388d379478e1
+/images/reports/segundo-informe-julio-2026/04-amplitud-sp500-medias-20-50-200.png	recurso público	200	—	—	—	—	108094	78f9086e5c3d2ddf5b02a41f134a35724843954b37b232dc623baaa84b96587c
+/images/reports/segundo-informe-julio-2026/06-oro-bajo-media-200-dias.png	recurso público	200	—	—	—	—	380733	95d097dc73375345aaa0593d7fe4681d283100f87777c571fed1ddf261ca9071
+/images/reports/segundo-informe-julio-2026/07-posicionamiento-especulativo-dolar.png	recurso público	200	—	—	—	—	34211	5533196056ab8545db28c8ad74edb6acc5c1c2530c2ace63c55a1eb89fd4f9ec
+/images/reports/segundo-informe-julio-2026/08-softbank-vs-toyota-japon.png	recurso público	200	—	—	—	—	158732	13ddb9e9222c013f7af4ea02c3911a1b39c107ceddf21f5a3089586fc96d3d71
+/images/reports/segundo-informe-julio-2026/09-convergencia-rendimientos-10-anos.png	recurso público	200	—	—	—	—	125617	36405c11cee6100ce2a40f10a620c3e582f9e0d205bf01e66193e53e1c57d70d
+/images/research/quantitative-hero.webp	recurso público	200	—	—	—	—	179534	c2576940ccc11d3f90da555389e68f2f635dfadb95665b568810736772499b60
+/images/resources/computational-engineering-hero.webp	recurso público	200	—	—	—	—	185900	8fefe5b06e8e84c6caee50f698229cd6d7b6e540b81338a890e363cfed15ef97
+/images/resources/jpm-collar-levels-spx.webp	recurso público	200	—	—	—	—	9096	7abb45d027c70e1b6e3dc73450056a183b1f497597be097931ed1510e2ddbc41
+/images/resources/monthly-statistical-levels.webp	recurso público	200	—	—	—	—	17560	9e8d481b3a54dafa02ffb5cd3c5aa4336ef457aa94bdcbe0e582602234fecf16
+/images/statistical-levels/mountain-landscape.webp	recurso público	200	—	—	—	—	194920	7abba01d3514df6b50d8bdded70af26ae91f47ccf331d3f56c1608fa21f334d9
+/images/trends/ai.jpg	recurso público	200	—	—	—	—	25208	0924d7323bb1dc1276413f18d46548773fe76153a7f1f2272e1ced5804dfd2f8
+/images/trends/automation.jpg	recurso público	200	—	—	—	—	39767	54992d7bf8f03cc4360a14f1cd32a7f6ab7a31b0f01a0cb51b443c8f098fa97a
+/images/trends/cities.jpg	recurso público	200	—	—	—	—	54026	08a0c096d71cd6b9a1cbfd884d965531c863140c02cb202ab0a51b8cd83c5ed7
+/images/trends/consumption.jpg	recurso público	200	—	—	—	—	44775	d411eeb58bac7b19d87b3506af56a6eddc723f2ba4bf7631ac9af434eae0f3dc
+/images/trends/crypto.jpg	recurso público	200	—	—	—	—	42938	cea9e5ad3e030560d5e2b12b9b0d7f951aec4ac1c417c2aafc95937d3e3ada57
+/images/trends/cybersecurity.jpg	recurso público	200	—	—	—	—	47100	5c9624307d2403ac9b69130317a1682830e1166c318bc96ef77aa48ab3070191
+/images/trends/defense.jpg	recurso público	200	—	—	—	—	28431	c73d964f47e924eea9359aaee7ae7ce3e53a8bbd673213bb3126bd8498798af2
+/images/trends/education.jpg	recurso público	200	—	—	—	—	29672	da3e48afe6848db51c9b1891ec210ba4e5647c8aeab26d33d23a4a48ca2d5160
+/images/trends/energy.jpg	recurso público	200	—	—	—	—	37218	b51230460157a3fbc9a86fa9caa46cae2c4b7b86bfe1f082a3340f9a5cb1b7aa
+/images/trends/fintech.jpg	recurso público	200	—	—	—	—	39645	e089b91b8d7276df1b58fc5a1bf87ab6a96ce7cf5025a290d8a38bc37549d956
+/images/trends/food.jpg	recurso público	200	—	—	—	—	43931	2490a239b1fa4d724bf740814c411e62543edabb78c1f96d2c8e58e7a2fe82f5
+/images/trends/hero.jpg	recurso público	200	—	—	—	—	546335	edb21125f53e65f4b5866a92f9ed64190fac8438cd635594d3481b907024fccc
+/images/trends/longevity.jpg	recurso público	200	—	—	—	—	28807	7f310bc03308d5127f2ece7f093ddd3c2d8f6696c696c433679b4be67594bc3e
+/images/trends/materials.jpg	recurso público	200	—	—	—	—	59702	9b3ec79005b78e12a43b5a74021412c05a4e713ab5124fd4b71bd783d0d4e13b
+/images/trends/precious-metals.webp	recurso público	200	—	—	—	—	31884	60e93c30a0fff5df7f99d8caf4821751647f78939c435252975cd6fe8f22879f
+/images/trends/quantum.webp	recurso público	200	—	—	—	—	33418	b6812606bbafeb6873a17bbf0d160961cd2ab879fc673f210daacc956b7931fc
+/images/trends/research-assets.json	recurso público	200	—	—	—	—	533	839b8fecd71d99c5d6593faaf17816f8ca923b17d7f94b5b6bd1558ac96f0157
+/images/trends/research-hero.webp	recurso público	200	—	—	—	—	93544	ea3eb8b0cd64837985a0f9d73c286ce19ff10c23a67fd15dba225bc00f38206c
+/images/trends/robotics.jpg	recurso público	200	—	—	—	—	42371	a15f3a948235de2ca36424a2030d1c2471b585b7fd84cce8d7ee4d9b4625d94a
+/images/trends/sources.json	recurso público	200	—	—	—	—	26479	ea96b75e9ea7d4721ba5de9a72a183fd98a76cabc1a581ee29e5d17bc29844e3
+/images/trends/space.jpg	recurso público	200	—	—	—	—	40887	8d2aa2314e8e4c2d89ba89b9e7a0efc6f3245bab756e570cbcc845df646dcf0c
+/informe-julio	redirección	308	—	/informes/primer-informe-julio-2026	—	—	—	—
+/informe-semanal	redirección	308	—	/analisisyperpectivas	—	—	—	—
+/informes	redirección	308	—	/analisisyperpectivas	—	—	—	—
+/informes/[slug]	interna o desarrollo	sin petición	—	—	—	—	—	—
+/informes/primer-informe-agosto-2026	indexable	200	es	https://www.luiguiherrera.com/informes/primer-informe-agosto-2026	https://www.luiguiherrera.com/en/reports/first-august-2026	—	—	—
+/informes/primer-informe-julio-2026	indexable	200	es	https://www.luiguiherrera.com/informes/primer-informe-julio-2026	https://www.luiguiherrera.com/en/reports/first-july-2026	—	—	—
+/informes/primer-informe-noviembre-2026	indexable	200	es	https://www.luiguiherrera.com/informes/primer-informe-noviembre-2026	https://www.luiguiherrera.com/en/reports/first-november-2026	—	—	—
+/informes/primer-informe-octubre-2026	indexable	200	es	https://www.luiguiherrera.com/informes/primer-informe-octubre-2026	https://www.luiguiherrera.com/en/reports/first-october-2026	—	—	—
+/informes/primer-informe-septiembre-2026	indexable	200	es	https://www.luiguiherrera.com/informes/primer-informe-septiembre-2026	https://www.luiguiherrera.com/en/reports/first-september-2026	—	—	—
+/informes/segundo-informe-agosto-2026	indexable	200	es	https://www.luiguiherrera.com/informes/segundo-informe-agosto-2026	https://www.luiguiherrera.com/en/reports/second-august-2026	—	—	—
+/informes/segundo-informe-julio-2026	indexable	200	es	https://www.luiguiherrera.com/informes/segundo-informe-julio-2026	https://www.luiguiherrera.com/en/reports/second-july-2026	—	—	—
+/informes/segundo-informe-noviembre-2026	indexable	200	es	https://www.luiguiherrera.com/informes/segundo-informe-noviembre-2026	https://www.luiguiherrera.com/en/weekly-report	—	—	—
+/informes/segundo-informe-octubre-2026	indexable	200	es	https://www.luiguiherrera.com/informes/segundo-informe-octubre-2026	https://www.luiguiherrera.com/en/reports/second-october-2026	—	—	—
+/informes/segundo-informe-septiembre-2026	indexable	200	es	https://www.luiguiherrera.com/informes/segundo-informe-septiembre-2026	https://www.luiguiherrera.com/en/reports/second-september-2026	—	—	—
+/inversionista	indexable	200	es	https://www.luiguiherrera.com/inversionista	https://www.luiguiherrera.com/en/investor	—	—	—
+/investigacion	indexable	200	es	https://www.luiguiherrera.com/investigacion	https://www.luiguiherrera.com/en/research	—	—	—
+/investigacion/el-fantasma-de-una-anomalia	indexable	200	es	https://www.luiguiherrera.com/investigacion/el-fantasma-de-una-anomalia	https://www.luiguiherrera.com/en/research/the-ghost-of-an-anomaly	—	—	—
+/investigacion/el-fantasma-de-una-anomalia/opengraph-image-13cohh	pública no indexable	200	—	—	—	—	—	—
+/investigacion/td3	indexable	200	es	https://www.luiguiherrera.com/investigacion/td3	https://www.luiguiherrera.com/en/research/td3	—	—	—
+/legal	indexable	200	es	https://www.luiguiherrera.com/legal	https://www.luiguiherrera.com/en/legal	—	—	—
+/llms.txt	descarga	200	—	—	—	—	10494	5569ef5727c716eb1a80d273d06fe1fd282aeda00bbd361926d5c97b2d441c6a
+/mercado	redirección	308	—	/dashboard	—	—	—	—
+/methodology/segundo-informe-septiembre-2026-datos.html	descarga	200	—	—	—	—	5041	e13540a861191779461c17a11fb2856593f1e6698f30716a4e4a681804d6ae99
+/methodology/segundo-informe-septiembre-2026-regimen.html	descarga	200	—	—	—	—	5524	326d26f9bbddf746160996504994b300fb1a98b10c4416e3276fe81b71a64d08
+/methodology/segundo-informe-septiembre-2026-replay.json	recurso público	200	—	—	—	—	1388	3bc905b07ed04d5a0867e49b622d1f85a8da1bdd6f5331fc898bb97754d0f1b0
+/metodologia	indexable	200	es	https://www.luiguiherrera.com/metodologia	https://www.luiguiherrera.com/en/methodology	—	—	—
+/niveles-estadisticos	redirección	308	—	/analisiscuantitativo	—	—	—	—
+/pfl/IBKR-SYNTHETIC.csv	descarga	200	—	—	—	—	788	5ecc92c68f4b044f95adbb412e8c155aaa1e8b183654389d1ac2170c25334432
+/pfl/collect_history.py	descarga	200	—	—	—	—	2154	85c18e88c8e236077874c39e90c44abae98f18987b7c658eebd555103a5ddc4b
+/pfl/etfiq-tri-2026-11-30.json	recurso público	200	—	—	—	—	51867	7c03093730297ec4198fba7f707dd3a5b1fc87778ac58e96a821a7bddc81f171
+/pfl/ibkr-private-check.html	descarga	200	—	—	—	—	11677	852f5c9d28e6493252a9a774b09171a1196997436cd19b9bc1383a11023e86f6
+/presupuesto	indexable	200	es	https://www.luiguiherrera.com/presupuesto	https://www.luiguiherrera.com/en/budget	—	—	—
+/proteccion	redirección	308	—	/simuladordedecisiones	—	—	—	—
+/protege-tu-dinero	indexable	200	es	https://www.luiguiherrera.com/protege-tu-dinero	https://www.luiguiherrera.com/en/protect-your-money	—	—	—
+/quant-lab	redirección	308	—	/investigacion/td3	—	—	—	—
+/recursos	indexable	200	es	https://www.luiguiherrera.com/recursos	https://www.luiguiherrera.com/en/resources	—	—	—
+/reports/first-august-2026.en.md	descarga	200	—	—	—	—	46524	846f0db7a22f460cface6ec1bfb268d3e1fa496fc5af6713e1b7bc9555058987
+/reports/first-july-2026.en.md	descarga	200	—	—	—	—	16773	04784b4d0526f566a436a52628917dbd224956c3944a2a7c02edc20f36e5e055
+/reports/first-november-2026.en.md	descarga	200	—	—	—	—	45250	a68269aa91fef42cf2009529ef6a9ef31a173d406c8f29f0bc431af5383c2e50
+/reports/first-october-2026.en.md	descarga	200	—	—	—	—	33778	dfaf15352579088f5004a4a5a2464d6bbaf617ff52cbdb5e19b4bbda76ad4299
+/reports/first-september-2026.en.md	descarga	200	—	—	—	—	45890	8048e505f76a8ab1deddc9cba80481df56bd2c71542469e29fb347119fd0b1b0
+/reports/manifest.json	recurso público	200	—	—	—	—	14362	09eacd70773a70daab11914d3e5b4716ceb4d241d11d77d7d9b592d85f6028a0
+/reports/primer-informe-agosto-2026-calendar.ics	descarga	200	—	—	—	—	15025	ed1baaf8b53afadff4fafb66a7bd25be2ece90e79abfbdf883ed338bdcc88638
+/reports/primer-informe-agosto-2026.html	descarga	200	—	—	—	—	79455	620198a7530bd8c2a5984d313819fe43202c75ae7ac2dd4648a79edfe807d575
+/reports/primer-informe-agosto-2026.md	descarga	200	—	—	—	—	49316	0c466c8f068b368d44ccd9f8cccf64a1bf9bf2be1f882e81cec59f2a1e370e29
+/reports/primer-informe-agosto-2026.pdf	descarga	200	—	—	—	—	56119	d95e214bc8f4942697f313c0c86594809fff73d29e748fae6253bedaf22b61ac
+/reports/primer-informe-julio-2026-calendar.ics	descarga	200	—	—	—	—	2645	9058f4f61f339423bd077458bb18d8334ee384dd162d148abae448ec048dd798
+/reports/primer-informe-julio-2026.html	descarga	200	—	—	—	—	29363	751932790e2408ad5974ed817868bd23619ae41c6e1373dd7a23cd9ca379195e
+/reports/primer-informe-julio-2026.md	descarga	200	—	—	—	—	18037	c9fa1cd7379123b3cf8f79614e3dea5fa56840532d1d0c30007f62cb9a0c5bb1
+/reports/primer-informe-julio-2026.pdf	descarga	200	—	—	—	—	22798	de6c10ce5f4f924a63fdd18cc1617b8ae2b5e319098ceca88311a87af16dddc2
+/reports/primer-informe-noviembre-2026-calendar.ics	descarga	200	—	—	—	—	17641	81eb7d8a48382574cb78f756681533e6c404080b9423a3091bf1acf58addfeb1
+/reports/primer-informe-noviembre-2026.html	descarga	200	—	—	—	—	72951	edf33e873723ebf5a0fe4ad4240a58c6fcd5dac91c8d7417a9453aea1f8c3e13
+/reports/primer-informe-noviembre-2026.md	descarga	200	—	—	—	—	53879	0835932300f865756407e503d4a6f09b6eb013e8b3c2a7e7fd5fa82c84412e56
+/reports/primer-informe-noviembre-2026.pdf	descarga	200	—	—	—	—	66160	6e30ff636b048c59006de8c1d36e9b2f1f2d0487cd47205904d65a2304cdce95
+/reports/primer-informe-octubre-2026-calendar.ics	descarga	200	—	—	—	—	4531	22c4cefad777c15aa9dafa6bc6f1bc91fdfdc2b97afbe1838279f8ce74f0ca50
+/reports/primer-informe-octubre-2026.html	descarga	200	—	—	—	—	65839	dee6f805eefa04dd3819006bdbb5241d01ccd6bc188d3c441d94993c9ff7d974
+/reports/primer-informe-octubre-2026.md	descarga	200	—	—	—	—	35288	7cc23fd7b4d81843a901790e62182cf27c69f25feeefee80262b178cb035e579
+/reports/primer-informe-octubre-2026.pdf	descarga	200	—	—	—	—	65505	6a7742587bdbd506c774514417c79430f03d59b40eaac5eec96c556571e94da8
+/reports/primer-informe-septiembre-2026-calendar.ics	descarga	200	—	—	—	—	9147	f1833ee2993538948a9e18795ebbc50177fcb0cb26b88d032ad23b4198b53c32
+/reports/primer-informe-septiembre-2026.html	descarga	200	—	—	—	—	81069	4cb16b7cdfc2d73dfc2223618f8dccf5572913e9c43aa95a7a0652d95f437ca6
+/reports/primer-informe-septiembre-2026.md	descarga	200	—	—	—	—	49141	f6e2d8a3ac7efe7b0c9f7a7ad09daf8377d0a25cdbe43483def98d56ca7082d9
+/reports/primer-informe-septiembre-2026.pdf	descarga	200	—	—	—	—	68094	8b06507ce41819de9d6ab2bfc9b550b063afb5782c5238c29f61cd1854199dd5
+/reports/second-august-2026.en.md	descarga	200	—	—	—	—	42187	226f19fcb6021160cccd9eed0b801aa2654a51348da39e3b949d7e38deeba48b
+/reports/second-july-2026.en.md	descarga	200	—	—	—	—	33351	c7158d5becadf85412798bdf187defe195c81c1d1aa98f4ec2e2699a076e6a8f
+/reports/second-november-2026.en.ics	descarga	200	—	—	—	—	2100	653b17791ed90b18e94e6d22c1f3f8afb383c98982ffb1fc01171e1e143bb3f8
+/reports/second-november-2026.en.md	descarga	200	—	—	—	—	37987	c57e62b39532a0495d0e3e61edf6eed18848837aa610ad7ae7fe05b337b7b3fe
+/reports/second-october-2026.en.md	descarga	200	—	—	—	—	28918	81ac3d7e4e8cb473e823982a04f5298f57ad2e7f2fc60395e4c721b107543409
+/reports/second-september-2026.en.md	descarga	200	—	—	—	—	53463	fe8bb09166132a8d0ee6ea7d3972a67644bbd428f836632819b947db56536054
+/reports/segundo-informe-agosto-2026-calendar.ics	descarga	200	—	—	—	—	4462	eb5ead8cac703763d8c0461172cbfded7518691ccc77f9fe0b3f72e980dc77b3
+/reports/segundo-informe-agosto-2026.html	descarga	200	—	—	—	—	70790	383edb037d4e697e7083754ad5f01f3275cdd896ea105a0de578d567ccd23886
+/reports/segundo-informe-agosto-2026.md	descarga	200	—	—	—	—	46261	5a267530dcb66c963c6a383a50d3635a1e94ce6037853cd2dde608c05feb56a6
+/reports/segundo-informe-agosto-2026.pdf	descarga	200	—	—	—	—	54097	1f8a40e7f3aff392575ac09c7087642d22d3e4b2082581d031a7a7a90ec043ae
+/reports/segundo-informe-julio-2026.html	descarga	200	—	—	—	—	51135	4335b6a4c338be7fa00b13ebb279ae27c5e4139aba5ba13ac816a12cb1c81140
+/reports/segundo-informe-julio-2026.md	descarga	200	—	—	—	—	35553	2a756eef362b74d1a78749ef318206f9794580a71e51d13e303c40f3f0be1403
+/reports/segundo-informe-julio-2026.pdf	descarga	200	—	—	—	—	1442969	ca106189e0684ec8a355fcf61e5f6502b83215d3422354e084baa3d359cc6ec2
+/reports/segundo-informe-noviembre-2026-calendar.ics	descarga	200	—	—	—	—	3326	74069bc4b7777b0bdfb902b3b970f59f43d9b48e9d014a016565f3afdea734f8
+/reports/segundo-informe-noviembre-2026-weekly-levels.json	recurso público	200	—	—	—	—	4511	72b401d97be135d1cfe57e9a00dc0d9e55a28282bed61c63ef89b53335370d50
+/reports/segundo-informe-noviembre-2026.html	descarga	200	—	—	—	—	46008	6040586ee4e77edefdc150c1ee2cfce203645df12a57c631a7b629046fb4ac7d
+/reports/segundo-informe-noviembre-2026.md	descarga	200	—	—	—	—	40617	273d6176e06bd5a1c83ba7a85737499c81e7a495b11d788b5f3150fe776d8e85
+/reports/segundo-informe-noviembre-2026.pdf	descarga	200	—	—	—	—	1482039	4ca37ec011e93cdc4672ce2f7e8f88038dc9dff9d9c66b9bc5132ca324b060ca
+/reports/segundo-informe-octubre-2026-calendar.ics	descarga	200	—	—	—	—	2446	c245308633f3f6d924f94622628f630ab507b8b6682531002f6e82ce3543ba1a
+/reports/segundo-informe-octubre-2026.html	descarga	200	—	—	—	—	42916	1df157f979857989eb4eb060f0d5c514064f0426bace27326e5ee6d4d2b44ece
+/reports/segundo-informe-octubre-2026.md	descarga	200	—	—	—	—	32288	aacbdd513e6da2132e95860c07b2c8b99eb70415364ccc535a1aec8a31f99c21
+/reports/segundo-informe-octubre-2026.pdf	descarga	200	—	—	—	—	43972	daa91bce5e505300e3b54635617ca62a0ba03ac1c05207eaa52d33253ebe5771
+/reports/segundo-informe-septiembre-2026-calendar.ics	descarga	200	—	—	—	—	2353	131d121f758c04dce31e20bb470f84a1bb9aea81abdf68813e6b2205843f29a2
+/reports/segundo-informe-septiembre-2026.html	descarga	200	—	—	—	—	93464	d5a9ecce3a12985de4495298a142876882834ac02ac08209ea7ac4aca94db7dd
+/reports/segundo-informe-septiembre-2026.md	descarga	200	—	—	—	—	56012	414e73cc3eb43b0788d8c5cdf901acb24eba106cad7ac9e1fa38377cfae6e5c1
+/reports/segundo-informe-septiembre-2026.pdf	descarga	200	—	—	—	—	117376	3b642597734d934b2f0e9d86ca23533302e4de63052b7d1e6adf5dd92818df6f
+/research/tom-decay/data/french-matched/break_tests.csv	descarga	200	—	—	—	—	996	79b9ee13cd4755282fd94fe8bbbe4add3dacfafa08198ef3c0c92b2194312a20
+/research/tom-decay/data/french-matched/calendar_concentration.csv	descarga	200	—	—	—	—	554	818829c8b8503d17908233200b4dd1279421b3d1e78bcf769cd296bf906cd034
+/research/tom-decay/data/french-matched/calendar_pairwise_tests.csv	descarga	200	—	—	—	—	572	59ed20895e1ee64bf2196aa5244a7854b10f214bec627145759c9382be29462b
+/research/tom-decay/data/french-matched/event_months.csv	descarga	200	—	—	—	—	136642	c83792ef4bea5ff2eaa0c4510fcba1932decbff4ba64eeade786c6005e929093
+/research/tom-decay/data/french-matched/exploratory_breakpoint_grid.csv	descarga	200	—	—	—	—	8588	f8550bdeea49e132961906e79e341d6c45045a3b6d2923669bb2452ab4e2008f
+/research/tom-decay/data/french-matched/manifest.json	recurso público	200	—	—	—	—	4275	ae469a1a699485e2575727cedfc9df56dc7be8cbfb56f6bd92bd44d546e906fa
+/research/tom-decay/data/french-matched/pressure_reversal_by_settlement.csv	descarga	200	—	—	—	—	490	2ce88a2fa8b130994d73155097378063f5bc29e21bb741715296989fb96cce52
+/research/tom-decay/data/french-matched/publication_adjacent_tests.csv	descarga	200	—	—	—	—	866	39fd58091908603d323f5eb26c131471a5102634aaa24b8107417c3e347d5ded
+/research/tom-decay/data/french-matched/publication_regime_summary.csv	descarga	200	—	—	—	—	1196	82d7d006f3abc2ce4e0c41b8f3271c74e7a86a34dbc93fbc7db0b8e4b4ae6d9f
+/research/tom-decay/data/french-matched/relative_day_map.csv	descarga	200	—	—	—	—	18751	5d27ad4bbcd0a7298703dcc3b7e103076567353847c68c42607d8eccba04f898
+/research/tom-decay/data/french-matched/research_report.json	recurso público	200	—	—	—	—	2965	a479f3240be4f04e9e373f95909b7a6832ac85579631d2faa246bdfdf8f11e04
+/research/tom-decay/data/french-matched/rolling_premium.csv	descarga	200	—	—	—	—	11075	f5e8ba47114997911fbd353e81fc0c4fa007f7ca42d54b23cfaf4cc9a97463e3
+/research/tom-decay/data/french-matched/settlement_adjacent_tests.csv	descarga	200	—	—	—	—	622	34f96cd9077e1f72ba1965a283de74cc9555233a3db81284f5bb1a1095dbf6b8
+/research/tom-decay/data/french-matched/settlement_regime_summary.csv	descarga	200	—	—	—	—	952	60307172afa186922a6940c84db99b76b5048765efc45bc0dd5241925a9a8ea4
+/research/tom-decay/data/french-matched/settlement_timing_summary.csv	descarga	200	—	—	—	—	336	b4f57c686e97b431033d5fe8293c6f0ea4c0bc952ce85a8960a3a40714512e80
+/research/tom-decay/data/yahoo/break_tests.csv	descarga	200	—	—	—	—	996	83219b6a39f7d1b6b467c1bd926a0a4ef6e7d21662a672fc6c28d209a215a379
+/research/tom-decay/data/yahoo/calendar_concentration.csv	descarga	200	—	—	—	—	553	3d3cc213a799e958638a82ca15a25aba9db1fe94739645b09ccca1eb23bb9afb
+/research/tom-decay/data/yahoo/calendar_pairwise_tests.csv	descarga	200	—	—	—	—	571	349748075b44613714be9e9f310059719bb289498949c5b20fe5b41c7f4f8c07
+/research/tom-decay/data/yahoo/event_months.csv	descarga	200	—	—	—	—	136989	0ab5c667a06c101322c8d5f098f461049e716e616ac0fcee265acb3b2932029e
+/research/tom-decay/data/yahoo/exploratory_breakpoint_grid.csv	descarga	200	—	—	—	—	8591	d6c36d0a8968fac1d354b2d42a08d090f8d75dce3737125a326725ad4db723da
+/research/tom-decay/data/yahoo/manifest.json	recurso público	200	—	—	—	—	4262	bf832bc697b771dbf37b27c53930edac889e2a512742b11efe77073a2c87a65a
+/research/tom-decay/data/yahoo/pressure_reversal_by_settlement.csv	descarga	200	—	—	—	—	486	3460e0b874e25e0aad70b54185ba2cda9303510f36263c461c60f06878d4b022
+/research/tom-decay/data/yahoo/publication_adjacent_tests.csv	descarga	200	—	—	—	—	872	900216302cd6b32ca4e7c34fe2b589234453b28b3f1156c20eb5e59f015c7d06
+/research/tom-decay/data/yahoo/publication_regime_summary.csv	descarga	200	—	—	—	—	1199	04772cd362015a5a45f9e91357f2bef6a63a2f8a70e94d795f61d7fa63d0c9fa
+/research/tom-decay/data/yahoo/relative_day_map.csv	descarga	200	—	—	—	—	21766	63d18e5b88131be35bb6f93c22e808cf682f26f40b7b03741c97ab7aa5dff337
+/research/tom-decay/data/yahoo/research_report.json	recurso público	200	—	—	—	—	2953	377d4bdea17a99eb36fd985241933aa2aff9f2c8295e6e2519bf4e74a074ed3f
+/research/tom-decay/data/yahoo/rolling_premium.csv	descarga	200	—	—	—	—	11062	fdfe3050ccdd2baff760aa49e3e5d2515467ae2825030f5defef07651b108cd9
+/research/tom-decay/data/yahoo/settlement_adjacent_tests.csv	descarga	200	—	—	—	—	624	af785a4bc095d555ae7c5a7ac95bc86d011c9ef266679b0c8451e17ee906b781
+/research/tom-decay/data/yahoo/settlement_regime_summary.csv	descarga	200	—	—	—	—	948	b942ec5874fb8842a49139a9d59e3f7001264200ba575e24524f0d3cf53bf741
+/research/tom-decay/data/yahoo/settlement_timing_summary.csv	descarga	200	—	—	—	—	347	a123f2eca5c774a733cb7b48bb0cbc88b07ee582fc2271184da56a3576c5902d
+/research/tom-decay/downloads/PACKAGE_SHA256.json	recurso público	200	—	—	—	—	2790	cf56f0aff6d880936b8258954c6bce621ecaec563ba953992dda18038e7a5f0e
+/research/tom-decay/downloads/newey_independiente.do	descarga	200	—	—	—	—	1500	1ade477a4e4b3a16f6b060daf1cb5b42ada90db575d81824d1a7173782576f7e
+/research/tom-decay/downloads/qtomdecay-0.4.0.zip	descarga	200	—	—	—	—	231446	67032752e6707d0ec9e7bdc071b54284012ad11f34c5ffe0e7ddd4a47cc779cd
+/research/tom-decay/downloads/qtomdecay_core.py	descarga	200	—	—	—	—	36501	d41a70dc32037c6da8222bf744deb1e6e5c8d2c303c72391854e6f17c0f99566
+/research/tom-decay/downloads/qtomdecay_v0_3_1_statanow185.zip	descarga	200	—	—	—	—	16283	95392006fb854083619577911ed0d9810e6f70ecbfd872ee2fec4c8e6ebd0f3f
+/research/tom-decay/downloads/reproduce_tom_decay.do	descarga	200	—	—	—	—	1352	9cd05d96da6cb52d0a971a0bc5475eb432a15840bd9b7d535313d48079347ea0
+/research/tom-decay/downloads/resultados-0.4.0.zip	descarga	200	—	—	—	—	134781	e30fd4c9b542f5891046aef4a863fe4d4f1ffca1820ab98197aa2a085d68d52b
+/research/tom-decay/downloads/tablas_anteriores.csv	descarga	200	—	—	—	—	4323	1892a1191f2257ce5fc16f1f8ebe6094e03453092a35f808f1b3f2f5fa14d677
+/research/tom-decay/edition-040/article.css	recurso público	200	—	—	—	—	19381	304d5bf5256ebe9ef5ac1c9c86092d3b4d7a541134bb92102d75ea6b82ff9b0a
+/research/tom-decay/edition-040/card-en.png	recurso público	200	—	—	—	—	116059	c2b916ffd7967ed597f0d57fc6ade07f2a8192aa13afdc94e9af8c306180777d
+/research/tom-decay/edition-040/card-es.png	recurso público	200	—	—	—	—	118709	bba2baff202b6ad305a7d2f6162175bcc86ae3cdfb8feef98e2241e12bcc5139
+/research/tom-decay/edition-040/surface-en-desktop.svg	recurso público	200	—	—	—	—	83833	a32ee85c0050c21cb9158a53aa0bf65519913aeddf64791e497df5b65e8f4287
+/research/tom-decay/edition-040/surface-en-mobile.svg	recurso público	200	—	—	—	—	84336	09380507a10d6d9f154123b49a052f9a8ccd9dd9ce0c4b3d695b73c4f9b735cf
+/research/tom-decay/edition-040/surface-es-desktop.svg	recurso público	200	—	—	—	—	83838	913d86d19486cc864a774f262ccedb97de96572ed957d547c4a56be4440390c2
+/research/tom-decay/edition-040/surface-es-mobile.svg	recurso público	200	—	—	—	—	84341	656149a477a1c331f169db3f9616ad5b817fb090326fd6dbe0f4165113c87f6b
+/robots.txt	pública no indexable	200	—	—	—	—	—	—
+/simuladordedecisiones	indexable	200	es	https://www.luiguiherrera.com/simuladordedecisiones	https://www.luiguiherrera.com/en/financial-decision-simulator	—	—	—
+/sitemap.xml	pública no indexable	200	—	—	—	—	—	—
+/sobre-mi	indexable	200	es	https://www.luiguiherrera.com/sobre-mi	https://www.luiguiherrera.com/en/about	—	—	—
+/tendencias	indexable	200	es	https://www.luiguiherrera.com/tendencias	https://www.luiguiherrera.com/en/trends	—	—	—
+/tendencias/[slug]	interna o desarrollo	sin petición	—	—	—	—	—	—
+/tendencias/agua-y-alimentos	indexable	200	es	https://www.luiguiherrera.com/tendencias/agua-y-alimentos	https://www.luiguiherrera.com/en/trends/water-and-food	—	—	—
+/tendencias/automatizacion	indexable	200	es	https://www.luiguiherrera.com/tendencias/automatizacion	https://www.luiguiherrera.com/en/trends/automation	—	—	—
+/tendencias/bitcoin-y-criptoinfraestructura	redirección	308	—	/tendencias/blockchain	—	—	—	—
+/tendencias/blockchain	indexable	200	es	https://www.luiguiherrera.com/tendencias/blockchain	https://www.luiguiherrera.com/en/trends/blockchain	—	—	—
+/tendencias/ciberseguridad	indexable	200	es	https://www.luiguiherrera.com/tendencias/ciberseguridad	https://www.luiguiherrera.com/en/trends/cybersecurity	—	—	—
+/tendencias/ciudades-e-infraestructura	indexable	200	es	https://www.luiguiherrera.com/tendencias/ciudades-e-infraestructura	https://www.luiguiherrera.com/en/trends/cities-and-infrastructure	—	—	—
+/tendencias/computacion-cuantica	indexable	200	es	https://www.luiguiherrera.com/tendencias/computacion-cuantica	https://www.luiguiherrera.com/en/trends/quantum-computing	—	—	—
+/tendencias/consumo-del-futuro	indexable	200	es	https://www.luiguiherrera.com/tendencias/consumo-del-futuro	https://www.luiguiherrera.com/en/trends/future-consumption	—	—	—
+/tendencias/defensa-y-seguridad	indexable	200	es	https://www.luiguiherrera.com/tendencias/defensa-y-seguridad	https://www.luiguiherrera.com/en/trends/defense-and-security	—	—	—
+/tendencias/digitalizacion-financiera	indexable	200	es	https://www.luiguiherrera.com/tendencias/digitalizacion-financiera	https://www.luiguiherrera.com/en/trends/financial-digitization	—	—	—
+/tendencias/educacion-y-trabajo	redirección	308	—	/tendencias/educacion-y-trabajo-del-futuro	—	—	—	—
+/tendencias/educacion-y-trabajo-del-futuro	indexable	200	es	https://www.luiguiherrera.com/tendencias/educacion-y-trabajo-del-futuro	https://www.luiguiherrera.com/en/trends/education-and-work	—	—	—
+/tendencias/energia-e-infraestructura	indexable	200	es	https://www.luiguiherrera.com/tendencias/energia-e-infraestructura	https://www.luiguiherrera.com/en/trends/energy-and-infrastructure	—	—	—
+/tendencias/espacio	indexable	200	es	https://www.luiguiherrera.com/tendencias/espacio	https://www.luiguiherrera.com/en/trends/space	—	—	—
+/tendencias/inteligencia-artificial	indexable	200	es	https://www.luiguiherrera.com/tendencias/inteligencia-artificial	https://www.luiguiherrera.com/en/trends/artificial-intelligence	—	—	—
+/tendencias/materiales-criticos	indexable	200	es	https://www.luiguiherrera.com/tendencias/materiales-criticos	https://www.luiguiherrera.com/en/trends/critical-materials	—	—	—
+/tendencias/metales-preciosos	indexable	200	es	https://www.luiguiherrera.com/tendencias/metales-preciosos	https://www.luiguiherrera.com/en/trends/precious-metals	—	—	—
+/tendencias/metodologia	indexable	200	es	https://www.luiguiherrera.com/tendencias/metodologia	https://www.luiguiherrera.com/en/trends/methodology	—	—	—
+/tendencias/robotica	indexable	200	es	https://www.luiguiherrera.com/tendencias/robotica	https://www.luiguiherrera.com/en/trends/robotics	—	—	—
+/tendencias/salud-y-longevidad	indexable	200	es	https://www.luiguiherrera.com/tendencias/salud-y-longevidad	https://www.luiguiherrera.com/en/trends/health-and-longevity	—	—	—

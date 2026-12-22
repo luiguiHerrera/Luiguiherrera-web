@@ -1,3 +1,5 @@
+import { diagnosticMinutes } from "../diagnostic/types.ts";
+
 export type PersonalFinanceLocale = "es" | "en";
 
 export type PersonalFinanceRecommendationAction = {
@@ -144,14 +146,14 @@ export const personalFinanceEntryContent: Record<PersonalFinanceLocale, Personal
             actions: [
               {
                 label: "Diagnóstico rápido",
-                time: "≈10–15 min",
+                time: `≈${diagnosticMinutes.quick} min`,
                 description: "Una lectura inicial de tu preparación y del principal factor que deberías revisar.",
                 cta: "Hacer diagnóstico rápido →",
                 href: "/diagnostico?mode=quick",
               },
               {
                 label: "Diagnóstico completo",
-                time: "≈30–45 min",
+                time: `≈${diagnosticMinutes.complete} min`,
                 description: "Una evaluación más profunda de capacidad, experiencia, conducta, liquidez y tolerancia al riesgo.",
                 cta: "Hacer diagnóstico completo →",
                 href: "/diagnostico?mode=complete",
@@ -170,12 +172,12 @@ export const personalFinanceEntryContent: Record<PersonalFinanceLocale, Personal
           title: "Simulador de decisiones financieras",
           description: "Ensaya escenarios antes de comprometer capital.",
           cta: "Practicar una decisión →",
-          href: "/proteccion",
+          href: "/simuladordedecisiones",
         },
         {
           title: "Protege tu dinero",
-          description: "Detecta señales de alerta antes de entregar capital.",
-          cta: "Revisar señales de alerta →",
+          description: "Comprueba una propuesta o consulta cómo actuar si ya entregaste dinero.",
+          cta: "Proteger mi dinero →",
           href: "/protege-tu-dinero",
         },
       ],
@@ -287,14 +289,14 @@ export const personalFinanceEntryContent: Record<PersonalFinanceLocale, Personal
             actions: [
               {
                 label: "Quick assessment",
-                time: "≈10–15 min",
+                time: `≈${diagnosticMinutes.quick} min`,
                 description: "An initial view of your readiness and the main factor you should review.",
                 cta: "Take quick assessment →",
                 href: "/en/diagnostic?mode=quick",
               },
               {
                 label: "Complete assessment",
-                time: "≈30–45 min",
+                time: `≈${diagnosticMinutes.complete} min`,
                 description: "A deeper assessment of capacity, experience, behavior, liquidity and risk tolerance.",
                 cta: "Take complete assessment →",
                 href: "/en/diagnostic?mode=complete",
@@ -313,12 +315,12 @@ export const personalFinanceEntryContent: Record<PersonalFinanceLocale, Personal
           title: "Financial decision simulator",
           description: "Test scenarios before committing capital.",
           cta: "Practice a decision →",
-          href: "/en/protection",
+          href: "/en/financial-decision-simulator",
         },
         {
           title: "Protect your money",
-          description: "Identify warning signs before handing over capital.",
-          cta: "Review warning signs →",
+          description: "Check an offer or see what to do after sending money.",
+          cta: "Protect my money →",
           href: "/en/protect-your-money",
         },
       ],

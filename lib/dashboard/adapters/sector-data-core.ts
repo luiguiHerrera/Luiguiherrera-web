@@ -1,3 +1,4 @@
+import { latestRiskSession } from "../risk-history-source.ts";
 import { buildQuantRiskData, buildUnavailableQuantRiskData } from "../risk-models.ts";
 import type {
   DashboardModuleData,
@@ -27,11 +28,12 @@ export const SECTOR_SOURCE_NAME = "Alpha Vantage: precios diarios de ETFs sector
 export const SECTOR_SOURCE_URL = "https://www.alphavantage.co/documentation/";
 export const SECTOR_UPDATE_FREQUENCY = "Automática server-side con caché diaria; revisión periódica sugerida";
 export const MIN_SECTOR_HISTORY = 64;
-export const SECTOR_STALE_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
+
 
 type SectorGroup = (typeof SECTOR_ETFS)[number]["group"];
 
 export type AlphaVantageDailyResponse = {
+  "Meta Data"?: { "2. Symbol"?: string };
   "Time Series (Daily)"?: Record<string, { "4. close"?: string; "5. adjusted close"?: string }>;
   "Error Message"?: string;
   Note?: string;
@@ -58,9 +60,19 @@ export type SectorEtfsResult = {
   quantRisk: QuantRiskData;
 };
 
-function isIsoDate(value: string) {
+export function isSectorDate(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  return new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
+  const timestamp = Date.parse(`${value}T00:00:00Z`);
+  return Number.isFinite(timestamp) && new Date(timestamp).toISOString().slice(0, 10) === value;
+}
+
+export class SectorDataUnavailableError extends Error {}
+export class SectorObservationDateError extends SectorDataUnavailableError {}
+
+// Stored publications can carry a localized label around the economic date.
+export function sectorObservationDate(label: unknown): string | undefined {
+  const dates = typeof label === "string" ? label.match(/\b\d{4}-\d{2}-\d{2}\b/g) : null;
+  return dates?.length === 1 && isSectorDate(dates[0]) ? dates[0] : undefined;
 }
 
 export function sanitizeProviderMessage(value: string | undefined) {
@@ -75,8 +87,11 @@ export function parseAlphaVantagePrices(payload: AlphaVantageDailyResponse) {
   const series = payload["Time Series (Daily)"];
 
   for (const [date, values] of Object.entries(series ?? {})) {
-    const close = Number(values["5. adjusted close"] ?? values["4. close"]);
-    if (!isIsoDate(date) || !Number.isFinite(close) || close <= 0) continue;
+    if (!isSectorDate(date) || !values || typeof values !== "object" || Array.isArray(values)) continue;
+    const raw = values["4. close"];
+    if (typeof raw !== "string" && typeof raw !== "number") continue;
+    const close = Number(raw);
+    if (!Number.isFinite(close) || close <= 0) continue;
     rows.set(date, { date, close });
   }
 
@@ -233,8 +248,7 @@ export function buildSectorResult(histories: SectorHistory[], now = Date.now()):
   const aligned = alignSectorHistories(histories);
   const latestCommonSession = aligned[0].prices.at(-1)?.date;
   if (!latestCommonSession) throw new Error("latest common sector session is unavailable");
-  const age = now - new Date(`${latestCommonSession}T23:59:59Z`).getTime();
-  if (age > SECTOR_STALE_AFTER_MS) throw new Error(`latest common sector session is stale: ${latestCommonSession}`);
+  if (latestCommonSession !== latestRiskSession(new Date(now).toISOString())) throw new Error(`latest common sector session is stale: ${latestCommonSession}`);
 
   const sectors = applySectorRanks(aligned.map(buildSectorSnapshot));
   const metrics = buildSectorMetrics(sectors);

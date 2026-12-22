@@ -19,7 +19,7 @@ export function EnglishNovemberReportEdition() {
     { href: report.markdownHref!, label: "Markdown", download: true },
     { href: report.calendarHref!, label: "Calendar (.ics)", download: true },
   ];
-  return <main className={styles.page}>
+  return <div className={styles.page}>
     <ReportSourcePolicy>
       <div className={styles.layout}>
         <ReportEditionRail sections={report.editorialSections} monthLabel={report.monthLabel} locale="en" editionLabel="Second edition" />
@@ -33,7 +33,7 @@ export function EnglishNovemberReportEdition() {
               </div>
               <h1 className="mt-2 text-3xl font-semibold leading-tight text-ink md:text-5xl"><span>{report.title.slice(0, report.title.indexOf(":") + 1)} </span><em>{report.title.slice(report.title.indexOf(":") + 1).trimStart()}</em></h1>
               <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs leading-5 text-muted">
-                <p>By <a className="font-semibold text-petrol underline decoration-petrol/30 underline-offset-4" href="https://www.luiguiherrera.com">Luigui Herrera</a></p>
+                <p>By <Link prefetch={false} className="font-semibold text-petrol underline decoration-petrol/30 underline-offset-4" href="/en/about">Luigui Herrera</Link></p>
                 {dates.map(([label, date]) => <p key={label}>{label}: <time dateTime={date}>{formatEditorialDate(date, "en")}</time></p>)}
               </div>
               <p className="mt-4 text-base leading-7 text-muted">{report.subtitle}</p>
@@ -45,5 +45,5 @@ export function EnglishNovemberReportEdition() {
         </article>
       </div>
     </ReportSourcePolicy>
-  </main>;
+  </div>;
 }

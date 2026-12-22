@@ -12,6 +12,9 @@ import {
   reportHref,
   reportMetadataTitle,
 } from "../lib/reports/market-reports.ts";
+import { decemberEnglishEdition } from "../lib/reports/first-december-2026.ts";
+import { secondDecemberEnglishEdition } from "../lib/reports/second-december-2026.ts";
+import archive from "../lib/reports/english-archive-catalogue.json" with { type: "json" };
 import { bilingualRoutePairs } from "../lib/i18n/language-pairs.ts";
 import { translatePathname } from "../lib/i18n/routes.ts";
 import { trendCatalog, trendPath, trendsMethodologyPath } from "../lib/trends/catalog.ts";
@@ -33,8 +36,8 @@ const expectedStaticRoutes = [
   "/en/portfolio-fragility",
   "/inversionista",
   "/en/investor",
-  "/proteccion",
-  "/en/protection",
+  "/simuladordedecisiones",
+  "/en/financial-decision-simulator",
   "/protege-tu-dinero",
   "/en/protect-your-money",
   "/dashboard",
@@ -54,6 +57,8 @@ const expectedStaticRoutes = [
   "/en/methodology",
   "/investigacion",
   "/en/research",
+  "/investigacion/cien-acciones-nasdaq",
+  "/en/research/one-hundred-nasdaq-shares",
   "/investigacion/td3",
   "/en/research/td3",
   "/investigacion/el-fantasma-de-una-anomalia",
@@ -63,11 +68,23 @@ const expectedStaticRoutes = [
 ] as const;
 
 const errors: string[] = [];
+const redirects = await nextConfig.redirects?.() ?? [];
+for (const [source, destination] of [
+  ["/proteccion", "/simuladordedecisiones"],
+  ["/en/protection", "/en/financial-decision-simulator"],
+]) {
+  if (!redirects.some((rule) => rule.source === source && rule.destination === destination && "permanent" in rule && rule.permanent)) {
+    errors.push(`Missing permanent redirect from ${source} to ${destination}`);
+  }
+}
 const reportPathnames = marketReports.map(reportHref);
 const staticPathnames = seoRouteDefinitions.map(({ pathname }) => pathname);
 const pathnames = [
   ...staticPathnames,
   ...reportPathnames,
+  ...archive.map(report => report.href),
+  decemberEnglishEdition.href,
+  secondDecemberEnglishEdition.href,
 ];
 const duplicates = pathnames.filter((pathname, index) => pathnames.indexOf(pathname) !== index);
 
@@ -101,8 +118,7 @@ for (const pathname of expectedStaticRoutes) {
   }
 
   if (route.alternatePathname) {
-    const alternate = getSeoRoute(route.alternatePathname);
-    if (!alternate || alternate.alternatePathname !== pathname) {
+    if (translatePathname(route.alternatePathname, route.language) !== pathname) {
       errors.push(`Non-reciprocal hreflang pair: ${pathname} -> ${route.alternatePathname}`);
     }
   } else if (languageAlternates(pathname)) {
@@ -117,20 +133,15 @@ if (unexpectedRoutes.length) {
   errors.push(`Unexpected indexable route definitions: ${unexpectedRoutes.join(", ")}`);
 }
 
-for (const pathname of ["/en/weekly-report"]) {
-  if (getSeoRoute(pathname)?.alternatePathname || languageAlternates(pathname)) {
-    errors.push(`${pathname} must not have a language alternate`);
-  }
+const expectedPairCount = 21 + trendCatalog.length + 1 + archive.length + 3;
+if (bilingualRoutePairs.length !== expectedPairCount) errors.push("Incorrect number of bilingual pairs");
+for (const report of archive) {
+  if (translatePathname(report.spanishHref, "en") !== report.href) errors.push("Archive pair mismatch: " + report.href);
 }
-
-const expectedPairCount = 20 + trendCatalog.length + 1;
-if (bilingualRoutePairs.length !== expectedPairCount) {
-  errors.push(`Expected ${expectedPairCount} bilingual route pairs, found ${bilingualRoutePairs.length}`);
-}
-
 for (const { es, en } of bilingualRoutePairs) {
-  if (getSeoRoute(es)?.alternatePathname !== en || getSeoRoute(en)?.alternatePathname !== es) {
-    errors.push(`SEO metadata does not consume the bilingual route pair: ${es} <-> ${en}`);
+  if (!pathnames.includes(es) || !pathnames.includes(en)
+      || languageAlternates(en)?.es !== absoluteUrl(es) || languageAlternates(es)?.en !== absoluteUrl(en)) {
+    errors.push(`Non-reciprocal pair: ${es} / ${en}`);
   }
 }
 
@@ -178,8 +189,8 @@ for (const report of marketReports) {
   if (metadata.alternates?.canonical?.toString() !== absoluteUrl(pathname)) {
     errors.push(`Canonical mismatch for report ${pathname}`);
   }
-  if (metadata.alternates?.languages) {
-    errors.push(`Spanish-only report received language alternates: ${pathname}`);
+  if (!metadata.alternates?.languages?.en) {
+    errors.push(`Missing report translation: ${pathname}`);
   }
 }
 
@@ -188,7 +199,17 @@ type ExpectedReportHeaders = {
   robots?: string;
 };
 
-const expectedReportHeaders = new Map<string, ExpectedReportHeaders>();
+const expectedReportHeaders = new Map<string, ExpectedReportHeaders>([
+  ["/reports/primer-informe-diciembre-2026-chart-data.json", { robots: "noindex, follow" }],
+  ["/reports/segundo-informe-diciembre-2026-chart-data.json", { robots: "noindex, follow" }],
+  ["/reports/primer-informe-diciembre-2026.html", { robots: "noindex, nofollow" }],
+  ["/reports/primer-informe-diciembre-2026.pdf", { robots: "noindex, nofollow" }],
+  ["/reports/first-december-2026.pdf", { robots: "noindex, nofollow" }],
+  ["/reports/segundo-informe-diciembre-2026.html", { robots: "noindex, nofollow" }],
+  ["/reports/segundo-informe-diciembre-2026.pdf", { robots: "noindex, nofollow" }],
+  ["/reports/second-december-2026.html", { robots: "noindex, nofollow" }],
+  ["/reports/second-december-2026.pdf", { robots: "noindex, nofollow" }],
+]);
 for (const report of marketReports) {
   const canonicalUrl = absoluteUrl(reportHref(report));
   const canonicalHeader = `<${canonicalUrl}>; rel="canonical"`;
@@ -203,7 +224,7 @@ for (const report of marketReports) {
       errors.push(`HTML canonical mismatch for ${report.htmlHref}`);
     }
   }
-  if (report.pdfHref) {
+  if (report.pdfHref && !expectedReportHeaders.has(report.pdfHref)) {
     expectedReportHeaders.set(report.pdfHref, { canonical: canonicalHeader });
   }
   if (report.markdownHref) {
@@ -215,7 +236,7 @@ for (const report of marketReports) {
 }
 
 const headerRules = nextConfig.headers ? await nextConfig.headers() : [];
-const reportHeaderRules = headerRules.filter(({ source }) => source.startsWith("/reports/"));
+const reportHeaderRules = headerRules.filter(({ source }) => source.startsWith("/reports/") && source !== "/reports/:edition.en.:format(md|ics)");
 const expectedReportSources = new Set(expectedReportHeaders.keys());
 
 for (const rule of headerRules) {
@@ -297,5 +318,5 @@ if (errors.length) {
 
 console.log(
   `SEO validation passed: ${pathnames.length} indexable routes, `
-    + `${seoRouteDefinitions.filter(({ alternatePathname }) => alternatePathname).length / 2} reciprocal language pairs.`,
+    + `${bilingualRoutePairs.length} reciprocal language pairs.`,
 );

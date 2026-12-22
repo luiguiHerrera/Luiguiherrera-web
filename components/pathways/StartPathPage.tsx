@@ -19,7 +19,8 @@ const display = localFont({
 });
 
 export function StartPathPage({ content }: { content: StartPathContent }) {
-  const stages = (content.locale === "es" ? es : en).layout.startItems;
+  const { diagnosticItems, startItems } = (content.locale === "es" ? es : en).layout;
+  const stages = startItems.filter((stage) => !diagnosticItems.some((mode) => mode.href === stage.href));
   return (
     <div lang={content.locale} className={[display.variable, styles.page].join(" ")} data-personal-finance-entry={content.locale}>
       <JsonLd data={{
@@ -47,10 +48,22 @@ export function StartPathPage({ content }: { content: StartPathContent }) {
 
       <nav aria-label={content.hero.eyebrow} className={styles.journey}>
         <ol>
+          <li className={styles.diagnosticStage}>
+            <span className={styles.stageNumber} aria-hidden="true">01</span>
+            <span className={styles.stageTitle}>{content.locale === "es" ? "Elige tu diagnóstico" : "Choose your diagnostic"}</span>
+            <div className={styles.diagnosticOptions}>
+              {diagnosticItems.map((mode) => (
+                <Link key={mode.href} href={mode.href}>
+                  <span>{mode.shortLabel}</span>
+                  <small>≈{mode.minutes} min</small>
+                </Link>
+              ))}
+            </div>
+          </li>
           {stages.map((stage, index) => (
             <li key={stage.href}>
-              <Link href={stage.href}>
-                <span className={styles.stageNumber} aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+              <Link href={stage.href} className={styles.stageLink}>
+                <span className={styles.stageNumber} aria-hidden="true">{String(index + 2).padStart(2, "0")}</span>
                 <span className={styles.stageTitle}>{stage.label}</span>
                 <span className={styles.stageDescription}>{stage.description}</span>
               </Link>
@@ -73,9 +86,9 @@ export function StartPathPage({ content }: { content: StartPathContent }) {
           <p className={styles.sectionSupport}>{content.bridge.description}</p>
         </div>
         <div className={styles.resources}>
-          {content.bridge.resources.map((resource, index) => (
+          {content.bridge.resources.map((resource) => (
             <article key={resource.href} className={styles.resource}>
-              <span className={styles.resourceNumber} aria-hidden="true">{String(index + 5).padStart(2, "0")}</span>
+              <span className={styles.resourceNumber} aria-hidden="true">{String(stages.findIndex((stage) => stage.href === resource.href) + 2).padStart(2, "0")}</span>
               <div>
                 <h3>{resource.title}</h3>
                 <p>{resource.description}</p>

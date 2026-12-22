@@ -1,0 +1,939 @@
+{
+  "base": "ef92651ee1058425d53e874cce82fe81a25745ce",
+  "fecha": "2026-12-06",
+  "entorno": "loopback, proveedores bloqueados, datos locales",
+  "navegadores": [
+    {
+      "engine": "chromium",
+      "locale": "es",
+      "requested": 1350,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+      "checks": [
+        "menú a recursos",
+        "teclado de pestañas y bytes del ZIP",
+        "tabla y exportación CSV",
+        "investigación, retorno e historial",
+        "edición equivalente",
+        "un h1 visible en Statistical Levels",
+        "axe WCAG A/AA",
+        "dashboard y cinco herramientas"
+      ],
+      "width": 1350,
+      "statisticalPending": false,
+      "statisticalControls": 58,
+      "overflow": 0,
+      "axe": [],
+      "pages": [
+        {
+          "path": "/dashboard",
+          "controls": 209,
+          "lang": "es"
+        },
+        {
+          "path": "/diagnostico",
+          "controls": 4,
+          "lang": "es"
+        },
+        {
+          "path": "/presupuesto",
+          "controls": 26,
+          "lang": "es"
+        },
+        {
+          "path": "/deudas",
+          "controls": 35,
+          "lang": "es"
+        },
+        {
+          "path": "/simuladordedecisiones",
+          "controls": 16,
+          "lang": "es"
+        },
+        {
+          "path": "/fragilidad-de-portafolio",
+          "controls": 7,
+          "lang": "es"
+        }
+      ]
+    },
+    {
+      "engine": "chromium",
+      "locale": "en",
+      "requested": 1350,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+      "checks": [
+        "menú a recursos",
+        "teclado de pestañas y bytes del ZIP",
+        "tabla y exportación CSV",
+        "investigación, retorno e historial",
+        "edición equivalente",
+        "un h1 visible en Statistical Levels",
+        "axe WCAG A/AA",
+        "dashboard y cinco herramientas"
+      ],
+      "width": 1350,
+      "statisticalPending": false,
+      "statisticalControls": 58,
+      "overflow": 0,
+      "axe": [],
+      "pages": [
+        {
+          "path": "/en/dashboard",
+          "controls": 209,
+          "lang": "en"
+        },
+        {
+          "path": "/en/diagnostic",
+          "controls": 4,
+          "lang": "en"
+        },
+        {
+          "path": "/en/budget",
+          "controls": 26,
+          "lang": "en"
+        },
+        {
+          "path": "/en/debt",
+          "controls": 35,
+          "lang": "en"
+        },
+        {
+          "path": "/en/financial-decision-simulator",
+          "controls": 16,
+          "lang": "en"
+        },
+        {
+          "path": "/en/portfolio-fragility",
+          "controls": 7,
+          "lang": "en"
+        }
+      ]
+    },
+    {
+      "engine": "chromium",
+      "locale": "es",
+      "requested": 390,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+      "checks": [
+        "menú a recursos",
+        "teclado de pestañas y bytes del ZIP",
+        "tabla y exportación CSV",
+        "investigación, retorno e historial",
+        "edición equivalente",
+        "un h1 visible en Statistical Levels",
+        "axe WCAG A/AA",
+        "dashboard y cinco herramientas"
+      ],
+      "width": 390,
+      "statisticalPending": false,
+      "statisticalControls": 58,
+      "overflow": 0,
+      "axe": [],
+      "pages": [
+        {
+          "path": "/dashboard",
+          "controls": 209,
+          "lang": "es"
+        },
+        {
+          "path": "/diagnostico",
+          "controls": 4,
+          "lang": "es"
+        },
+        {
+          "path": "/presupuesto",
+          "controls": 26,
+          "lang": "es"
+        },
+        {
+          "path": "/deudas",
+          "controls": 35,
+          "lang": "es"
+        },
+        {
+          "path": "/simuladordedecisiones",
+          "controls": 16,
+          "lang": "es"
+        },
+        {
+          "path": "/fragilidad-de-portafolio",
+          "controls": 7,
+          "lang": "es"
+        }
+      ]
+    },
+    {
+      "engine": "chromium",
+      "locale": "en",
+      "requested": 390,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+      "checks": [
+        "menú a recursos",
+        "teclado de pestañas y bytes del ZIP",
+        "tabla y exportación CSV",
+        "investigación, retorno e historial",
+        "edición equivalente",
+        "un h1 visible en Statistical Levels",
+        "axe WCAG A/AA",
+        "dashboard y cinco herramientas"
+      ],
+      "width": 390,
+      "statisticalPending": false,
+      "statisticalControls": 58,
+      "overflow": 0,
+      "axe": [],
+      "pages": [
+        {
+          "path": "/en/dashboard",
+          "controls": 209,
+          "lang": "en"
+        },
+        {
+          "path": "/en/diagnostic",
+          "controls": 4,
+          "lang": "en"
+        },
+        {
+          "path": "/en/budget",
+          "controls": 26,
+          "lang": "en"
+        },
+        {
+          "path": "/en/debt",
+          "controls": 35,
+          "lang": "en"
+        },
+        {
+          "path": "/en/financial-decision-simulator",
+          "controls": 16,
+          "lang": "en"
+        },
+        {
+          "path": "/en/portfolio-fragility",
+          "controls": 7,
+          "lang": "en"
+        }
+      ]
+    },
+    {
+      "engine": "firefox",
+      "locale": "es",
+      "requested": 1350,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:161.0) Gecko/20100101 Firefox/161.0",
+      "checks": [
+        "menú a recursos",
+        "teclado de pestañas y bytes del ZIP",
+        "tabla y exportación CSV",
+        "investigación, retorno e historial",
+        "edición equivalente",
+        "un h1 visible en Statistical Levels",
+        "axe WCAG A/AA",
+        "dashboard y cinco herramientas"
+      ],
+      "width": 1350,
+      "statisticalPending": false,
+      "statisticalControls": 58,
+      "overflow": 0,
+      "axe": [],
+      "pages": [
+        {
+          "path": "/dashboard",
+          "controls": 209,
+          "lang": "es"
+        },
+        {
+          "path": "/diagnostico",
+          "controls": 4,
+          "lang": "es"
+        },
+        {
+          "path": "/presupuesto",
+          "controls": 26,
+          "lang": "es"
+        },
+        {
+          "path": "/deudas",
+          "controls": 35,
+          "lang": "es"
+        },
+        {
+          "path": "/simuladordedecisiones",
+          "controls": 16,
+          "lang": "es"
+        },
+        {
+          "path": "/fragilidad-de-portafolio",
+          "controls": 7,
+          "lang": "es"
+        }
+      ]
+    },
+    {
+      "engine": "firefox",
+      "locale": "en",
+      "requested": 1350,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:161.0) Gecko/20100101 Firefox/161.0",
+      "checks": [
+        "menú a recursos",
+        "teclado de pestañas y bytes del ZIP",
+        "tabla y exportación CSV",
+        "investigación, retorno e historial",
+        "edición equivalente",
+        "un h1 visible en Statistical Levels",
+        "axe WCAG A/AA",
+        "dashboard y cinco herramientas"
+      ],
+      "width": 1350,
+      "statisticalPending": false,
+      "statisticalControls": 58,
+      "overflow": 0,
+      "axe": [],
+      "pages": [
+        {
+          "path": "/en/dashboard",
+          "controls": 209,
+          "lang": "en"
+        },
+        {
+          "path": "/en/diagnostic",
+          "controls": 4,
+          "lang": "en"
+        },
+        {
+          "path": "/en/budget",
+          "controls": 26,
+          "lang": "en"
+        },
+        {
+          "path": "/en/debt",
+          "controls": 35,
+          "lang": "en"
+        },
+        {
+          "path": "/en/financial-decision-simulator",
+          "controls": 16,
+          "lang": "en"
+        },
+        {
+          "path": "/en/portfolio-fragility",
+          "controls": 7,
+          "lang": "en"
+        }
+      ]
+    },
+    {
+      "engine": "firefox",
+      "locale": "es",
+      "requested": 390,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:161.0) Gecko/20100101 Firefox/161.0",
+      "checks": [
+        "menú a recursos",
+        "teclado de pestañas y bytes del ZIP",
+        "tabla y exportación CSV",
+        "investigación, retorno e historial",
+        "edición equivalente",
+        "un h1 visible en Statistical Levels",
+        "axe WCAG A/AA",
+        "dashboard y cinco herramientas"
+      ],
+      "width": 390,
+      "statisticalPending": false,
+      "statisticalControls": 58,
+      "overflow": 0,
+      "axe": [],
+      "pages": [
+        {
+          "path": "/dashboard",
+          "controls": 209,
+          "lang": "es"
+        },
+        {
+          "path": "/diagnostico",
+          "controls": 4,
+          "lang": "es"
+        },
+        {
+          "path": "/presupuesto",
+          "controls": 26,
+          "lang": "es"
+        },
+        {
+          "path": "/deudas",
+          "controls": 35,
+          "lang": "es"
+        },
+        {
+          "path": "/simuladordedecisiones",
+          "controls": 16,
+          "lang": "es"
+        },
+        {
+          "path": "/fragilidad-de-portafolio",
+          "controls": 7,
+          "lang": "es"
+        }
+      ]
+    },
+    {
+      "engine": "firefox",
+      "locale": "en",
+      "requested": 390,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:161.0) Gecko/20100101 Firefox/161.0",
+      "checks": [
+        "menú a recursos",
+        "teclado de pestañas y bytes del ZIP",
+        "tabla y exportación CSV",
+        "investigación, retorno e historial",
+        "edición equivalente",
+        "un h1 visible en Statistical Levels",
+        "axe WCAG A/AA",
+        "dashboard y cinco herramientas"
+      ],
+      "width": 390,
+      "statisticalPending": false,
+      "statisticalControls": 58,
+      "overflow": 0,
+      "axe": [],
+      "pages": [
+        {
+          "path": "/en/dashboard",
+          "controls": 209,
+          "lang": "en"
+        },
+        {
+          "path": "/en/diagnostic",
+          "controls": 4,
+          "lang": "en"
+        },
+        {
+          "path": "/en/budget",
+          "controls": 26,
+          "lang": "en"
+        },
+        {
+          "path": "/en/debt",
+          "controls": 35,
+          "lang": "en"
+        },
+        {
+          "path": "/en/financial-decision-simulator",
+          "controls": 16,
+          "lang": "en"
+        },
+        {
+          "path": "/en/portfolio-fragility",
+          "controls": 7,
+          "lang": "en"
+        }
+      ]
+    },
+    {
+      "engine": "webkit",
+      "locale": "es",
+      "requested": 1350,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15",
+      "checks": [
+        "menú a recursos",
+        "teclado de pestañas y bytes del ZIP",
+        "tabla y exportación CSV",
+        "investigación, retorno e historial",
+        "edición equivalente",
+        "un h1 visible en Statistical Levels",
+        "axe WCAG A/AA",
+        "dashboard y cinco herramientas"
+      ],
+      "width": 1350,
+      "statisticalPending": false,
+      "statisticalControls": 58,
+      "overflow": 0,
+      "axe": [],
+      "pages": [
+        {
+          "path": "/dashboard",
+          "controls": 209,
+          "lang": "es"
+        },
+        {
+          "path": "/diagnostico",
+          "controls": 4,
+          "lang": "es"
+        },
+        {
+          "path": "/presupuesto",
+          "controls": 26,
+          "lang": "es"
+        },
+        {
+          "path": "/deudas",
+          "controls": 35,
+          "lang": "es"
+        },
+        {
+          "path": "/simuladordedecisiones",
+          "controls": 16,
+          "lang": "es"
+        },
+        {
+          "path": "/fragilidad-de-portafolio",
+          "controls": 7,
+          "lang": "es"
+        }
+      ]
+    },
+    {
+      "engine": "webkit",
+      "locale": "en",
+      "requested": 1350,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15",
+      "checks": [
+        "menú a recursos",
+        "teclado de pestañas y bytes del ZIP",
+        "tabla y exportación CSV",
+        "investigación, retorno e historial",
+        "edición equivalente",
+        "un h1 visible en Statistical Levels",
+        "axe WCAG A/AA",
+        "dashboard y cinco herramientas"
+      ],
+      "width": 1350,
+      "statisticalPending": false,
+      "statisticalControls": 58,
+      "overflow": 0,
+      "axe": [],
+      "pages": [
+        {
+          "path": "/en/dashboard",
+          "controls": 209,
+          "lang": "en"
+        },
+        {
+          "path": "/en/diagnostic",
+          "controls": 4,
+          "lang": "en"
+        },
+        {
+          "path": "/en/budget",
+          "controls": 26,
+          "lang": "en"
+        },
+        {
+          "path": "/en/debt",
+          "controls": 35,
+          "lang": "en"
+        },
+        {
+          "path": "/en/financial-decision-simulator",
+          "controls": 16,
+          "lang": "en"
+        },
+        {
+          "path": "/en/portfolio-fragility",
+          "controls": 7,
+          "lang": "en"
+        }
+      ]
+    },
+    {
+      "engine": "webkit",
+      "locale": "es",
+      "requested": 390,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15",
+      "checks": [
+        "menú a recursos",
+        "teclado de pestañas y bytes del ZIP",
+        "tabla y exportación CSV",
+        "investigación, retorno e historial",
+        "edición equivalente",
+        "un h1 visible en Statistical Levels",
+        "axe WCAG A/AA",
+        "dashboard y cinco herramientas"
+      ],
+      "width": 390,
+      "statisticalPending": false,
+      "statisticalControls": 58,
+      "overflow": 0,
+      "axe": [],
+      "pages": [
+        {
+          "path": "/dashboard",
+          "controls": 209,
+          "lang": "es"
+        },
+        {
+          "path": "/diagnostico",
+          "controls": 4,
+          "lang": "es"
+        },
+        {
+          "path": "/presupuesto",
+          "controls": 26,
+          "lang": "es"
+        },
+        {
+          "path": "/deudas",
+          "controls": 35,
+          "lang": "es"
+        },
+        {
+          "path": "/simuladordedecisiones",
+          "controls": 16,
+          "lang": "es"
+        },
+        {
+          "path": "/fragilidad-de-portafolio",
+          "controls": 7,
+          "lang": "es"
+        }
+      ]
+    },
+    {
+      "engine": "webkit",
+      "locale": "en",
+      "requested": 390,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15",
+      "checks": [
+        "menú a recursos",
+        "teclado de pestañas y bytes del ZIP",
+        "tabla y exportación CSV",
+        "investigación, retorno e historial",
+        "edición equivalente",
+        "un h1 visible en Statistical Levels",
+        "axe WCAG A/AA",
+        "dashboard y cinco herramientas"
+      ],
+      "width": 390,
+      "statisticalPending": false,
+      "statisticalControls": 58,
+      "overflow": 0,
+      "axe": [],
+      "pages": [
+        {
+          "path": "/en/dashboard",
+          "controls": 209,
+          "lang": "en"
+        },
+        {
+          "path": "/en/diagnostic",
+          "controls": 4,
+          "lang": "en"
+        },
+        {
+          "path": "/en/budget",
+          "controls": 26,
+          "lang": "en"
+        },
+        {
+          "path": "/en/debt",
+          "controls": 35,
+          "lang": "en"
+        },
+        {
+          "path": "/en/financial-decision-simulator",
+          "controls": 16,
+          "lang": "en"
+        },
+        {
+          "path": "/en/portfolio-fragility",
+          "controls": 7,
+          "lang": "en"
+        }
+      ]
+    }
+  ],
+  "lighthouse": {
+    "version": "13.5.0",
+    "ruta": "/",
+    "escritorio": {
+      "rendimiento": 100,
+      "accesibilidad": 100,
+      "practicas": 100,
+      "seo": 100,
+      "FCPms": 247,
+      "LCPms": 541,
+      "TBTms": 0,
+      "CLS": 0
+    },
+    "movil": {
+      "rendimiento": 98,
+      "accesibilidad": 100,
+      "practicas": 100,
+      "seo": 100,
+      "FCPms": 907,
+      "LCPms": 2386,
+      "TBTms": 2,
+      "CLS": 0
+    }
+  },
+  "comparacionCPU": {
+    "routes": [
+      "/",
+      "/en",
+      "/dashboard",
+      "/en/dashboard",
+      "/recursos",
+      "/en/resources",
+      "/reports/primer-informe-julio-2026.html",
+      "/api/dashboard/risk/status"
+    ],
+    "rounds": {
+      "base": [
+        {
+          "cpuMs": 224.065,
+          "wallMs": 172,
+          "bytes": 2440074,
+          "cspBytes": 2196
+        },
+        {
+          "cpuMs": 202.306,
+          "wallMs": 155,
+          "bytes": 2440074,
+          "cspBytes": 2196
+        },
+        {
+          "cpuMs": 179.233,
+          "wallMs": 151,
+          "bytes": 2440074,
+          "cspBytes": 2196
+        },
+        {
+          "cpuMs": 160.485,
+          "wallMs": 150,
+          "bytes": 2440074,
+          "cspBytes": 2196
+        },
+        {
+          "cpuMs": 168.867,
+          "wallMs": 147,
+          "bytes": 2440074,
+          "cspBytes": 2196
+        },
+        {
+          "cpuMs": 163.999,
+          "wallMs": 146,
+          "bytes": 2440074,
+          "cspBytes": 2196
+        },
+        {
+          "cpuMs": 172.16,
+          "wallMs": 147,
+          "bytes": 2440074,
+          "cspBytes": 2196
+        }
+      ],
+      "candidate": [
+        {
+          "cpuMs": 209.37,
+          "wallMs": 162,
+          "bytes": 2480895,
+          "cspBytes": 2196
+        },
+        {
+          "cpuMs": 205.162,
+          "wallMs": 152,
+          "bytes": 2480895,
+          "cspBytes": 2196
+        },
+        {
+          "cpuMs": 177.629,
+          "wallMs": 147,
+          "bytes": 2480895,
+          "cspBytes": 2196
+        },
+        {
+          "cpuMs": 170.297,
+          "wallMs": 147,
+          "bytes": 2480895,
+          "cspBytes": 2196
+        },
+        {
+          "cpuMs": 149.99,
+          "wallMs": 150,
+          "bytes": 2480895,
+          "cspBytes": 2196
+        },
+        {
+          "cpuMs": 146.305,
+          "wallMs": 145,
+          "bytes": 2480895,
+          "cspBytes": 2196
+        },
+        {
+          "cpuMs": 148.426,
+          "wallMs": 146,
+          "bytes": 2480895,
+          "cspBytes": 2196
+        }
+      ]
+    }
+  },
+  "oraculoSectorial": {
+    "fixtureNature": "SYNTHETIC",
+    "seed": 12022026,
+    "session": "2026-12-01",
+    "symbols": [
+      "XLK",
+      "XLF",
+      "XLV",
+      "XLE",
+      "XLY",
+      "XLP",
+      "XLI",
+      "XLB",
+      "XLU",
+      "XLRE",
+      "XLC"
+    ],
+    "corpusSHA256": "61931f8b413b6df3a757d7f35804d2f405112a5aad0643d74bee9b26ab4e6b46",
+    "oracle": "Python Decimal, 50-digit precision",
+    "unit": "annualized percentage points",
+    "tolerance": "1E-10",
+    "maxAbsoluteError": "3.4081145512712943513348353783746517E-14",
+    "identicalAcrossTrees": true,
+    "realProviderRequests": 0,
+    "cases": [
+      {
+        "id": "constant-64",
+        "actualPercent": [
+          0,
+          0
+        ],
+        "expectedPercent": [
+          "0E-42",
+          "0E-63"
+        ],
+        "absoluteErrors": [
+          "0E-42",
+          "0E-63"
+        ]
+      },
+      {
+        "id": "variable-64",
+        "actualPercent": [
+          3.863512503240084,
+          3.898561525170283
+        ],
+        "expectedPercent": [
+          "3.8635125032400860724236960020961752568951930102944",
+          "3.8985615251702871050063543251418754049207839568009"
+        ],
+        "absoluteErrors": [
+          "2.0724236960020961752568951930102944E-15",
+          "4.1050063543251418754049207839568009E-15"
+        ]
+      },
+      {
+        "id": "shock-64",
+        "actualPercent": [
+          30.418518083936924,
+          31.4687266249113
+        ],
+        "expectedPercent": [
+          "30.418518083936889918854487287056486651646216253483",
+          "31.468726624911280771711196683295693996864556417811"
+        ],
+        "absoluteErrors": [
+          "3.4081145512712943513348353783746517E-14",
+          "1.9228288803316704306003135443582189E-14"
+        ]
+      },
+      {
+        "id": "constant-81",
+        "actualPercent": [
+          0,
+          0
+        ],
+        "expectedPercent": [
+          "0E-59",
+          "0E-80"
+        ],
+        "absoluteErrors": [
+          "0E-59",
+          "0E-80"
+        ]
+      },
+      {
+        "id": "variable-81",
+        "actualPercent": [
+          3.198923162575514,
+          3.3177476539021873
+        ],
+        "expectedPercent": [
+          "3.1989231625755186106348541863673763623066001721405",
+          "3.3177476539021930401943099525995230117650905772726"
+        ],
+        "absoluteErrors": [
+          "4.6106348541863673763623066001721405E-15",
+          "5.7401943099525995230117650905772726E-15"
+        ]
+      },
+      {
+        "id": "shock-81",
+        "actualPercent": [
+          30.418518083936924,
+          31.11218674103156
+        ],
+        "expectedPercent": [
+          "30.418518083936889918854487287056486651646216253483",
+          "31.112186741031541667445993897980110447920410173801"
+        ],
+        "absoluteErrors": [
+          "3.4081145512712943513348353783746517E-14",
+          "1.8332554006102019889552079589826199E-14"
+        ]
+      },
+      {
+        "id": "constant-100",
+        "actualPercent": [
+          0,
+          0
+        ],
+        "expectedPercent": [
+          "0E-78",
+          "0E-99"
+        ],
+        "absoluteErrors": [
+          "0E-78",
+          "0E-99"
+        ]
+      },
+      {
+        "id": "variable-100",
+        "actualPercent": [
+          3.3744172703179247,
+          3.3205602763722455
+        ],
+        "expectedPercent": [
+          "3.3744172703179275838600370276795835425174836885541",
+          "3.3205602763722505081706565214508585723033566278727"
+        ],
+        "absoluteErrors": [
+          "2.8838600370276795835425174836885541E-15",
+          "5.0081706565214508585723033566278727E-15"
+        ]
+      },
+      {
+        "id": "shock-100",
+        "actualPercent": [
+          30.418518083936924,
+          30.857759022960156
+        ],
+        "expectedPercent": [
+          "30.418518083936889918854487287056486651646216253483",
+          "30.857759022960140277804671066567559784006925481375"
+        ],
+        "absoluteErrors": [
+          "3.4081145512712943513348353783746517E-14",
+          "1.5722195328933432440215993074518625E-14"
+        ]
+      }
+    ]
+  },
+  "rastreo": {
+    "entradas": 300,
+    "puntosEntradaFuente": 74,
+    "indexables": 96,
+    "archivos": 162,
+    "enlacesExternos": 507,
+    "incidencias": []
+  }
+}

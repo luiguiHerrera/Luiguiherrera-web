@@ -3,7 +3,8 @@
 import { useId, useMemo, useState } from "react";
 import { DashboardDisclosureButton, DashboardModuleHeading } from "./DashboardPrimitives";
 import { buildOfrFsiSummary, exportOfrFsiCsv, getOfrDelta20 } from "@/lib/dashboard/ofr-fsi";
-import type { OfrContribution, OfrFsiDataset, OfrFsiSnapshot, OfrObservation, OfrSeriesKey } from "@/lib/dashboard/ofr-fsi";
+import type { OfrContribution, OfrFsiDataset, OfrFsiSnapshot, OfrFsiSummary, OfrObservation, OfrSeriesKey } from "@/lib/dashboard/ofr-fsi";
+import { readOfrPresentation, type WireSnapshot } from "@/lib/dashboard/ofr-fsi-wire";
 import { ofrFsiCopy } from "@/lib/dashboard/ofr-fsi-copy";
 import type { OfrLocale } from "@/lib/dashboard/ofr-fsi-copy";
 import styles from "./financial-environment.module.css";
@@ -125,7 +126,11 @@ function DataTable({ dataset, observations, dimension, locale, digits }: { datas
   </details>;
 }
 
-export default function FinancialEnvironmentCard({ snapshot, locale = "es" }: { snapshot: OfrFsiSnapshot | null; locale?: OfrLocale }) {
+export default function FinancialEnvironmentCard({ snapshot, locale = "es", editionSummary }: {
+  snapshot: OfrFsiSnapshot | null;
+  locale?: OfrLocale;
+  editionSummary?: OfrFsiSummary | null;
+}) {
   const id = useId();
   const copy = ofrFsiCopy[locale];
   const [expanded, setExpanded] = useState(false);
@@ -133,7 +138,7 @@ export default function FinancialEnvironmentCard({ snapshot, locale = "es" }: { 
   const [dimension, setDimension] = useState<Dimension>("categories");
   const [measure, setMeasure] = useState<Measure>("level");
   const [window, setWindow] = useState<HistoryWindow>("1y");
-  const summary = useMemo(() => snapshot ? buildOfrFsiSummary(snapshot.dataset) : null, [snapshot]);
+  const summary = useMemo(() => editionSummary ?? (snapshot ? buildOfrFsiSummary(snapshot.dataset) : null), [editionSummary, snapshot]);
   const observations = useMemo(() => snapshot ? historyWindow(snapshot.dataset, window) : [], [snapshot, window]);
   const digits = snapshot?.dataset.decimalPlaces ?? 3;
   const entries = summary ? dimension === "categories" ? summary.categoryContributions : summary.regionContributions : [];
@@ -143,6 +148,7 @@ export default function FinancialEnvironmentCard({ snapshot, locale = "es" }: { 
   return <section className={styles.card} aria-labelledby={`${id}-title`} data-financial-environment>
     <header className={styles.heading}><div><p className={styles.eyebrow}>{copy.subtitle}</p><DashboardModuleHeading headingLevel="h2"><span id={`${id}-title`}>{copy.title}</span></DashboardModuleHeading></div><a className={styles.sourceMark} href={SOURCE} target="_blank" rel="noreferrer">Office of Financial Research<span aria-hidden="true"> ↗</span></a></header>
     {snapshot?.refreshStatus === "retained" ? <p className={styles.refreshNotice} role="status">{copy.retained}</p> : null}
+    {snapshot?.observationStatus === "pending" || snapshot?.observationStatus === "delayed" ? <p className={styles.refreshNotice} role="status">{copy[snapshot.observationStatus]}</p> : null}
     <div className={styles.overview}>
       <div className={styles.overviewItem}><div className={styles.metricLabel}><h3>{copy.observed}</h3><MetricHelp label={copy.observed} text={copy.observedHelp} locale={locale} /></div><p className={styles.mainValue}>{number(summary?.latest?.fsi, locale, digits)}</p><p className={styles.reading}>{copy.average[state]}</p><p className={styles.date}>{copy.date}: <time dateTime={summary?.latest?.date}>{date(summary?.latest?.date, locale)}</time></p></div>
       <div className={styles.overviewItem}><div className={styles.metricLabel}><h3>{copy.change}</h3><MetricHelp label={copy.change} text={copy.changeHelp} locale={locale} /></div><p className={styles.mainValue}>{number(summary?.delta20, locale, digits, true)}</p><p className={styles.reading}>{copy.trend[summary?.trend ?? "unavailable"]}<span className={styles.unit}> · {copy.points}</span></p><p className={styles.date}>{summary?.comparison ? `${date(summary.comparison.date, locale)} – ${date(summary.latest?.date, locale)}` : copy.comparisonUnavailable}</p></div>
@@ -162,4 +168,10 @@ export default function FinancialEnvironmentCard({ snapshot, locale = "es" }: { 
       <div id={`${id}-context`} hidden={!contextOpen} className={styles.methodology}><p>{copy.methodologyText}</p><p>{copy.calculation}</p><p>{copy.lag} {copy.limitations}</p><p>{copy.underlying}</p><nav aria-label={copy.source}><a href={SOURCE} target="_blank" rel="noreferrer">{copy.source} ↗</a><a href={CSV} target="_blank" rel="noreferrer">{copy.rawData} ↗</a><a href={INDICATORS} target="_blank" rel="noreferrer">{copy.indicators} ↗</a></nav></div>
     </div>
   </section>;
+}
+
+
+export function PackedFinancialEnvironmentCard({ snapshot, locale }: { snapshot: WireSnapshot | null; locale: OfrLocale }) {
+  const edition = useMemo(() => readOfrPresentation(snapshot), [snapshot]);
+  return <FinancialEnvironmentCard snapshot={edition.snapshot} editionSummary={edition.summary} locale={locale} />;
 }

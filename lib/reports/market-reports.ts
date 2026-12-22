@@ -1,3 +1,5 @@
+import { secondDecember2026Report } from "./second-december-2026.ts";
+import { firstDecember2026Report } from "./first-december-2026.ts";
 import { secondOctober2026Report } from './second-october-2026.ts';
 import { firstNovember2026Report } from './first-november-2026.ts';
 import { secondNovember2026Report } from './second-november-2026.ts';
@@ -219,6 +221,8 @@ export type MarketReport = {
   htmlHref?: string;
   markdownHref?: string;
   pdfHref?: string;
+  /** Frozen editorial exports have their own PDF layout and must never be regenerated. */
+  exportMode?: "frozen-edition";
   status: "actual" | "archivado" | "borrador";
   /** Optional: en el formato condensado el contexto general cumple esta función. */
   thesis?: string;
@@ -2126,7 +2130,9 @@ export const marketReports: MarketReport[] = [
   { ...firstOctober2026Report, status: "archivado" },
   { ...secondOctober2026Report, status: "archivado" },
   { ...firstNovember2026Report, status: "archivado" },
-  secondNovember2026Report,
+  { ...secondNovember2026Report, status: "archivado" },
+  firstDecember2026Report,
+  secondDecember2026Report,
 ];
 
 export const activeMarketReport = marketReports.find((report) => report.status === "actual") ?? marketReports[0];

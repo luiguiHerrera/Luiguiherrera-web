@@ -29,13 +29,13 @@ const routeFiles = new Map([
   ["/presupuesto", "app/(es)/presupuesto/page.tsx"],
   ["/deudas", "app/(es)/deudas/page.tsx"],
   ["/diagnostico", "app/(es)/diagnostico/page.tsx"],
-  ["/proteccion", "app/(es)/proteccion/page.tsx"],
+  ["/simuladordedecisiones", "app/(es)/simuladordedecisiones/page.tsx"],
   ["/protege-tu-dinero", "app/(es)/protege-tu-dinero/page.tsx"],
   ["/inversionista", "app/(es)/inversionista/page.tsx"],
   ["/en/budget", "app/en/budget/page.tsx"],
   ["/en/debt", "app/en/debt/page.tsx"],
   ["/en/diagnostic", "app/en/diagnostic/page.tsx"],
-  ["/en/protection", "app/en/protection/page.tsx"],
+  ["/en/financial-decision-simulator", "app/en/financial-decision-simulator/page.tsx"],
   ["/en/protect-your-money", "app/en/protect-your-money/page.tsx"],
   ["/en/investor", "app/en/investor/page.tsx"],
 ]);
@@ -121,8 +121,8 @@ test("makes Diagnostic the only two-depth recommendation and uses its real modes
     const actions = recommendation(locale, 3).actions;
     const completeAction = actions[1];
     assert.ok(completeAction);
-    assert.equal(actions[0].time, "≈10–15 min");
-    assert.equal(completeAction.time, "≈30–45 min");
+    assert.equal(actions[0].time, "≈20–30 min");
+    assert.equal(completeAction.time, "≈40–60 min");
     assert.match(actions[0].href, /diagnostic|diagnostico/);
     assert.match(actions[0].href, /mode=quick$/);
     assert.match(completeAction.href, /mode=complete$/);
@@ -180,12 +180,12 @@ test("contains exactly two bridge resources and one subordinate market continuat
   const expected = {
     es: {
       titles: ["Simulador de decisiones financieras", "Protege tu dinero"],
-      routes: ["/proteccion", "/protege-tu-dinero"],
+      routes: ["/simuladordedecisiones", "/protege-tu-dinero"],
       continuation: ["Conoce el mercado →", "/inversionista"],
     },
     en: {
       titles: ["Financial decision simulator", "Protect your money"],
-      routes: ["/en/protection", "/en/protect-your-money"],
+      routes: ["/en/financial-decision-simulator", "/en/protect-your-money"],
       continuation: ["Know the market →", "/en/investor"],
     },
   } as const;

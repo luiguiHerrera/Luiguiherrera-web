@@ -1,3 +1,4 @@
+import type { OperationalStatus } from "../statistical-levels/operational-freshness";
 import type { McClellanPreviewData, McClellanPreviewPoint } from "./mcclellan-preview-types";
 
 export const PRICE_PARTICIPATION_WINDOWS = [5, 20, 60] as const;
@@ -17,7 +18,7 @@ export interface PriceParticipationInput {
   breadth: McClellanPreviewData | null;
   priceThrough: string;
   authority: PriceParticipationAuthority;
-  refreshStatus: "current" | "retained" | "unavailable";
+  refreshStatus: OperationalStatus;
 }
 export type PriceParticipationRow = {
   date: string;
@@ -222,7 +223,7 @@ export function exportPriceParticipationCsv(view: PriceParticipationView) {
     "Source advancing issues", "Source declining issues", "Calculated RAMO (existing methodology)", "Calculated RASI (existing methodology)",
     "Derived window SPY return (%)", "Derived window RSP return (%)", "Derived window RSP minus SPY (percentage points)",
     "Window comparison date", "Window effective date", "Window session intervals", "Price available through", "Breadth available through",
-    "Price authority identifier", "Price authority revision", "Price source URL", "Price retrieved at", "Price refresh status",
+    "Price authority identifier", "Price authority revision", "Price source URL", "Dashboard snapshot read at (UTC)", "Price refresh status",
   ];
   const records = view.rows.map(row => [
     row.date, row.spyClose, row.rspClose, row.spyNormalized, row.rspNormalized,

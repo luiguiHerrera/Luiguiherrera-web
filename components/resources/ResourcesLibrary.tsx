@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useSyncExternalStore, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
-import type { ResourceCategory } from "@/lib/resources/resources-content";
+import { hasResources, type ResourceCategory } from "@/lib/resources/resources-content";
 import styles from "./ResourcesPage.module.css";
 
 function subscribe(callback: () => void) {
@@ -64,7 +64,7 @@ export function ResourcesLibrary({ categories, label, children }: {
             aria-controls={category.id}
             tabIndex={selected === category.id ? 0 : -1}
             className={styles.tab}
-            data-available={category.id === "tradingview"}
+            data-available={hasResources(category)}
             onClick={(event) => select(event, category.href)}
             onKeyDown={(event) => navigate(event, index)}
           >

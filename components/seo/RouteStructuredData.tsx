@@ -27,8 +27,8 @@ const routes: Record<string, RouteSchema> = {
   "/deudas": { name: "Gestión de deudas", description: "Herramienta educativa para comparar pagos de deuda, avalancha, bola de nieve, flujo mensual y abonos extraordinarios.", kind: "application", category: "FinanceApplication" },
   "/diagnostico": { name: "Diagnóstico del inversionista", description: "Diagnóstico educativo para ordenar horizonte, liquidez, experiencia, comportamiento y capacidad para asumir riesgo.", kind: "application", category: "FinanceApplication" },
   "/inversionista": { name: "Área inversionista", description: "Ruta educativa hacia herramientas de mercado e investigación.", kind: "page" },
-  "/proteccion": { name: "Simulador de decisiones financieras", description: "Simulador educativo de decisiones financieras con casos sobre liquidez, deuda, productos, finca raíz, ETF y portafolio.", kind: "application", category: "FinanceApplication" },
-  "/protege-tu-dinero": { name: "Alertas para tu dinero", description: "Checklist educativo de señales de alerta antes de evaluar una entidad, producto o propuesta de inversión.", kind: "application", category: "FinanceApplication" },
+  "/simuladordedecisiones": { name: "Simulador de decisiones financieras", description: "Simulador educativo de decisiones financieras con casos sobre liquidez, deuda, productos, finca raíz, ETF y portafolio.", kind: "application", category: "FinanceApplication" },
+  "/protege-tu-dinero": { name: "Protege tu dinero", description: "Diligencia previa de inversión y guía de actuación ante posibles irregularidades.", kind: "application", category: "FinanceApplication" },
   "/dashboard": { name: "Dashboard de régimen de mercado", description: "Dashboard educativo para ordenar señales de régimen de mercado, volatilidad, rotación, amplitud, flujos BTC ETF y proxy GLD.", kind: "application", category: "EducationalApplication" },
   "/analisisyperpectivas": { name: "Análisis y perspectivas", description: "Archivo de informes de mercado multi-activo.", kind: "collection" },
   "/analisiscuantitativo": { name: "Análisis cuantitativo", description: "Análisis educativo de precio, niveles históricos, riesgo, estacionalidad, horizontes y correlaciones entre activos.", kind: "application", category: "EducationalApplication" },
@@ -48,10 +48,10 @@ Object.assign(enRoutes, {
   "/en/debt": { name: "Debt management", description: "Educational tool for comparing debt payments, avalanche, snowball, monthly cash flow and extra payments.", kind: "application", category: "FinanceApplication" },
   "/en/diagnostic": { name: "Investor diagnostic", description: "Educational diagnostic for organizing horizon, liquidity, experience, behavior and capacity to take risk.", kind: "application", category: "FinanceApplication" },
   "/en/investor": { name: "Investor area", description: "Educational path to market and research tools.", kind: "page" },
-  "/en/protection": { name: "Financial decision simulator", description: "Educational financial-decision simulator covering liquidity, debt, products, real estate, ETFs and portfolios.", kind: "application", category: "FinanceApplication" },
-  "/en/protect-your-money": { name: "Money warning signs", description: "Educational red-flag checklist for reviewing an entity, product or investment proposal.", kind: "application", category: "FinanceApplication" },
+  "/en/financial-decision-simulator": { name: "Financial decision simulator", description: "Educational financial-decision simulator covering liquidity, debt, products, real estate, ETFs and portfolios.", kind: "application", category: "FinanceApplication" },
+  "/en/protect-your-money": { name: "Protect your money", description: "Investment due diligence and a response guide for suspected irregularities.", kind: "application", category: "FinanceApplication" },
   "/en/dashboard": { name: "Market Regime Dashboard", description: "Educational dashboard organizing market regime, volatility, rotation, breadth, BTC ETF flows and a GLD proxy.", kind: "application", category: "EducationalApplication" },
-  "/en/weekly-report": { name: "Weekly market report", description: "Multi-asset market-report archive.", kind: "collection" },
+  "/en/reports": { name: "Reports", description: "Multi-asset market-report archive.", kind: "collection" },
   "/en/quantitative-analysis": { name: "Quantitative analysis", description: "Educational analysis of price, historical levels, risk, seasonality, horizons and correlations across assets.", kind: "application", category: "EducationalApplication" },
   "/en/resources": { name: "Resources", description: "Open-source tools developed by Luigui Herrera to study statistical levels and market context.", kind: "collection" },
   "/en/methodology": { name: "Methodology", description: "My way of studying markets, building tools and putting my hypotheses to the test.", kind: "page" },
@@ -86,4 +86,3 @@ export function RouteStructuredData() {
   }
   return <JsonLd data={schemas} />;
 }
-

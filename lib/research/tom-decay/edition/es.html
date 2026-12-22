@@ -1,0 +1,248 @@
+<div class="hero"><div><div class="kicker">Persistencia de una ineficiencia de mercado tras su publicación</div>
+<h1>El fantasma de<br><em>una anomalía</em></h1><p class="deck">¿Se perdió la ventaja de invertir en el cambio de mes después de que se publicara el hallazgo?</p>
+<p class="by"><b>Luigui Herrera</b> <span>·</span> 18 ago 2026 · Revisión del 2 dic 2026</p>
+</div>
+ <picture class="surface"><source media="(max-width: 720px)" srcset="/research/tom-decay/edition-040/surface-es-mobile.svg"><img src="/research/tom-decay/edition-040/surface-es-desktop.svg" width="618" height="362" alt="S&P 500. Rendimiento medio de T−10 a T+10 en cinco periodos. La altura indica puntos básicos por sesión. La franja ocre marca T a T+3."></picture>
+ <aside class="sample"><div class="kicker">La ventana de estudio</div>
+<h2>Solo cuatro días de bolsa</h2><p>El último día de bolsa del mes y las tres sesiones que le siguen. Por ejemplo, así quedó el cambio de junio a julio de 2026 en el S&P 500.</p>
+<div class="calendar"><div><small>JUN</small><strong>30</strong><small>T</small></div>
+<div><small>JUL</small><strong>01</strong><small>T+1</small></div>
+<div><small>JUL</small><strong>02</strong><small>T+2</small></div>
+<div><small>JUL</small><strong>06</strong><small>T+3</small></div>
+</div>
+<p class="calendar-note">El viernes 3 de julio la bolsa cerró por el Día de la Independencia. Después del fin de semana, la tercera sesión fue el lunes 6. <a href="https://www.nyse.com/trade/hours-calendars" target="_blank" rel="noreferrer">Calendario de la NYSE</a></p>
+</aside></div>
+ <nav class="section-nav" aria-label="Índice"><a href="#lectura">La publicación</a><a href="#trayectoria">Evidencia histórica</a><a href="#regimenes">Los periodos</a><a href="#lectura-economica">Mi observación</a><a href="#metodo">Método y archivos</a></nav><div class="body">
+ <section id="lectura" class="opening"><div class="margin-title">La publicación</div>
+<div><h2>¿Cuál fue el hallazgo?</h2><p>En <a class="citation" href="#ref-lakonishok"><cite>Are Seasonal Anomalies Real? A Ninety-Year Perspective</cite></a> (1988), Josef Lakonishok y Seymour Smidt encontraron que el Dow Jones rendía más, en promedio, el último día de bolsa del mes y los tres primeros del siguiente que en el resto de las sesiones. Para captar los cuatro rendimientos de cierre a cierre, habría que comprar al cierre de la penúltima sesión del mes y vender al cierre de la tercera del siguiente. La tercera sesión marca el final de la ventana que midieron los autores. Vender antes habría dado el rendimiento de una ventana más corta.</p>
+<p>Como todavía circula en internet la idea de que conviene invertir en el cambio de mes, comparé la rentabilidad diaria media de esas cuatro sesiones con la del resto del mes. Antes de 1987, la diferencia era de 12,84 puntos básicos por sesión en el S&P 500. Repetí el cálculo con la serie de Kenneth French, que cubre un mercado estadounidense más amplio. Un punto básico equivale a 0,01 puntos porcentuales.</p>
+</div>
+</section>
+<section id="trayectoria" class="figure"><figure><div class="fig-head"><div class="kicker">Evidencia histórica</div>
+<h2>La prima en ventanas de diez años</h2><p>Cada punto compara las cuatro sesiones con el resto de los días de bolsa durante los diez años anteriores a la fecha indicada.</p>
+</div>
+ <div class="chart-controls"><label>Muestra <select id="source"><option value="both">Ambas fuentes</option><option value="0">S&amp;P 500</option><option value="1">Mercado de French</option></select></label><label><input id="bands" type="checkbox" checked> Intervalos al 95 %</label></div>
+ <div class="legend"><span class="s0">S&amp;P 500</span><span class="s1">Mercado de French</span><span>Prima diaria · pb</span></div>
+ <div id="plot" class="plot"></div>
+<label class="scrub" for="year">Examinar una ventana <input id="year" type="range" min="0" max="66" value="66"></label><div id="readout" class="readout" aria-live="polite"></div>
+ <figcaption>Fuentes: cierres reconstruidos del S&P 500 y mercado estadounidense de French/CRSP. Ventanas anuales solapadas desde 1960; la última termina en el corte efectivo de cada serie. Las bandas son intervalos puntuales de Newey–West. La línea horizontal marca una prima de cero. La vertical señala octubre de 1988, el mes de publicación del artículo de Lakonishok y Smidt.</figcaption>
+ <button class="link" data-table="rolling_premium">Examinar la tabla y descargar CSV</button></figure>
+</section>
+<section class="section" id="regimenes"><h2>La historia cambia al separar los periodos</h2><p>Tomo 1987 como referencia. Ese año <a class="citation" href="#ref-ariel">Robert Ariel</a> publicó un estudio sobre la primera mitad del mes. El artículo de Lakonishok y Smidt sobre las cuatro sesiones llegó en 1988. El siguiente corte es la decimalización. El 9 de abril de 2001 las bolsas estadounidenses completaron el paso de cotizar las acciones en fracciones de dólar, como 1/16 (6,25 centavos), a cotizarlas en centavos. ¿Seguía ahí la ventaja cuando cambió la forma de cotizar y, más adelante, cuando se acortó la liquidación? Para comprobarlo, mantengo las mismas cuatro sesiones en todos los periodos.</p>
+<p>Si dar a conocer la pauta hubiera bastado para eliminarla, esperaríamos ver una caída inmediata. Cuesta encajar esa explicación con la prima obtenida después de 1987. Desde ese año hasta abril de 2001 promedió 11,66 puntos básicos por sesión en el S&P 500 y 14,43 en el mercado de French. Al comparar esas primas con las del periodo anterior, los p-values son 0,814 y 0,716, respectivamente. <a class="citation" href="#ref-mcconnell">McConnell y Xu (2008)</a> también observaron la pauta en acciones estadounidenses con datos hasta 2005.</p>
+<div class="scrolltab" tabindex="0" role="region" aria-label="Prima por periodo y fuente"><table><thead><tr><th scope="col">Periodo</th><th scope="col">S&P 500 · pb/día</th><th scope="col">Mercado de French · pb/día</th></tr>
+</thead><tbody><tr><th scope="row">Antes de 1987</th><td>12,84</td><td>12,61</td></tr>
+<tr><th scope="row">1987 a decimalización</th><td>11,66</td><td>14,43</td></tr>
+<tr><th scope="row">Liquidación T+3</th><td>2,72</td><td>2,97</td></tr>
+<tr><th scope="row">Liquidación T+2</th><td>2,22</td><td>1,84</td></tr>
+<tr><th scope="row">Liquidación T+1</th><td>1,21</td><td>−3,35</td></tr>
+</tbody></table>
+</div>
+<p class="caption"><strong>Ojo, las tres filas de liquidación corresponden a tres fechas distintas.</strong> En Estados Unidos cambió dos veces la regla para entregar las acciones al comprador y el dinero al vendedor. El <strong>5 de septiembre de 2017</strong>, el plazo bajó de tres días hábiles a dos (T+2). El <strong>28 de mayo de 2024</strong>, bajó de dos días a uno (T+1). La fila T+3 empieza con la decimalización, el 9 de abril de 2001, aunque la liquidación a tres días ya regía desde 1995. Cada compraventa tiene su propio plazo de liquidación. <a href="https://www.sec.gov/newsroom/press-releases/2017-163" target="_blank" rel="noreferrer">SEC, 2017</a> · <a href="https://www.investor.gov/introduction-investing/general-resources/news-alerts/alerts-bulletins/investor-bulletins/new-t1-settlement-cycle-what-investors-need-know-investor-bulletin" target="_blank" rel="noreferrer">SEC, 2024</a>.</p>
+<p class="caption"><strong>¿Por qué me parece relevante la liquidación?</strong> Supongamos que el mes acaba un viernes y un fondo necesita el dinero ese día. Si esa semana no hay festivos, con T+3 el último día para vender es el martes. Con T+2 puede esperar al miércoles y con T+1, al jueves. Si a varios fondos les pasa lo mismo, parte de esas ventas podría concentrarse más cerca del cierre de mes.</p>
+<p>En el <a href="#trayectoria">gráfico</a>, la caída ya se ve al cierre de 1998. De la ventana que termina en 1997 a la que termina en 1998, la prima del S&P 500 baja de 13,35 a 5,46 puntos básicos por sesión. En French baja de 16,47 a 8,90. Las dos ventanas comparten nueve años. El salto entre ellas, por sí solo, no permite fechar una ruptura.</p>
+<p>En la tabla, la prima entre la decimalización y el paso a T+2 ronda los 3 puntos básicos en ambas muestras. Los p-values del cambio frente al periodo anterior son 0,149 en el S&P 500 y 0,066 en French. La pregunta de esta investigación es si la ventaja persiste o desaparece. Explicar por qué se deteriora requeriría otro estudio.</p>
+<details class="technical"><summary>Contraste del cambio entre periodos consecutivos</summary><div class="detail-body"><p>Contraste de la interacción entre el periodo y la ventana de cambio de mes. El p-value responde a la diferencia entre dos primas.</p>
+<div class="scrolltab" tabindex="0" role="region" aria-label="Cambio de prima entre periodos"><table><thead><tr><th scope="col">Transición</th><th scope="col">Fuente</th><th scope="col">Δ pb/día</th><th scope="col">p-value (HAC)</th><th scope="col">N</th></tr>
+</thead><tbody><tr><th scope="row">Antes de 1987 → 1987 a decimalización</th><td>S&P 500</td><td>−1,18</td><td>0,814</td><td>12900</td></tr>
+<tr><th scope="row">Antes de 1987 → 1987 a decimalización</th><td>Mercado de French</td><td>1,82</td><td>0,716</td><td>12988</td></tr>
+<tr><th scope="row">1987 a decimalización → Liquidación T+3</th><td>S&P 500</td><td>−8,94</td><td>0,149</td><td>7732</td></tr>
+<tr><th scope="row">1987 a decimalización → Liquidación T+3</th><td>Mercado de French</td><td>−11,45</td><td>0,066</td><td>7732</td></tr>
+<tr><th scope="row">Liquidación T+3 → Liquidación T+2</th><td>S&P 500</td><td>−0,49</td><td>0,955</td><td>5819</td></tr>
+<tr><th scope="row">Liquidación T+3 → Liquidación T+2</th><td>Mercado de French</td><td>−1,14</td><td>0,899</td><td>5819</td></tr>
+<tr><th scope="row">Liquidación T+2 → Liquidación T+1</th><td>S&P 500</td><td>−1,01</td><td>0,934</td><td>2249</td></tr>
+<tr><th scope="row">Liquidación T+2 → Liquidación T+1</th><td>Mercado de French</td><td>−5,19</td><td>0,687</td><td>2216</td></tr>
+</tbody></table>
+</div>
+</div>
+</details>
+</section>
+<section class="section" id="lectura-economica"><h2>¿Y hoy en día, qué?</h2><p>En la última década disponible, la ventaja estimada del S&P 500 fue de 1,64 puntos básicos diarios. El intervalo al 95 % va de −9,18 a 12,45. En French, la estimación es 0,02 y el intervalo va de −11,11 a 11,16. Con ese margen hay espacio tanto para una ventaja como para una penalización.</p>
+<p>¿Qué significa eso en dinero? Con 100.000 dólares invertidos, un punto básico equivale a 10 dólares. Antes de 1987, la diferencia media entre una sesión de cambio de mes y una del resto del mes era de 128,42 dólares en el S&P 500. En la última década de la muestra fue de 16,36 dólares por sesión. Para llevar esa diferencia a una operación habría que contar los costes de entrada y salida, lo que rinde el efectivo entre operaciones y el riesgo asumido. Aun así, <strong>no vale la pena, ya no existe una ventaja que lo amerite.</strong></p>
+<p class="pull">Si un gurú de internet me enseña un backtest rentable, suelo dudar, pero cuando tantas personas lo siguen, es mejor mostrar cómo verificarlo. No todo backtest rentable es una estrategia rentable en este momento, y viceversa.</p>
+</section>
+<section class="section" id="metodo"><h2>Cómo llegué a esas cifras</h2><p>Las tablas conservan los cortes del estudio de agosto. Puedes seguir una estimación desde el gráfico hasta el archivo que la produjo.</p>
+<button id="all-details" type="button" class="link">Abrir todos los apartados técnicos</button><details class="technical"><summary>Muestras, calendario y definición del retorno</summary><div class="detail-body"><p>Ambas series comienzan el 3 de enero de 1950. Para el S&P 500 uso variaciones de cierre a cierre del índice de precios. El primer precio sirve de base y carece de retorno. La serie termina el 17 de agosto de 2026. Para French sumo Mkt−RF y RF, divido por cien y conservo el universo estadounidense ponderado por capitalización basado en CRSP. El último retorno es del 30 de junio de 2026. Las fuentes comparten muchas acciones y aportan dos mediciones de un mismo mercado.</p>
+<p>T es el último día bursátil de cada mes. Fijé la ventana T a T+3 antes de estimar. Cada retorno utilizable entra una vez en la comparación diaria; la prueba mensual exige once sesiones hasta T, incluida T, y diez posteriores. Las fechas de procedencia, solapes y ocho cierres reconstruidos con FRED se pueden consultar a continuación.</p>
+<details class="technical"><summary>Procedencia detallada de los datos</summary><div class="detail-body"><h3>S&amp;P 500</h3><div class="scrolltab" tabindex="0" role="region" aria-label="Procedencia de los cierres del S&P 500"><table><thead><tr><th scope="col">Tramo</th><th scope="col">Qué utilicé</th><th scope="col">Fuente</th></tr>
+</thead><tbody><tr><th scope="row">3 ene 1950 – 28 dic 2023</th><td>Cierre ajustado del índice.</td><td><a href="https://github.com/fja05680/stock_market_calendar/blob/7041e86bf1f3a18c7b0a24a2fbb27031dc1388c5/%5EGSPC.csv" target="_blank" rel="noreferrer">Yahoo Finance · CSV</a></td></tr>
+<tr><th scope="row">29 dic 2023 – 26 jun 2025</th><td>Cierre del índice. Coincide con la serie anterior en las 2.263 sesiones de solape y con la siguiente en las 106 que comparten.</td><td><a href="https://github.com/ratinicaterina1-hue/VP-analyticsLSE/blob/f8f5a99d4136ec71742a64f9c6131bd92621bfcf/data/sp500/sp500_prices.csv" target="_blank" rel="noreferrer">Yahoo Finance · CSV</a></td></tr>
+<tr><th scope="row">27 jun 2025 – 17 ago 2026</th><td>Cierre ajustado del índice, con las ocho excepciones de la fila siguiente.</td><td><a href="https://github.com/SeedFlora/idx-daily-data/blob/e91a495d82a6286ea8f185e460c1ae2211dc6175/data/GSPC.csv" target="_blank" rel="noreferrer">Yahoo Finance · CSV</a></td></tr>
+<tr><th scope="row">31 jul y 3–11 ago 2026</th><td>Usé los cierres de S&P Dow Jones Indices distribuidos por FRED. El archivo anterior discrepaba el 31 de julio y omitía siete sesiones de agosto.</td><td><a href="https://fred.stlouisfed.org/data/SP500" target="_blank" rel="noreferrer">FRED · SP500</a></td></tr>
+</tbody></table>
+</div>
+<h3>Mercado estadounidense de Kenneth French</h3><p>Usé los factores diarios de la edición CRSP de junio de 2026, del 3 de enero de 1950 al 30 de junio de 2026. Sumé Mkt−RF y RF y dividí por 100 para pasar de porcentajes a retornos decimales. <a href="https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html" target="_blank" rel="noreferrer">Fuente original</a> · <a href="https://github.com/anshhkrishna/vol-forecast-garch-vs-ml/blob/7bf7b507994532893b389e4866f737a459f21c96/data/F-F_Research_Data_Factors_daily.csv" target="_blank" rel="noreferrer">CSV de junio de 2026</a></p>
+<h3>Cómo comprobé la reconstrucción</h3><p>En agosto conservé el código, las tablas y la huella del ZIP de French. Recuperé el CSV de aquella edición y reconstruí los cierres del S&P 500. Al volver a ejecutar la versión 0.3.1, las trece tablas de cada muestra coincidieron byte por byte con las de agosto. <a class="link" href="/research/tom-decay/downloads/tablas_anteriores.csv" download="tablas_anteriores.csv">Comparar las huellas · CSV</a></p>
+<p>SHA-256 del ZIP original de French en agosto · <code class="digest">39f9ae1d0e9f575024bc23145980ac270cea508fb67e592578b3f4d65f36d006</code></p>
+</div>
+</details>
+</div>
+</details>
+<details class="technical"><summary>Hipótesis, estimador e intervalos</summary><div class="detail-body"><p>Dentro de cada periodo estimo la diferencia de medias por mínimos cuadrados. D vale uno en las cuatro sesiones de cambio de mes y cero en las demás. β es la prima diaria. La hipótesis nula es β = 0; utilizo un contraste bilateral.</p>
+<div class="equation">rₜ = α + β Dₜ + εₜ</div>
+<p>Para comparar dos periodos añado el indicador del segundo periodo y su interacción con D. Contrasto que el coeficiente de la interacción sea cero. Calculo errores estándar HAC siguiendo a <a class="citation" href="#ref-newey">Newey y West (1987)</a>, con pesos de Bartlett, L = ⌊4(n/100)^(2/9)⌋ y ajuste n/(n−k). Los p-values se calculan con la normal bilateral. Los intervalos son β ± 1,96 errores estándar. Las ventanas móviles comparten observaciones y sus intervalos son puntuales.</p>
+</div>
+</details>
+<details class="technical"><summary>Robustez, fechas de ruptura y presión de venta</summary><div class="detail-body"><p>Al buscar retrospectivamente el año de mayor cambio absoluto estandarizado, el S&P 500 elige 1964 y French, 1991. Exigí diez años por lado. El p-value de la fecha elegida carece de ajuste por la búsqueda entre candidatos. Las dos fechas distintas son una razón más para evitar fechar una ruptura única.</p>
+<p>También comparé el retorno acumulado de T−3 a T−1 tras una caída en T−8 a T−4 con el observado tras un retorno previo no negativo. El rebote adicional fue de 30,04 pb en el S&P 500 (919 meses, p-value = 0,0148) y 23,44 pb en French (917 meses, p-value = 0,0585). Es una asociación entre retornos; la serie no identifica quién compró o vendió. Las comparaciones directas entre meses ordinarios, cierres de trimestre y cierres semestrales dan p-values > 0,20 en ambas muestras.</p>Los contrastes por liquidación, los cortes fijos y la cuadrícula completa de rupturas están en el explorador.</div>
+</details>
+<details class="technical"><summary>Qué cambió en la revisión de diciembre</summary><div class="detail-body"><p>La edición de agosto (0.3.1) clasificaba mal algunas sesiones en los extremos de las muestras. Corregí dos rendimientos del S&P 500 y cuatro de French. La última ventana móvil ahora termina en la fecha efectiva de cada fuente. Antes de corregir nada, las dos entradas reconstruidas reprodujeron byte a byte las 26 tablas de agosto. La tabla compara primas en puntos básicos por sesión.</p>
+<div class="scrolltab" tabindex="0" role="region" aria-label="Primas de las dos ediciones por fuente"><table><thead><tr><th scope="col">Fuente</th><th scope="col">Periodo</th><th scope="col"><time datetime="2026-08-18">18 ago 2026</time></th><th scope="col"><time datetime="2026-12-02">2 dic 2026</time></th></tr>
+</thead><tbody><tr><th scope="row">S&P 500</th><td>Antes de 1987</td><td>12,74</td><td>12,84</td></tr>
+<tr><th scope="row">S&P 500</th><td>1987 a decimalización</td><td>11,66</td><td>11,66</td></tr>
+<tr><th scope="row">S&P 500</th><td>Liquidación T+3</td><td>2,72</td><td>2,72</td></tr>
+<tr><th scope="row">S&P 500</th><td>Liquidación T+2</td><td>2,22</td><td>2,22</td></tr>
+<tr><th scope="row">S&P 500</th><td>Liquidación T+1</td><td>1,21</td><td>1,21</td></tr>
+<tr><th scope="row">Mercado de French</th><td>Antes de 1987</td><td>12,58</td><td>12,61</td></tr>
+<tr><th scope="row">Mercado de French</th><td>1987 a decimalización</td><td>14,43</td><td>14,43</td></tr>
+<tr><th scope="row">Mercado de French</th><td>Liquidación T+3</td><td>2,97</td><td>2,97</td></tr>
+<tr><th scope="row">Mercado de French</th><td>Liquidación T+2</td><td>1,84</td><td>1,84</td></tr>
+<tr><th scope="row">Mercado de French</th><td>Liquidación T+1</td><td>−4,19</td><td>−3,35</td></tr>
+</tbody></table>
+</div>
+<details class="technical"><summary>Nota original de revisión</summary><div class="detail-body"><div class="revision-note"><h3>El fantasma de una anomalía</h3><p>Luigui Herrera · Nota de revisión · 2 de diciembre de 2026</p>
+<p>El 30 de junio de 2026 fue el último día bursátil del mes. En la primera versión del estudio, ese día entró en el grupo con el que comparo los cambios de mes. La serie de Kenneth French terminaba allí y el código esperaba ver las sesiones de julio para reconocer el cierre de junio. Al volver al inicio de la muestra encontré el mismo problema por el otro extremo: las primeras sesiones de enero de 1950 también habían quedado fuera del grupo que les correspondía.</p>
+<p>¿Cuánto cambia la lectura al poner esas sesiones en su sitio? El mayor ajuste aparece en el periodo más reciente del mercado estadounidense de French. La prima pasa de −4,19 a −3,35 puntos básicos por día. La estimación sigue siendo negativa, aunque el intervalo de confianza admite resultados de ambos signos. Con la historia disponible desde el paso a T+1, me parece prematuro concluir que hoy exista una penalización por estar invertido durante el cambio de mes.</p>
+<p><strong>Prima diaria del cambio de mes</strong> · Puntos básicos por sesión</p>
+<div class="scrolltab" tabindex="0" role="region" aria-label="Comparación de primas en la nota original"><table><thead><tr><th scope="col">Periodo</th><th scope="col">S&amp;P 500 anterior</th><th scope="col">S&amp;P 500 revisado</th><th scope="col">Mercado de EE. UU. anterior</th><th scope="col">Mercado de EE. UU. revisado</th></tr>
+</thead><tbody><tr><th scope="row">Antes de 1987</th><td>12,74</td><td>12,84</td><td>12,58</td><td>12,61</td></tr>
+<tr><th scope="row">Desde 1987 hasta la decimalización</th><td>11,66</td><td>11,66</td><td>14,43</td><td>14,43</td></tr>
+<tr><th scope="row">Desde la decimalización hasta T+2</th><td>2,72</td><td>2,72</td><td>2,97</td><td>2,97</td></tr>
+<tr><th scope="row">T+2</th><td>2,22</td><td>2,22</td><td>1,84</td><td>1,84</td></tr>
+<tr><th scope="row">T+1</th><td>1,21</td><td>1,21</td><td>−4,19</td><td>−3,35</td></tr>
+</tbody></table>
+</div>
+<p>Lo que más me interesa de la tabla son las dos filas del medio. Cuando el efecto ya era conocido, la ventaja todavía superaba los 11 puntos básicos diarios en ambas fuentes. En el periodo posterior a 2001 rondaba los 3. La diferencia económica es considerable. Al contrastar directamente esos dos periodos, los valores p son 0,149 en el S&amp;P 500 y 0,066 en French. Con ese resultado puedo describir el deterioro, pero atribuírselo a la decimalización sería ir más lejos de lo que permiten los datos.</p>
+<p>También ajusté dónde termina la última ventana móvil. Para el S&amp;P 500, los diez años hasta el 17 de agosto de 2026 arrojan una prima de 1,64 puntos básicos diarios, con un intervalo al 95 % de −9,18 a 12,45. Para French, los diez años hasta el 30 de junio dan 0,02, con un intervalo de −11,11 a 11,16. Si tuviera que valorar esta pauta con la información más reciente del estudio, ese margen de incertidumbre pesaría más en mi lectura que el promedio de los últimos 75 años.</p>
+<p>Para comprobar la revisión, primero repetí el cálculo anterior con las dos series reconstruidas. Las 26 tablas CSV coincidieron byte a byte con las guardadas en agosto. Luego apliqué la corrección sobre esas mismas series y contrasté las diez estimaciones con el comando Newey-West de Stata. En total cambiaron de grupo dos rendimientos del S&amp;P 500 y cuatro del mercado de French. La primera sesión del S&amp;P 500 sigue sin retorno porque la muestra comienza con su precio de cierre.</p>
+</div>
+</div>
+</details>
+</div>
+</details>
+<details class="technical" id="explorer"><summary>Explorar las 26 tablas de resultados</summary><div class="detail-body"><p>Trece tablas por muestra. Conservé los nombres de las columnas del motor para poder cotejarlas con el código. Los rendimientos y sus errores están en unidades decimales (× 10.000 para obtener pb). Las tasas de acierto y las proporciones también se expresan como fracciones.</p>
+<div class="chart-controls"><label>Fuente <select id="table-src"><option value="0">S&amp;P 500</option><option value="1">Mercado de French</option></select></label><label>Tabla <select id="tables"></select></label></div>
+<div id="grid"></div>
+<div class="pager"><button id="prev">Anterior</button><span id="counts" aria-live="polite"></span><button id="next">Siguiente</button></div>
+<a id="csv" class="link" href="/research/tom-decay/data/yahoo/publication_regime_summary.csv" download="yahoo_sp500-publication_regime_summary.csv">Descargar esta tabla (CSV)</a></div>
+</details>
+<details class="technical"><summary>Reproduce la investigación</summary><div class="detail-body"><p>El paquete contiene el .do de Stata, el motor Python y las dos series con las que calculé las tablas. Si quieres cotejar una ejecución propia, también puedes descargar mis resultados.</p>
+<ul class="resource-list"><li><span>El paquete con las series diarias está pendiente de autorización para su distribución.</span></li>
+<li><a class="link" href="/research/tom-decay/downloads/resultados-0.4.0.zip" download="resultados-0.4.0.zip">Descargar resultados y manifiestos</a><small>ZIP</small></li>
+<li><a class="link" href="/research/tom-decay/downloads/PACKAGE_SHA256.json" download="PACKAGE_SHA256.json">Consultar las huellas SHA-256</a><small>JSON</small></li>
+</ul><details class="technical"><summary>Instrucciones completas</summary><div class="detail-body"><ol class="steps"><li>Descomprime el paquete completo. En Stata, elige la carpeta descomprimida desde <b>File → Change working directory</b> o con <code>cd</code>.</li>
+<li>Comprueba con <code>python query</code> que Stata apunta a un intérprete con NumPy y pandas. Para elegir otro, ejecuta <code>set python_exec "/ruta/al/python"</code> antes de iniciar Python en esa sesión.</li>
+<li>Ejecuta <code>do reproduce_tom_decay.do</code>. El script verifica las huellas, lee las dos series incluidas y escribe en <code>tom_decay_outputs_v040</code>. Coteja las diez primas y sus errores estándar con la referencia calculada en Stata. Para elegir otro destino, pasa las dos rutas al .do, primero la del paquete y después la de salida.</li>
+<li>Para volver a comprobar las salidas desde la terminal, usa <code>python verificar.py --resultados tom_decay_outputs_v040</code>. Para ejecutar las pruebas del motor, usa <code>python -m unittest discover -s tests -v</code>.</li>
+</ol><h3>Dónde encontrar cada resultado</h3><ul class="results-index"><li><code>publication_regime_summary.csv</code> · Prima, número de sesiones y contraste HAC de cada periodo. Multiplica los retornos por 10.000 para obtener puntos básicos.</li>
+<li><code>publication_adjacent_tests.csv</code> · Contraste directo de la diferencia entre dos primas consecutivas.</li>
+<li><code>rolling_premium.csv</code> · Ventanas de diez años hasta la última sesión disponible de cada serie.</li>
+<li><code>research_report.json</code> · Cobertura, procedencia y sesiones con retorno ausente o clasificación incierta.</li>
+<li><code>manifest.json</code> · Tamaño y huella de cada archivo de la ejecución.</li>
+</ul><p>Los cortes son inclusivos. Con datos propios, usa un calendario bursátil completo. El motor excluye las sesiones que no puede clasificar. Si falta un cierre, faltan el retorno de ese día y el del siguiente. La comparación mensual exige once sesiones hasta el fin de mes y diez posteriores.</p>
+<p>El .do puede repetirse en su carpeta de salida. El comando independiente requiere <code>replace</code> y una salida anterior íntegra para sustituirla. Si buscas datos actualizados, puedes usar <code>source(yahoo)</code> (requiere yfinance) o <code>source(french)</code>. La reproducción de esta edición usa los archivos incluidos.</p>
+<p class="caption">Versiones de esta revisión · StataNow 18.5 MP · Python 3.11.16 · NumPy 1.26.4 · pandas 2.0.3</p>
+</div>
+</details>
+</div>
+</details>
+<details class="technical"><summary>Código</summary><div class="detail-body"><details class="technical"><summary>Stata · Ejecutar las dos muestras</summary><div class="detail-body"><p>El .do llama al mismo comando con dos entradas y dos fechas finales. Cada ejecución escribe en su propia carpeta.</p>
+<figure class="code-excerpt"><figcaption>reproduce_tom_decay.do · líneas 23–29</figcaption><pre tabindex="0"><code>qtomdecay ^GSPC, source(yahoo) from(&quot;1950-01-01&quot;) to(&quot;2026-08-17&quot;) ///
+    data(`&quot;`package_dir&#x27;/inputs/yahoo.csv&quot;&#x27;) ///
+    save(`&quot;`output_dir&#x27;/yahoo_sp500&quot;&#x27;) replace
+
+qtomdecay USMKT, source(french) from(&quot;1950-01-01&quot;) to(&quot;2026-06-30&quot;) ///
+    data(`&quot;`package_dir&#x27;/inputs/french.csv&quot;&#x27;) ///
+    save(`&quot;`output_dir&#x27;/french_us_market&quot;&#x27;) replace</code></pre></figure>
+</div>
+</details>
+<details class="technical"><summary>Python · Leer los precios y los factores</summary><div class="detail-body"><p>Primero se comprueban la huella del CSV y el símbolo. Para el S&P 500 el motor parte del cierre ajustado. Para French reconstruye el retorno diario sumando el exceso de mercado y el tipo libre de riesgo.</p>
+<figure class="code-excerpt"><figcaption>qtomdecay_core.py · líneas 203–215</figcaption><pre tabindex="0"><code>def load_snapshot(cfg):
+    filename = Path(cfg.data_file)
+    entry = SNAPSHOTS[cfg.source]
+    if _sha256(filename) != entry[&quot;sha256&quot;]:
+        raise QTOMDecayError(f&quot;Snapshot checksum mismatch: {filename.name}&quot;)
+    if cfg.symbol != entry[&quot;symbol&quot;]:
+        raise QTOMDecayError(f&quot;Snapshot is for {entry[&#x27;symbol&#x27;]}&quot;)
+    df = pd.read_csv(filename, parse_dates=[&quot;date&quot;], float_precision=&quot;round_trip&quot;)
+    if cfg.source == &quot;yahoo&quot;:
+        df[&quot;close&quot;] = df[&quot;adj_close&quot;]
+        df = _normalize(df)
+    else:
+        df[&quot;return&quot;] = (df[&quot;mkt_rf_pct&quot;] + df[&quot;rf_pct&quot;]) / 100</code></pre></figure>
+</div>
+</details>
+<details class="technical"><summary>Python · Marcar las cuatro sesiones</summary><div class="detail-body"><p>Las tres primeras sesiones reciben un uno. El último día se reconoce por el cambio al mes siguiente o por la fecha de fin de mes. Una observación dudosa queda sin etiqueta. La función también asigna el periodo de mercado.</p>
+<figure class="code-excerpt"><figcaption>qtomdecay_core.py · líneas 298–313</figcaption><pre tabindex="0"><code>    early = position &lt; 3
+    known_first = months.isin(known_open) | (dates.dt.day &lt;= 3)
+    labels = pd.Series(0.0, index=out.index)
+    labels.loc[early &amp; ~known_first] = np.nan
+    labels.loc[early &amp; known_first] = 1
+    next_month = months.shift(-1)
+    following = df.attrs.get(&quot;next_session&quot;)
+    if following:
+        next_month.iloc[-1] = pd.Timestamp(following).to_period(&quot;M&quot;)
+    last_known = (next_month == months + 1) | dates.dt.is_month_end
+    unknown_end = (next_month.isna() | (next_month &gt; months + 1)) &amp; ~last_known
+    labels.loc[unknown_end &amp; (labels != 1)] = np.nan
+    labels.loc[last_known] = 1
+    out[&quot;tom_day&quot;] = labels
+    out[&quot;publication_regime&quot;]=out[&quot;date&quot;].map(publication_regime)
+    out[&quot;settlement_regime&quot;]=out[&quot;date&quot;].map(settlement_regime)</code></pre></figure>
+</div>
+</details>
+<details class="technical"><summary>Python · Estimar la prima y su incertidumbre</summary><div class="detail-body"><p>En cada periodo se regresa el retorno sobre una constante y el indicador de cambio de mes. El coeficiente del indicador es la diferencia media diaria. La función ols_hac calcula su error estándar de Newey–West.</p>
+<figure class="code-excerpt"><figcaption>qtomdecay_core.py · líneas 343–353</figcaption><pre tabindex="0"><code>def premium_summary(daily,col,hac_lags=-1):
+    rows=[]
+    for reg,z in daily.groupby(col,sort=False):
+        z=z.dropna(subset=[&quot;return&quot;]).copy()
+        if len(z)&lt;50: continue
+        y=z[&quot;return&quot;].to_numpy(float)
+        tom=z[&quot;tom_day&quot;].to_numpy(float)
+        b,se,L=ols_hac(y,np.column_stack([np.ones(len(z)),tom]),hac_lags)
+        zz=b[1]/se[1] if se[1]&gt;0 else np.nan
+        tr=z.loc[z.tom_day==1,&quot;return&quot;]
+        nr=z.loc[z.tom_day==0,&quot;return&quot;]</code></pre></figure>
+</div>
+</details>
+<details class="technical"><summary>Python · Construir el gráfico móvil</summary><div class="detail-body"><p>Para cada fecha del gráfico, el motor retrocede diez años y vuelve a estimar la prima usando las sesiones de esa ventana. Añade la última observación disponible cuando la muestra termina antes de diciembre.</p>
+<figure class="code-excerpt"><figcaption>qtomdecay_core.py · líneas 555–567</figcaption><pre tabindex="0"><code>    if last not in endpoints and last - pd.DateOffset(years=years) &gt;= first:
+        endpoints = endpoints.append(pd.DatetimeIndex([last]))
+    rows=[]
+    for endpoint in endpoints:
+        start=endpoint-pd.DateOffset(years=years)
+        w=z[(z.date&gt;start)&amp;(z.date&lt;=endpoint)]
+        if len(w)&lt;years*200:
+            continue
+        y=w[&quot;return&quot;].to_numpy(float)
+        tom=w[&quot;tom_day&quot;].to_numpy(float)
+        b,se,L=ols_hac(y,np.column_stack([np.ones(len(w)),tom]),hac_lags)
+        zz=b[1]/se[1] if se[1]&gt;0 else np.nan
+        crit=ND.inv_cdf(.975)</code></pre></figure>
+</div>
+</details>
+<details class="technical"><summary>Stata · Contrastar el cálculo por separado</summary><div class="detail-body"><p>Este segundo .do estima con newey la prima y su error estándar dentro de cada uno de los cinco periodos y para cada fuente. El .do principal compara sus salidas con la referencia guardada en newey_stata.csv.</p>
+<figure class="code-excerpt"><figcaption>newey_independiente.do · líneas 29–37</figcaption><pre tabindex="0"><code>    forvalues i=1/5 {
+        qui count if regime == `i&#x27; &amp; !missing(ret)
+        local n = r(N)
+        local lag = floor(4*(`n&#x27;/100)^(2/9))
+        qui count if regime == `i&#x27; &amp; tom == 1 &amp; !missing(ret)
+        local nt = r(N)
+        qui newey ret tom if regime == `i&#x27;, lag(`lag&#x27;)
+        post `results&#x27; (&quot;`dataset&#x27;&quot;) (`i&#x27;) (`n&#x27;) (`nt&#x27;) (_b[tom]) (_se[tom])
+    }</code></pre></figure>
+</div>
+</details>
+<ul class="resource-list"><li><a class="link" href="/research/tom-decay/downloads/reproduce_tom_decay.do" data-code="reproduce_tom_decay.do">Leer el .do principal</a><small>DO</small></li>
+<li><a class="link" href="/research/tom-decay/downloads/qtomdecay_core.py" data-code="qtomdecay_core.py">Leer el motor Python</a><small>PY</small></li>
+<li><a class="link" href="/research/tom-decay/downloads/newey_independiente.do" data-code="newey_independiente.do">Leer la verificación independiente</a><small>DO</small></li>
+</ul></div>
+</details>
+<details class="technical"><summary>Bibliografía</summary><div class="detail-body"><ul class="bib"><li id="ref-ariel" tabindex="-1"><b>Ariel (1987).</b> <a href="https://doi.org/10.1016/0304-405X(87)90066-3" target="_blank" rel="noreferrer">A Monthly Effect in Stock Returns</a></li>
+<li id="ref-lakonishok" tabindex="-1"><b>Lakonishok & Smidt (1988).</b> <a href="https://doi.org/10.1093/rfs/1.4.403" target="_blank" rel="noreferrer">Are Seasonal Anomalies Real? A Ninety-Year Perspective</a></li>
+<li id="ref-mcconnell" tabindex="-1"><b>McConnell & Xu (2008).</b> <a href="https://doi.org/10.2469/faj.v64.n2.11" target="_blank" rel="noreferrer">Equity Returns at the Turn of the Month</a></li>
+<li id="ref-newey" tabindex="-1"><b>Newey & West (1987).</b> <a href="https://doi.org/10.2307/1913610" target="_blank" rel="noreferrer">A Simple, Positive Semi-Definite, Heteroskedasticity and Autocorrelation Consistent Covariance Matrix</a></li>
+</ul></div>
+</details>
+</section>
+</div>

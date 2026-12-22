@@ -13,26 +13,68 @@ import type { DashboardData } from "@/lib/dashboard/types";
 import { getMcClellanData } from "./get-mcclellan-data";
 import { getPublishedCapitalFlows } from "./get-published-capital-flows";
 
-async function loadCommonDashboardSnapshot() {
-  const [btcEtfFlows, vixData, vixTermStructure, gldFlowPressure, breadth, publishedFlows] = await Promise.all([
-    getBtcEtfFlowsData(),
-    getVixData(),
-    getVixTermStructureData(),
-    getGldFlowPressure(),
-    getMcClellanData(),
-    getPublishedCapitalFlows(),
+async function readPublishedInputs() {
+  const [vixTermStructure, breadth, publishedFlows] = await Promise.all([
+    getVixTermStructureData(), getMcClellanData(), getPublishedCapitalFlows(),
   ]);
-  return {btcEtfFlows,vixData,vixTermStructure,gldFlowPressure,breadth,publishedFlows,capturedAt:new Date().toISOString()};
+  return {vixTermStructure, breadth, publishedFlows};
 }
 
-// Sector availability is read outside Next's aggregate cache. A partial result
-// can never become the five-minute authoritative source for both languages.
-const getSharedDashboardSnapshot=unstable_cache(loadCommonDashboardSnapshot,
-  ["dashboard-shared-market-snapshot-v7-eth-strong-etag"],{revalidate:300,tags:["dashboard-shared-market-snapshot"]});
+const usePublishedEditions = process.env.VERCEL_ENV === "production";
+
+async function loadCommonDashboardSnapshot() {
+  const [btcEtfFlows, vixData, gldFlowPressure, inputs] = await Promise.all([
+    getBtcEtfFlowsData(),
+    getVixData(),
+    getGldFlowPressure(),
+    usePublishedEditions ? null : readPublishedInputs(),
+  ]);
+  return {btcEtfFlows, vixData, gldFlowPressure, inputs, capturedAt:new Date().toISOString()};
+}
+
+const captureLifetimeSeconds = 300;
+type MarketCapture = Awaited<ReturnType<typeof loadCommonDashboardSnapshot>>;
+let lastCapture: MarketCapture | undefined;
+let refreshing: Promise<MarketCapture> | undefined;
+
+function captureMarketSources() {
+  // The stale read and Next's background refresh can arrive together in this
+  // instance. Both must observe the same set of source results.
+  refreshing ??= loadCommonDashboardSnapshot().then(capture => {
+    lastCapture = capture;
+    return capture;
+  }).finally(() => { refreshing = undefined; });
+  return refreshing;
+}
+
+const readSharedCapture = unstable_cache(captureMarketSources.bind(undefined),
+  ['dashboard-shared-market-snapshot-v9', process.env.VERCEL_ENV ?? 'local'], {
+    revalidate: captureLifetimeSeconds, tags: ['dashboard-shared-market-snapshot'],
+  });
+
+function isRecentCapture(capture: MarketCapture | undefined): capture is MarketCapture {
+  const age = Date.now() - Date.parse(capture?.capturedAt ?? '');
+  return age >= 0 && age < captureLifetimeSeconds * 1000;
+}
+
+async function getSharedDashboardSnapshot() {
+  const shared = await readSharedCapture();
+  if (isRecentCapture(shared)) return shared;
+  // Next can serve an expired aggregate on the first request after inactivity.
+  // Its embedded availability flags were evaluated at its capture time.
+  return isRecentCapture(lastCapture) ? lastCapture : captureMarketSources();
+}
 
 export const getDashboardData=cache(async():Promise<DashboardData>=>{
-  const [common,sectorEtfs]=await Promise.all([getSharedDashboardSnapshot(),getSectorEtfsData()]);
-  const {btcEtfFlows,vixData,vixTermStructure,gldFlowPressure,breadth,publishedFlows,capturedAt}=common;
+  // Next bypasses a nested unstable_cache. Read the editions at request scope
+  // so home and dashboard reuse each producer's tagged, verified publication.
+  const [common, sectorEtfs, inputs] = await Promise.all([
+    getSharedDashboardSnapshot(), getSectorEtfsData(), usePublishedEditions ? readPublishedInputs() : null,
+  ]);
+  const published = inputs ?? common.inputs;
+  if (!published) throw new Error("Missing dashboard publication inputs");
+  const {vixTermStructure, breadth, publishedFlows} = published;
+  const {btcEtfFlows, vixData, gldFlowPressure, capturedAt} = common;
   const regimeSummary=buildRegimeSummary({btcEtfFlows,sectorRotation:sectorEtfs.rotation,vix:vixData});
   const data:DashboardData={
     dashboardModules:[sectorEtfs.module,vixData.module,btcEtfFlows.module],

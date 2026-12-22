@@ -104,3 +104,15 @@
 @media (prefers-reduced-motion:reduce) {
   .page *,.page *::before,.page *::after { transition: none !important; animation: none !important; scroll-behavior: auto; }
 }
+
+.brierGrid { width: 100%; margin-top: 8px; border-collapse: separate; border-spacing: 2px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.brierGrid caption { text-align: left; padding: 2px 0 8px; color: var(--research-green); }
+.brierGrid caption strong { font-family: var(--font-research-display),Georgia,serif; font-size: 24px; }
+.brierGrid th { padding: 2px 4px; text-align: left; font-weight: 500; }
+.brierGrid thead th:not(:first-child) { text-align: center; }
+.brierGrid td { width: 25%; padding: 3px 4px; text-align: center; font-family: ui-monospace,monospace; }
+.brierPale { background: #d7e8df; color: #173c36; }
+.brierLight { background: #a4d0bf; color: #133a31; }
+.brierMid { background: #326e61; color: #fff; }
+.brierDark { background: #11524a; color: #fff; }
+.brierNote { margin-top: 8px; color: var(--research-muted); font-size: 12px; line-height: 1.55; }

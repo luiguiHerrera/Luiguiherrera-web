@@ -1,0 +1,15 @@
+# Dashboard · admisión de la curva VX
+
+La fecha económica procede del encabezado de liquidaciones de Cboe CFE junto a su enlace oficial de descarga para esa misma fecha. Los códigos de mes y de año y las fechas efectivas de vencimiento identifican los nueve primeros meses en serie que siguen vivos. VX1, VX2 y VX3 mantienen sus puestos incluso si falta una observación intermedia. Las pendientes conservan sus fórmulas y requieren ambos extremos. Los contratos semanales, las operaciones TAS y los vencimientos adicionales del ciclo trimestral quedan fuera de la curva publicada. [Cboe · liquidaciones oficiales](https://www.cboe.com/markets/us/futures/market-statistics/settlement/futures/daily/) · [CFE · regla 1202(b)](https://cdn.cboe.com/resources/regulation/rule_book/cfe-rule-book.pdf)
+
+La regla de vencimiento fija el miércoles treinta días antes del tercer viernes del mes siguiente y prevé el ajuste al día hábil anterior si ese miércoles o viernes es festivo de opciones. En el rango usado se contrastaron los contratos con Cboe, incluido el adelanto del vencimiento de mayo de 2027 al martes 18 por Juneteenth. Para determinar los festivos se reutiliza el calendario revisado de la web de 2024–2028. Ampliar sus años y verificar los festivos con Cboe es necesario antes de que el ciclo de nueve vencimientos salga de esa cobertura. [Cboe · horario y calendarios](https://www.cboe.com/about/hours/us-futures) · [Aviso de mayo de 2027](https://cdn.cboe.com/resources/product_update/2026/CFE-Futures-Contract-Expirations-for-Current-Products-to-be-Added-in-August-2026.pdf)
+
+| Situación | Admisión |
+|---|---|
+| Nueve contratos consecutivos con identidad y liquidación válidas | Se acepta la publicación oficial fechada. |
+| Ocho durante el roll | Deben conservarse los ocho supervivientes. La tabla de Cboe o el archivo verificado debe acreditar la identidad del contrato que vence exactamente ese día. |
+| Ocho en otra fecha | Se contrasta el HTML con el CSV de su enlace fechado. El nombre del archivo, los ocho contratos, sus vencimientos y sus precios deben coincidir. Se conserva la huella de los bytes y de la lista cotizada. |
+| Falta un contrato intermedio, una cotización, el contraste de la cola, o se pierde un contrato vivo conocido | Se sirve la última curva admitida con su fecha original. Sin archivo previo, los indicadores quedan pendientes. |
+| Archivo antiguo | Se comprueban huella, fecha y asignación económica de cada contrato. Una adquisición completa puede reparar un archivo inválido por escritura condicional. |
+
+El 17 de noviembre de 2026 había nueve contratos vivos, del VX/X6 al VX/N7. El 18 venció VX/X6. Los días 19 y 20 seguían cotizando ocho. El 23, VX/Q7 tenía ya liquidación. Una tabla del lunes truncada a los ocho del viernes preserva todos los supervivientes y aun así omite un contrato real. La verificación adicional evita admitirla. La comparación entre HTML y CSV comparte proveedor. Acredita la concordancia de dos representaciones oficiales y tiene ese límite de independencia. [Archivo de productos CFE](https://www.cboe.com/markets/us/futures/product-level-system-parameters)

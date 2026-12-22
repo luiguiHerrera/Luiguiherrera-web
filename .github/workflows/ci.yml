@@ -73,6 +73,7 @@ jobs:
           set -euo pipefail
           node --import ./scripts/trends-test-register.mjs --experimental-test-module-mocks --experimental-strip-types --test --test-reporter=tap \
             lib/about/about.test.tsx \
+            lib/protection/calculations.test.ts \
             lib/portfolio-fragility/*.test.ts \
             lib/trends/trends.test.tsx lib/trends/research/*.test.tsx \
             lib/dashboard/capital-flow-comparison.test.mjs lib/dashboard/capital-flows-source.test.mjs lib/dashboard/spy-flow-publication.test.mjs lib/dashboard/durable-flow-publication.test.mjs lib/dashboard/private-flow-store.test.mjs lib/dashboard/adapters/vix-term-structure.test.ts \
@@ -1279,3 +1280,42 @@ jobs:
           if-no-files-found: error
           retention-days: 90
           overwrite: false
+
+  pfl-scope:
+    name: Detect Portfolio Fragility Lab changes
+    if: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      changed: ${{ steps.diff.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - id: diff
+        name: Match PFL files independently of Statistical Levels
+        shell: bash
+        env:
+          CHANGE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          base="$CHANGE_BASE"
+          if ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            base="$(git merge-base HEAD origin/main)"
+          fi
+          paths=(components/portfolio-fragility lib/portfolio-fragility public/pfl 'scripts/portfolio-fragility-*' 'scripts/pfl-*' 'docs/research/pfl-*' '.github/workflows/portfolio-fragility.yml' '.github/workflows/pfl-etfiq-candidate.yml')
+          if git diff --quiet "$base"...HEAD -- "${paths[@]}"; then
+            echo 'changed=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+          fi
+
+  pfl-validation:
+    name: Run Portfolio Fragility Lab validation
+    needs: pfl-scope
+    if: ${{ needs.pfl-scope.outputs.changed == 'true' }}
+    uses: ./.github/workflows/portfolio-fragility.yml
+    permissions:
+      contents: read

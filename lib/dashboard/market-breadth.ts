@@ -15,7 +15,7 @@ function formatPpSpread(value: number | null | undefined, benchmark: number | nu
   return `${spread > 0 ? "+" : ""}${spread.toFixed(1)} pp`;
 }
 
-export function buildMarketBreadthValues(data: WeeklyReportData, locale: "es" | "en"): MarketBreadthValues {
+export function buildMarketBreadthValues(data: Pick<WeeklyReportData, "statisticalLevels"> & { sectors: Pick<WeeklyReportData["sectors"], "data"> }, locale: "es" | "en"): MarketBreadthValues {
   const statsByTicker = new Map(data.statisticalLevels.map((asset) => [asset.ticker, asset]));
   const spyLevel = statsByTicker.get("SPY");
   const rspLevel = statsByTicker.get("RSP");
