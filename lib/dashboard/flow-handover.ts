@@ -21,13 +21,14 @@ function matches(model:CapitalFlowAssetPreview, edition:Edition | undefined) {
     handoverFingerprint(model) === edition.editionHash;
 }
 
-const spyClose = publishedSpy as CapitalFlowAssetPreview;
-const spyEdition = {sourceHash:publishedSpy.sourceHash, editionHash:handoverFingerprint(spyClose)};
+// Preserve the exact published decimal representation through the JS minifier.
+const spyClose = JSON.parse(publishedSpy.modelJson) as CapitalFlowAssetPreview;
+const spyEdition = {sourceHash:spyClose.sourceHash!, editionHash:handoverFingerprint(spyClose)};
 
 // Use the dated issuer-derived edition only after a legacy archive matched a pinned
 // fingerprint and the receipt reader established that the first journal is absent.
 export function retainedHandoverModel(model:CapitalFlowAssetPreview) {
-  return model.id === 'sp500' && model.cutoffDate && model.cutoffDate < publishedSpy.cutoffDate
+  return model.id === 'sp500' && model.cutoffDate && spyClose.cutoffDate && model.cutoffDate < spyClose.cutoffDate
     ? spyClose : model;
 }
 
