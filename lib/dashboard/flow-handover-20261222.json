@@ -5,15 +5,47 @@
       "editionHash": "6da2e3bb5d7b953261c8b1103980ad7b25c6a0036e69b8843e85d2cf81941390"
     },
     "gold": {
+      "observedAt": "2026-12-22T03:58:43.897Z",
+      "presentationHash": "6dc439f0ed665b795703707e44162593a6502206a83001bb4102f4743105448e",
       "sourceHash": "2b326eb062212cddf3181ee4d2d495d35e137d697befa8d36a3611e40a110e6e",
       "editionHash": "1ce157c9e25d82ffb3d09ca9c19e687e2771b911c2e8f1e1cdfe26489b4f2694"
     },
     "btc": {
+      "observedAt": "2026-12-22T03:58:43.984Z",
+      "presentationHash": "eb59113a601a474f6f670737bc0cad4119ae13fa2a5cf0f4371928875df98e7b",
       "sourceHash": "c0ae07bf5dd3b5e4b363c69767dab1b7936ce37988e7e5439f110baf0018cace",
       "editionHash": "f3876de219e0e9567485dc50c735af9fc30d901b9b750b2dff3867ffc9c2119f"
     }
   },
   "eth": {
+    "sourcePartialFunds": [
+      {
+        "ETHA": null,
+        "ETHB": null,
+        "FETH": 5800000,
+        "ETHW": 0,
+        "TETH": 0,
+        "ETHV": null,
+        "QETH": null,
+        "EZET": null,
+        "MSSE": 0,
+        "ETHE": null,
+        "ETH": 6200000
+      },
+      {
+        "ETHA": 14600000,
+        "ETHB": null,
+        "FETH": 5800000,
+        "ETHW": 0,
+        "TETH": 0,
+        "ETHV": null,
+        "QETH": null,
+        "EZET": null,
+        "MSSE": 0,
+        "ETHE": null,
+        "ETH": 6200000
+      }
+    ],
     "disputedArchive": {
       "sourceHash": "43ad58a5833f7a519ab1d502f8e8a811a8067fb4a995497f3509d5cb738ffada",
       "editionHash": "87bc46e5a73cbd78aeacde5a149a2957efde461e669a42247b58f61c68c31afa"

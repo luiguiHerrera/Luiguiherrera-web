@@ -21,6 +21,19 @@ function matches(model:CapitalFlowAssetPreview, edition:Edition | undefined) {
     handoverFingerprint(model) === edition.editionHash;
 }
 
+// A second read of identical issuer bytes is not a new financial edition.
+function repeatedEdition(model:CapitalFlowAssetPreview) {
+  if ((model.id !== 'gold' && model.id !== 'btc') || !model.retrievedAt) return null;
+  const pin = latest.editions[model.id];
+  const time = Date.parse(model.retrievedAt);
+  if (!Number.isFinite(time) || new Date(time).toISOString() !== model.retrievedAt ||
+      time > Date.now() || time < Date.parse(pin.observedAt)) return null;
+  const display = [model.title,model.eyebrow,model.description,model.kind,model.sources,model.notes];
+  if (createHash('sha256').update(JSON.stringify(display)).digest('hex') !== pin.presentationHash) return null;
+  const historical = {...model, retrievedAt:pin.observedAt};
+  return matches(historical,pin) ? historical : null;
+}
+
 // Preserve the exact published decimal representation through the JS minifier.
 const spyClose = JSON.parse(publishedSpy.modelJson) as CapitalFlowAssetPreview;
 const spyEdition = {sourceHash:spyClose.sourceHash!, editionHash:handoverFingerprint(spyClose)};
@@ -29,11 +42,11 @@ const spyEdition = {sourceHash:spyClose.sourceHash!, editionHash:handoverFingerp
 // fingerprint and the receipt reader established that the first journal is absent.
 export function retainedHandoverModel(model:CapitalFlowAssetPreview) {
   return model.id === 'sp500' && model.cutoffDate && spyClose.cutoffDate && model.cutoffDate < spyClose.cutoffDate
-    ? spyClose : model;
+    ? spyClose : repeatedEdition(model) ?? model;
 }
 
 export function matchesHandoverEdition(model: CapitalFlowAssetPreview) {
-  return matches(model, fingerprints[model.id]) || matches(model, additions[model.id]) ||
+  return !!repeatedEdition(model) || matches(model, fingerprints[model.id]) || matches(model, additions[model.id]) ||
     (model.id === 'sp500' && matches(model, spyEdition));
 }
 
@@ -60,9 +73,35 @@ export function readEthHandover(model:CapitalFlowAssetPreview, legacy:boolean) {
   if (!legacy && hasConfirmedEthClose(model)) return null;
   // A receipt for an unchecked newer row cannot certify the older retained close.
   return {...close, refreshMode:'snapshot' as const, coverage:{...close.coverage!,latestPartial:partial},
-    lastRefreshError:legacy && matches(model,latest.eth.disputedArchive) ? undefined : 'Unverified ETH fund coverage'};
+    lastRefreshError:legacy && isDisputedEthArchive(model) ? undefined : 'Unverified ETH fund coverage'};
 }
 
 export function isDisputedEthArchive(model:CapitalFlowAssetPreview) {
-  return model.id === 'eth' && matches(model,latest.eth.disputedArchive);
+  if (model.id !== 'eth' || model.lastRefreshError) return false;
+  if (matches(model,latest.eth.disputedArchive)) return true;
+  const retained = latest.eth.lastClose;
+  const disputedDate = latest.eth.latestPartial.date;
+  const readAt = Date.parse(model.retrievedAt ?? '');
+  if (!Number.isFinite(readAt) || readAt > Date.now() || readAt < Date.parse(latest.eth.lastClose.retrievedAt)) return false;
+  const tail = model.points.at(-1);
+  if (model.cutoffDate !== disputedDate || tail?.date !== disputedDate || !tail.complete ||
+      model.kind !== retained.kind || model.metricBasis !== retained.metricBasis ||
+      JSON.stringify(model.sources) !== JSON.stringify(retained.sources) ||
+      JSON.stringify(model.vehicles) !== JSON.stringify(retained.vehicles) ||
+      JSON.stringify(model.points.slice(0,-1)) !== JSON.stringify(retained.points.slice(1))) return false;
+  const coverage = model.coverage;
+  if (coverage?.expected !== ETH_FLOW_FUNDS.length || coverage.funds.length !== coverage.expected) return false;
+  const received = new Map(coverage.funds.map(f => [f.ticker,f.flow]));
+  // Recognise only the two observed partial rows produced by the legacy encoder.
+  // Never publish the ambiguous row or its comparisons. The caller returns the
+  // separately verified close and still requires the journal to be genuinely absent.
+  return latest.eth.sourcePartialFunds.some(profile => {
+    const reports = Object.entries(profile);
+    const sum = reports.reduce((total,[,value]) => total + (value ?? 0), 0);
+    return tail.flow === sum && reports.every(([ticker,value]) => {
+      if (!received.has(ticker)) return false;
+      const actual = received.get(ticker);
+      return value === null ? actual === null || actual === 0 : actual === value;
+    });
+  });
 }
