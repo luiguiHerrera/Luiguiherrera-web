@@ -39,10 +39,18 @@ const spyEdition = {sourceHash:spyClose.sourceHash!, editionHash:handoverFingerp
 function datedBackup(id:keyof typeof backupDelta):CapitalFlowAssetPreview | null {
   const delta=backupDelta[id], pin=latest.editions[id];
   const seed=(id==='ewj' ? japan : snapshots.find(item=>item.id===id)) as CapitalFlowAssetPreview | undefined;
-  if (!seed || seed.cutoffDate!==delta.baseCutoff) return null;
-  const tail=delta.tail.map(({date,flow})=>({date,flow,complete:true,funds:[]}));
-  const candidate={...seed,...delta.fields,points:[...seed.points.slice(tail.length),...tail],
-    sourceHash:pin.sourceHash,retrievedAt:pin.observedAt} as CapitalFlowAssetPreview;
+  if (!seed || seed.cutoffDate!==delta.baseCutoff || seed.sourceHash!==delta.baseSourceHash) return null;
+  // As for SPY, a JSON string preserves the exact decimals through Turbopack.
+  // Integer flows and all dates in the common history still come from the seed.
+  const {decimalFlows,tail,fields}=JSON.parse(delta.exactJson) as {
+    decimalFlows:Record<string,number>;
+    tail:{date:string;flow:number}[];
+    fields:Partial<Pick<CapitalFlowAssetPreview,'cutoffDate'|'comparisons'|'interpretations'|'magnitudeReferences'|'vehicles'|'comparisonUniverse'>>;
+  };
+  const prefix=seed.points.slice(tail.length).map(point=>({...point,flow:decimalFlows[point.date]??point.flow}));
+  const added=tail.map(({date,flow})=>({date,flow,complete:true,funds:[]}));
+  const candidate={...seed,...fields,points:[...prefix,...added],
+    sourceHash:pin.sourceHash,retrievedAt:pin.observedAt};
   return matches(candidate,pin) && presentationFingerprint(candidate)===pin.presentationHash ? candidate : null;
 }
 
