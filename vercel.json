@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "git": { "deploymentEnabled": { "vercel-deployment": false, "integration/web06-informe-diciembre-20261209": false } },
+  "git": { "deploymentEnabled": { "vercel-deployment": false, "integration/web06-informe-diciembre-20261209": false, "ci/validar-js-yaml-20261231": false } },
   "crons": [
     { "path": "/api/cron/mcclellan", "schedule": "0 23 * * *" },
     { "path": "/api/cron/capital-flows", "schedule": "0 7 * * *" },
