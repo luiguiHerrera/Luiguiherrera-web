@@ -194,14 +194,24 @@ function DesktopDropdown({
   pathname: string;
 }) {
   const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLAnchorElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const panelId = useId();
+  const firstTap = useRef(false);
 
   function handleBlur(event: FocusEvent<HTMLDivElement>) {
     if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === "ArrowDown" && event.target === trigger.current) {
+      event.preventDefault();
+      setOpen(true);
+      requestAnimationFrame(() => panel.current?.querySelector<HTMLElement>("a, button")?.focus());
+      return;
+    }
     if (event.key !== "Escape") return;
-    event.currentTarget.querySelector<HTMLButtonElement>("button")?.focus();
+    trigger.current?.focus();
     setOpen(false);
   }
 
@@ -216,28 +226,34 @@ function DesktopDropdown({
         if (!event.currentTarget.querySelector(":focus-visible")) setOpen(false);
       }}
     >
-      <div className="flex items-center">
-        <HeaderLink
-          href={href}
-          ariaCurrent={isActive ? "page" : undefined}
-          className={[
-            "block border-b py-1.5 pl-2 pr-1 font-medium transition hover:border-petrol hover:text-petrol focus-visible:border-petrol focus-visible:text-petrol focus-visible:outline-none",
-            isActive ? "border-brass text-petrol" : "border-transparent",
-          ].join(" ")}
-        >
-          {label}
-        </HeaderLink>
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-label={`${label}: ${pathname.startsWith('/en') ? 'menu' : 'menú'}`}
-          className="inline-flex h-7 w-6 items-center justify-center rounded-[3px] text-muted transition hover:bg-paper hover:text-petrol focus-visible:text-petrol"
-          onClick={() => setOpen(true)}
-        >
-          <span aria-hidden="true" className={`text-[9px] transition-transform duration-150 ${open ? "rotate-180" : ""}`}>▾</span>
-        </button>
-      </div>
+      <Link
+        ref={trigger}
+        href={href}
+        prefetch={pathname === "/analisiscuantitativo" || pathname === "/en/quantitative-analysis" ? false : undefined}
+        aria-current={isActive ? "page" : undefined}
+        aria-expanded={open}
+        aria-controls={panelId}
+        onPointerDown={(event) => {
+          // A first tap on a touch screen opens the choices before navigating.
+          firstTap.current = event.pointerType === "touch" && !open;
+        }}
+        onClick={(event) => {
+          if (firstTap.current && event.detail > 0) {
+            event.preventDefault();
+            setOpen(true);
+          }
+          firstTap.current = false;
+        }}
+        className={[
+          "block border-b px-2 py-1.5 font-medium transition hover:border-petrol hover:text-petrol focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-petrol",
+          open ? "border-petrol text-petrol" : isActive ? "border-brass text-petrol" : "border-transparent",
+        ].join(" ")}
+      >
+        {label}
+      </Link>
       <div
+        id={panelId}
+        ref={panel}
         className={`absolute right-0 top-full z-[70] w-[min(21rem,calc(100vw-2rem))] pt-3 transition duration-150 ${
           open ? "visible opacity-100" : "invisible pointer-events-none opacity-0"
         }`}
@@ -347,7 +363,7 @@ function HeaderForPathname({ pathname }: { pathname: string }) {
           </button>
         </div>
         <div className="hidden min-w-0 items-center gap-3 xl:flex">
-          <nav className="flex min-w-0 items-center gap-1.5 text-[13px] text-muted">
+          <nav className="flex min-w-0 items-center gap-4 text-[13px] text-muted">
             {navGroups.map((group) => (
               group.items?.length ? (
                 <DesktopDropdown key={group.href} href={group.href} isActive={group.isActive} isHome={isHome} label={group.label} items={group.items} pathname={pathname} />

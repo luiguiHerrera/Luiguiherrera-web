@@ -11,14 +11,38 @@ function ProfileIcon({ kind }: { kind: "linkedin" | "github" }) {
   </svg>;
 }
 
+type Resource = { href: string; label: string };
+type Project = (typeof aboutContent)[Locale]["projects"][number];
+
+function ResourceLink({ href, label, newTab, heading = false }: Resource & { newTab: string; heading?: boolean }) {
+  return <a href={href} target="_blank" rel="noopener noreferrer">
+    {label}{!heading && " "}<span aria-hidden="true">{heading ? "\u00a0↗" : "↗"}</span><span className="sr-only"> · {newTab}</span>
+  </a>;
+}
+
+function ProjectTitle({ project, newTab }: { project: Project; newTab: string }) {
+  return <>
+    <div className={styles.label}>{project.label}</div>
+    <h3><ResourceLink href={project.href} label={project.title} newTab={newTab} heading /></h3>
+  </>;
+}
+
+function Resources({ links, newTab }: { links: Resource[]; newTab: string }) {
+  return <div className={styles.links}>
+    {links.map(link => <ResourceLink key={link.href} {...link} newTab={newTab} />)}
+  </div>;
+}
+
 export function AboutPage({ locale }: { locale: Locale }) {
   const t = aboutContent[locale];
   return <article className={styles.page} data-about-page={locale} aria-labelledby="about-title">
     <section className={styles.presentation} aria-labelledby="about-title">
       <div className={styles.introduction}>
-        <h1 id="about-title">{t.introduction}<span>{t.name}</span></h1>
+        <div className={styles.label}>{t.field}</div>
+        <h1 id="about-title">{t.name}</h1>
         <p className={styles.education}><strong>{t.education}</strong></p>
         <div className={styles.prose}>{t.paragraphs.map(text => <p key={text}>{text}</p>)}</div>
+        <a className={styles.jump} href="#projects">{t.jump} <span aria-hidden="true">↓</span></a>
         <ul className={styles.profiles} aria-label={locale === "es" ? "Perfiles profesionales" : "Professional profiles"}>
           {aboutLinks.map(link => <li key={link.id}>
             <a href={link.href} target="_blank" rel="noopener noreferrer" aria-describedby={`about-${link.id}-caption`}>
@@ -34,12 +58,33 @@ export function AboutPage({ locale }: { locale: Locale }) {
         <Image src="/images/about/many-faces.webp" width={1122} height={1402} sizes="(max-width: 767px) calc(100vw - 40px), (max-width: 1023px) 520px, 42vw" alt={t.illustrationAlt} preload />
       </div>
     </section>
+    <section className={styles.work} id="projects" aria-labelledby="selected-title">
+      <h2 id="selected-title">{t.projectsTitle}</h2>
+      <div className={styles.projects}>
+        {t.projects.map(project => <section key={project.href}>
+          <ProjectTitle project={project} newTab={t.resourceTab} />
+          <p>{project.description}</p>
+          <Resources links={project.links} newTab={t.resourceTab} />
+        </section>)}
+      </div>
+      <section className={styles.market} id="market">
+        <div><ProjectTitle project={t.market} newTab={t.resourceTab} /></div>
+        <div>
+          <p>{t.market.description}</p>
+          <p>{t.market.context}</p>
+          <Resources links={t.market.links} newTab={t.resourceTab} />
+        </div>
+      </section>
+    </section>
     <section className={styles.thinking} aria-labelledby="about-thinking-title">
       <h2 id="about-thinking-title">{t.thinking}</h2>
-      <div className={styles.principles}>
-        {t.principles.map(principle => <section key={principle.title}>
-          <h3>{principle.title}</h3>
-          <p>{principle.text}</p>
+      <p className={styles.lead}>{t.lead}</p>
+      <div className={styles.questions}>
+        {t.questions.map(question => <section key={question.href}>
+          <h3>{question.title}</h3>
+          <p>{question.text}</p>
+          <p>{question.example}</p>
+          <div><ResourceLink href={question.href} label={question.label} newTab={t.resourceTab} /></div>
         </section>)}
       </div>
     </section>

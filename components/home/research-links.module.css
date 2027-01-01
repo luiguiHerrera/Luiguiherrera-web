@@ -1,0 +1,47 @@
+@font-face {
+  font-family: 'Reports Editorial';
+  src: url('/fonts/playfair-display-500.ttf') format('truetype');
+  font-weight: 500;
+  font-display: swap;
+}
+
+.links {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: 13px;
+}
+.links::before {
+  content: '';
+  order: 1;
+  flex: none;
+  width: 27px;
+  height: 1px;
+  background: #a88351;
+}
+.links a:last-child { order: 2; }
+.links a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: #18433b;
+  font: 500 clamp(16px, 1.3vw, 19px)/1.4 'Reports Editorial', Georgia, serif;
+  letter-spacing: -.015em;
+  text-decoration: underline 1px transparent;
+  text-underline-offset: .32em;
+  transition: color .18s ease, text-decoration-color .18s ease;
+}
+.links a:is(:hover, :focus-visible) { color: #785627; text-decoration-color: currentColor; }
+.links a:focus-visible { outline: 2px solid #134648; outline-offset: 3px; }
+@media (max-width: 767px) {
+  .links { gap: 13px; margin-bottom: 11px; }
+  .links a { font-size: clamp(14px, 4.2vw, 17px); }
+  .links::before { width: clamp(14px, 5vw, 22px); }
+}
+@media (max-width: 350px) {
+  .links { gap: 9px; }
+  .links a { font-size: 14px; }
+}
+@media (prefers-reduced-motion: reduce) { .links a { transition: none; } }

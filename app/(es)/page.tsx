@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { HomeDashboardPreview } from "@/components/home/HomeDashboardPreview";
+import { ResearchLinks } from "@/components/home/ResearchLinks";
 import { TypewriterPrinciples } from "@/components/home/TypewriterPrinciples";
 import { ToolCard } from "@/components/ui/ToolCard";
 import { getHomeDashboardPreviewData } from "@/lib/dashboard/get-home-dashboard-preview-data";
@@ -81,9 +82,7 @@ export default async function Home() {
       <section className="estate-hero home-estate-hero relative overflow-hidden border-b border-line" data-home-hero>
         <div className="mx-auto grid min-h-[470px] max-w-7xl grid-cols-1 px-4 pb-48 pt-10 md:min-h-[650px] md:px-5 md:py-20 lg:grid-cols-[0.7fr_1fr] lg:items-center">
           <div className="relative z-20 max-w-2xl">
-            <p className="mb-4 w-fit rounded-full border border-petrol/20 bg-white/65 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-petrol">
-              Criterio quant para inversores
-            </p>
+            <ResearchLinks locale="es" />
             <h1 className="home-estate-heading text-3xl font-semibold leading-[1.04] text-ink sm:text-4xl">
               Antes de invertir, entiende cómo respira el mercado
             </h1>

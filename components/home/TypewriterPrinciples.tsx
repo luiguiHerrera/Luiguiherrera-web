@@ -9,10 +9,8 @@ const defaultPhrases = [
 ];
 
 export function TypewriterPrinciples({
-  eyebrow = "Proceso antes que impulso",
   phrases = defaultPhrases,
 }: {
-  eyebrow?: string;
   phrases?: string[];
 }) {
   const [phraseIndex, setPhraseIndex] = useState(0);
@@ -64,10 +62,7 @@ export function TypewriterPrinciples({
 
   return (
     <div className="mt-7 max-w-xl border-l border-petrol/55 pl-4" data-home-typewriter>
-      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-petrol">
-        {eyebrow}
-      </p>
-      <p className="mt-3 min-h-[3.5rem] text-base leading-7 text-[#49534c] sm:min-h-[2rem] md:text-lg" data-home-typewriter-text>
+      <p className="min-h-7 text-base leading-7 text-[#49534c] md:text-lg" data-home-typewriter-text>
         <span>{currentPhrase.slice(0, visibleChars)}</span>
         <span aria-hidden="true" className="ml-1 inline-block h-5 w-px translate-y-1 animate-pulse bg-petrol motion-reduce:animate-none" />
       </p>

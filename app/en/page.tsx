@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { HomeDashboardPreview } from "@/components/home/HomeDashboardPreview";
+import { ResearchLinks } from "@/components/home/ResearchLinks";
 import { TypewriterPrinciples } from "@/components/home/TypewriterPrinciples";
 import { ToolCard } from "@/components/ui/ToolCard";
 import { getHomeDashboardPreviewData } from "@/lib/dashboard/get-home-dashboard-preview-data";
@@ -81,14 +82,11 @@ export default async function EnglishHomePage() {
       <section className="estate-hero home-estate-hero relative overflow-hidden border-b border-line" data-home-hero>
         <div className="mx-auto grid min-h-[470px] max-w-7xl grid-cols-1 px-4 pb-48 pt-10 md:min-h-[650px] md:px-5 md:py-20 lg:grid-cols-[0.7fr_1fr] lg:items-center">
           <div className="relative z-20 max-w-2xl">
-            <p className="mb-4 w-fit rounded-full border border-petrol/20 bg-white/65 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-petrol">
-              Quant discipline for investors
-            </p>
+            <ResearchLinks locale="en" />
             <h1 className="home-estate-heading text-3xl font-semibold leading-[1.04] text-ink sm:text-4xl">
               Before investing, understand how the market breathes.
             </h1>
             <TypewriterPrinciples
-              eyebrow="Process before impulse"
               phrases={["Decide with data and less noise.", "Understand the context.", "Manage risk."]}
             />
             <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap md:mt-8 md:gap-4">
