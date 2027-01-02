@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { flowOverviewItems, flowMonthCaption, formatFlowAmount } from './dashboard-overview.ts';
+import { flowMagnitudeReferences } from './flow-magnitude.ts';
 import { dashboardText } from './dashboard-localization.ts';
 import { sessionDates } from '../research/mcclellan-core.mjs';
 import type { CapitalFlowAssetPreview } from './capital-flows-preview-types';
@@ -76,4 +77,34 @@ test('both locales retain amounts, missing states and fund identity',()=>{
   assert.equal(es.value,formatFlowAmount(32e6,'es'));assert.equal(en.value,formatFlowAmount(32e6,'en'));
   assert.equal(dashboardText('en','Al cierre: − / +'),'At the close: − / +');
   assert.match(dashboardText('en','Regla propia: cruce de signo del RAMO y 2 cierres consecutivos del nuevo lado de cero. El contexto del RASI matiza el cruce; no implica por sí solo un cambio del precio.'),/Our rule:.*2 consecutive closes.*price change/);
+});
+
+test('Madrid rollover keeps the admitted 1D close and its notice without carrying MTD or promoting a partial',()=>{
+  const jan=new Date('2026-12-31T23:05:00Z');
+  const source:CapitalFlowAssetPreview={...model(),id:'ewj',vehicles:['EWJ'],cutoffDate:'2026-12-30',refreshStatus:'unavailable',
+    points:[{date:'2026-12-30',flow:0,complete:true,funds:[]},{date:'2026-12-31',flow:9e6,complete:false,funds:[]}]};
+  for(const locale of ['es','en'] as const) {
+    const row=flowOverviewItems([source],locale,jan)[0];
+    assert.equal(row.value,locale==='en'?'Not enough monthly data':'Datos mensuales insuficientes');
+    assert.equal(row.reference,undefined);
+    assert.equal(row.date,locale==='en'?'Dec 30, 2026':'30 dic 2026');
+    assert.equal(row.detail,locale==='en'?'1D · 0.0 M USD · Retained snapshot':'1D · 0,0 M USD · Corte conservado');
+    for(const point of [undefined,{...source.points[0],flow:null},{...source.points[0],flow:NaN},{...source.points[0],complete:false}]) {
+      const bad=flowOverviewItems([{...source,points:point?[point]:[]}],locale,jan)[0];
+      assert.match(bad.detail!,locale==='en'?/1D · No data/:/1D · Sin dato/);
+    }
+  }
+});
+
+test('GLD 1D preserves its endpoint NAV after rollover even when only matching public references remain',()=>{
+  const source:CapitalFlowAssetPreview={...model(),id:'gold',vehicles:['GLD'],metricBasis:'ending-nav',
+    observations:dates.map((date,index)=>({date,shares:100e6+index*1e6,nav:12}))};
+  const boundary=new Date('2026-11-30T23:30:00Z');
+  const publicView={...source,observations:undefined,magnitudeReferences:flowMagnitudeReferences(source)};
+  for(const locale of ['es','en'] as const) {
+    const [full,compact,missing]=flowOverviewItems([source,publicView,{...publicView,cutoffDate:'2026-11-20'}],locale,boundary);
+    assert.equal(full.detail,locale==='en'?'1D implied · +12.0 M USD':'1D implícito · +12,0 M USD');
+    assert.deepEqual(compact,full);
+    assert.match(missing.detail!,locale==='en'?/No data/:/Sin dato/);
+  }
 });

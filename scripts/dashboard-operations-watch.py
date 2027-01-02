@@ -68,7 +68,7 @@ def incident_row(name, cause):
             "intervention": True, "expected": None, "visible": None}
 
 
-def fetch_report(secret):
+def fetch_report(secret, observation=None):
     if not secret:
         raise ValueError("Missing credentials")
     req = urllib.request.Request(ORIGIN, headers={"Authorization": "Bearer " + secret, "Accept": "application/json"})
@@ -85,6 +85,8 @@ def fetch_report(secret):
     if (report.get("version") != 1 or not re.fullmatch(r"[a-f0-9]{40}", report.get("commit", ""))
             or not -60 <= age <= 300 or len(rows) != len(PROCESS) or {r["process"] for r in rows} != PROCESS):
         raise ValueError("Invalid inspection")
+    if observation is not None:
+        observation["spot"] = report.get("vixSpot")
     return rows
 
 
@@ -111,6 +113,78 @@ def transitions(prior, rows):
     return incidents, events
 
 
+def session(value):
+    if value is None:
+        return "unknown"
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+        raise ValueError("Invalid date")
+    return dt.date.fromisoformat(value).isoformat()
+
+
+def code(value):
+    if not isinstance(value, str) or not re.fullmatch(r"[A-Z0-9_]{1,60}", value):
+        raise ValueError("Invalid category")
+    return value
+
+
+def open_summary(old, state, rows, today):
+    """Track process continuity, not the age of a particular error or market observation."""
+    prior = old or {}
+    seen, lines = {}, []
+    current = {row["process"]: row for row in rows}
+    for key, (status, cause, affected) in sorted(state.items()):
+        # v1 artifacts did not record first sighting. The previous scan is a lower bound.
+        start = today
+        if key in prior.get("incidents", {}):
+            start = dt.date.fromisoformat(prior.get("since", {}).get(key) or prior.get("checkedAt", today.isoformat())[:10])
+        if start > today:
+            raise ValueError("Invalid observation history")
+        seen[key] = start.isoformat()
+        row = current.get(key, {})
+        checks = row.get("checks") or {}
+        visible = session(row.get("visible"))
+        age = f"{(today - dt.date.fromisoformat(visible)).days}d" if visible != "unknown" else "unknown"
+        line = (f"{key} · OPEN {code(status)} / {code(cause)} · observed since at least {start} ({(today-start).days}d)"
+                f" · expected {session(row.get('expected'))} · visible {visible} (age {age})"
+                f" · scan {code(row.get('status', 'UNVERIFIED'))}")
+        if affected:
+            if len(affected) > 40 or any(not re.fullmatch(r"[A-Za-z0-9.-]{1,22}", s) for s in affected):
+                raise ValueError("Invalid affected instruments")
+            line += " · affected " + ", ".join(affected)
+        if checks.get("producerStatus"):
+            line += " · receipt " + code(checks["producerStatus"])
+        stages = checks.get("stages") or {}
+        if stages:
+            for name in ("sourceChecked","acquired","validated","persisted","published","readBack"):
+                flag = stages.get(name)
+                line += f" {name}={'yes' if flag is True else 'no' if flag is False else 'unknown'}"
+        earlier = checks.get("openIncident")
+        if earlier and earlier.get("runId") != checks.get("runId"):
+            line += f" · unresolved receipt {session(earlier['scheduledDate'])} {code(earlier['status'])} / {code(earlier.get('cause') or 'UNSPECIFIED')}"
+        issues = [code(i) for i in checks.get("deliveryIssues", []) if i != cause]
+        if issues:
+            line += " · delivery " + ", ".join(issues)
+        if key == "capital-flows":
+            for item in checks.get("vehicles", []):
+                if item["id"] not in {"sp500","gold","btc","eth","ewj"}:
+                    raise ValueError("Unknown vehicle")
+                line += f" · {item['id']} {session(item.get('effectiveDate'))} {code(item['status'])}"
+                if item.get("error"):
+                    line += "/" + code(item["error"])
+        lines.append(line)
+    return seen, lines
+
+
+def spot_summary(spot):
+    if not spot:
+        return "VIX spot · UNVERIFIED"
+    gap = spot.get("gap")
+    if gap is not None and (type(gap) is not int or not 0 <= gap <= 2000):
+        raise ValueError("Invalid session gap")
+    return (f"VIX spot · {code(spot['status'])} · ES {session(spot['es'])} · EN {session(spot['en'])}"
+            f" · market close {session(spot['marketClose'])} · session gap {gap if gap is not None else 'unknown'}")
+
+
 def execute():
     now = dt.datetime.now(dt.timezone.utc)
     run_id, run_number = int(os.environ["GITHUB_RUN_ID"]), int(os.environ["GITHUB_RUN_NUMBER"])
@@ -118,9 +192,9 @@ def execute():
     if not re.fullmatch(r"[A-Za-z0-9._/-]{1,100}", branch):
         raise ValueError("Unexpected branch")
     old, broken = previous(run_number, branch)
-    rows = []
+    rows, observation = [], {}
     try:
-        rows = fetch_report(os.environ.get("OPERATIONS_READ_SECRET", ""))
+        rows = fetch_report(os.environ.get("OPERATIONS_READ_SECRET", ""), observation)
     except (ValueError, KeyError, TypeError, OSError):
         own = incident_row("supervisor", "PRODUCTION_REPORT_UNAVAILABLE")
     else:
@@ -133,13 +207,27 @@ def execute():
     rows.append(own)
     state, events = transitions(old["incidents"] if old else {}, rows)
     # No provider body, URL, credentials or private account data enter this artifact.
-    record = {"version":1,"runId":run_id,"checkedAt":now.isoformat(),"incidents":state}
+    since, lines = open_summary(old, state, rows, now.date())
+    record = {"version":1,"runId":run_id,"checkedAt":now.isoformat(),"incidents":state,"since":since}
     root = Path(os.environ["RUNNER_TEMP"]) / "web03-monitor"
     root.mkdir(exist_ok=True)
     (root / "state.json").write_text(json.dumps(record, sort_keys=True))
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
         print("### Operational supervision\n", file=out)
         print(f"Checked {len(rows)} processes including the supervisor. Open incidents: {len(state)}.", file=out)
+        if lines:
+            print("\n#### ⚠ Open incidents · elapsed calendar days in UTC\n", file=out)
+            changed = {row["process"] for _, row in events}
+            for key, line in zip(sorted(state), lines):
+                print("- " + line, file=out)
+                print(line if key in changed else "::warning::" + line)
+        print("\n#### Public observation only · FRED release time unverified\n", file=out)
+        spot = observation.get("spot")
+        spot_line = spot_summary(spot)
+        print(spot_line, file=out)
+        print(("::notice::" if spot and spot["status"] == "ALIGNED" else "::warning::") + spot_line)
+        if events:
+            print("\n#### Transitions\n", file=out)
         for action, row in events:
             for field in ("expected","visible"):
                 if row.get(field) and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", row[field]):

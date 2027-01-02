@@ -52,6 +52,7 @@ export interface PriceParticipationView {
     points: McClellanPreviewPoint[];
     last: McClellanPreviewPoint | null;
     stale: boolean;
+    retained?: boolean;
     sourceCutoffDate: string;
   } | null;
   /** Descending observed return; ties alphabetical, missing values always last. */
@@ -203,7 +204,7 @@ export function buildPriceParticipation(input: PriceParticipationInput, sessions
     normalized: rows.map(row => ({ date: row.date, spy: row.spyNormalized, rsp: row.rspNormalized })),
     breadth: breadth.size && input.breadth ? {
       points: breadthPoints, last: lastBreadth ? { ...lastBreadth } : null,
-      stale: input.breadth.stale, sourceCutoffDate: input.breadth.cutoffDate,
+      stale: input.breadth.stale, retained: input.breadth.retained, sourceCutoffDate: input.breadth.cutoffDate,
     } : null,
     sectors, participation: { positive, negative, flat, covered, total: 11 },
     coverage: {

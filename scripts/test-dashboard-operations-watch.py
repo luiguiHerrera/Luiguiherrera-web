@@ -81,6 +81,88 @@ class WatchTests(unittest.TestCase):
             with patch.object(watch,'previous',return_value=(saved,False)):
                 self.assertEqual(watch.execute(),0)
 
+    def inspect(self, row, old=None, day=1, spot=None, omit=None):
+        class Clock(watch.dt.datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return cls(2027,1,day,18,49,tzinfo=tz)
+        fixed = {name:self.row("UNCHANGED",name=name) for name in sorted(watch.PROCESS) if name != omit}
+        fixed[row["process"]] = row
+        report = dict(version=1,commit="d"*40,checkedAt=Clock.now(watch.dt.timezone.utc).isoformat(),
+                      processes=list(fixed.values()))
+        if spot:
+            report["vixSpot"] = spot
+        with tempfile.TemporaryDirectory() as folder, patch.dict(watch.os.environ, {
+            'RUNNER_TEMP':folder,'GITHUB_STEP_SUMMARY':folder+'/summary','GITHUB_RUN_ID':'20','GITHUB_RUN_NUMBER':'2',
+            'MONITOR_DEFAULT_BRANCH':'vercel-deployment','OPERATIONS_READ_SECRET':'test-only'}), patch.object(
+            watch,'previous',return_value=(old,False)), patch.object(watch.dt,'datetime',Clock), patch.object(
+            watch.urllib.request,'build_opener') as opener:
+            response = opener.return_value.open.return_value.__enter__.return_value
+            response.status = 200
+            response.headers.get_content_type.return_value = "application/json"
+            response.read.return_value = json.dumps(report).encode()
+            result = watch.execute()
+            self.assertEqual(opener.return_value.open.call_count,1)
+            summary = (Path(folder)/'summary').read_text()
+            state = json.loads((Path(folder)/'web03-monitor/state.json').read_text())
+            return result,summary,state
+
+    def test_persistent_incidents_remain_visible_with_age_without_reopening(self):
+        held = self.row("RETAINED","AUTHORIZATION")
+        prior,_ = watch.transitions({},[held])
+        old = {"incidents":prior, "checkedAt":"2026-12-31T18:49:00Z"}
+        result,summary,state = self.inspect(held,old)
+        self.assertEqual(result,0)
+        self.assertIn("observed since at least 2026-12-31 (1d)",summary)
+        self.assertIn("visible 2026-11-25 (age 37d)",summary)
+        result,summary,state = self.inspect(self.row("PENDING_SOURCE","NOT_DUE"),state,day=2)
+        self.assertEqual(result,0)
+        self.assertIn("OPEN RETAINED / AUTHORIZATION",summary)
+        self.assertIn("(2d)",summary)
+        self.assertIn("scan PENDING_SOURCE",summary)
+        _,summary,state = self.inspect(self.row("PUBLISHED"),state,day=3)
+        self.assertNotIn("OPEN RETAINED",summary)
+        self.assertEqual(state["since"],{})
+
+    def test_unavailable_page_does_not_hide_an_earlier_error_or_vehicle(self):
+        row = dict(self.row("PARTIAL","STALE","capital-flows"),checks={
+            "deliveryIssues":["PUBLIC_READ_UNAVAILABLE"], "producerStatus":"PARTIAL",
+            "stages":{"sourceChecked":True,"acquired":False,"unknownExtra":"sensitive"},
+            "openIncident":{"runId":"old","scheduledDate":"2026-12-28","status":"PARTIAL","cause":"STORAGE"},
+            "vehicles":[{"id":"ewj","effectiveDate":"2026-12-23","status":"RETAINED","error":"TRANSPORT"},
+                        {"id":"eth","effectiveDate":"2026-12-30","status":"RETAINED","error":"PARTIAL_SOURCE"}]})
+        result,summary,state = self.inspect(row)
+        self.assertEqual(result,1)
+        for value in ["PARTIAL / STALE","PUBLIC_READ_UNAVAILABLE","unresolved receipt 2026-12-28 PARTIAL / STORAGE",
+                      "sourceChecked=yes acquired=no validated=unknown",
+                      "ewj 2026-12-23 RETAINED/TRANSPORT","eth 2026-12-30 RETAINED/PARTIAL_SOURCE"]:
+            self.assertIn(value,summary)
+        self.assertNotIn("sensitive",summary+str(state))
+        for bad in [{"deliveryIssues":["url://example"]},{"vehicles":[{"id":"::warning::"}]}]:
+            with self.assertRaises(ValueError):
+                self.inspect(dict(row,checks=bad))
+
+    def test_optional_spot_preserves_the_seven_process_contract(self):
+        row = self.row("UNCHANGED")
+        result,summary,_ = self.inspect(row)
+        self.assertEqual(result,0)
+        self.assertIn("VIX spot · UNVERIFIED",summary)
+        result,_,state = self.inspect(row,omit="cboe-vx")
+        self.assertEqual(result,1)
+        self.assertIn("supervisor",state["incidents"])
+
+    def test_watch_summary_keeps_vix_and_unchanged_incidents_separate(self):
+        row = self.row("RETAINED","TRANSPORT","cboe-vx")
+        prior,_ = watch.transitions({},[row])
+        old = {"incidents":prior, "checkedAt":"2026-12-31T18:49:00Z"}
+        spot = dict(status="BEHIND_CLOSE",gap=1,marketClose="2026-12-31",es="2026-12-30",en="2026-12-30")
+        result,summary,state = self.inspect(row,old,spot=spot)
+        self.assertEqual(result,0)
+        self.assertIn("cboe-vx · OPEN RETAINED / TRANSPORT",summary)
+        self.assertIn("VIX spot · BEHIND_CLOSE · ES 2026-12-30 · EN 2026-12-30",summary)
+        self.assertEqual(state["incidents"],prior)
+        self.assertNotIn("vixSpot",state)
+
     def test_missing_previous_independent_run_is_detected_before_recovery(self):
         old={'incidents':{},'checkedAt':'2026-11-25T00:00:00Z'}
         with tempfile.TemporaryDirectory() as folder, patch.dict(watch.os.environ,{

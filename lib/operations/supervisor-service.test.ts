@@ -45,6 +45,8 @@ test('private inspection cannot open a producer, cross the preview boundary or c
   const report=await response.json();
   assert.equal(report.commit,env.VERCEL_GIT_COMMIT_SHA);
   assert.equal(report.processes.length,operationProcesses.length+1);
+  assert.equal(report.vixSpot?.status,'UNVERIFIED');
+  assert.equal(touched.length,operationProcesses.length+3);
   assert.equal(report.processes.find((p:{process:string})=>p.process==='mcclellan').status,'VERIFICATION_FAILED');
   assert.equal(report.processes.find((p:{process:string})=>p.process==='ofr-fsi').status,'MISSED');
   assert.deepEqual(new Set(touched),new Set(['es','en','statistical-levels',...operationProcesses]));

@@ -49,9 +49,12 @@ export function flowOverviewItems(models:CapitalFlowAssetPreview[], locale:Dashb
     // Keep GLD's published endpoint-NAV convention; other assets sum daily flows.
     // A missing current-month session is insufficient data, never a zero or an older month.
     const observations = model.metricBasis === 'ending-nav' ? model.observations : undefined;
-    const ref = flowMagnitudeReferences(model).monthly;
+    const {monthly:ref, daily:dailyRef} = flowMagnitudeReferences(model);
     const current = complete ? (model.metricBasis==='ending-nav' && !observations ? (ref.sessions===expected.length ? ref.current : null) : metricAt(points,expected.length,points.length-1,observations)) : null;
-    const daily = model.metricBasis==='ending-nav' && !observations ? (inMonth ? flowMagnitudeReferences(model).daily.current : null) : inMonth && points.at(-1)?.date === cutoff ? metricAt(points,1,points.length-1,observations) : null;
+    // 1D belongs to the admitted cutoff, including before the new month's first close.
+    const close = points.at(-1);
+    const daily = !cutoff || close?.date !== cutoff || !close.complete || !Number.isFinite(close.flow) ? null
+      : model.metricBasis==='ending-nav' && !observations ? dailyRef.current : metricAt(points,1,points.length-1,observations);
     const percentileText = inMonth && current !== null ? magnitudePercentileText(ref,locale) : null;
     return {reference:percentileText ? {text:`${percentileText} · ${locale==='en'?'MTD':'mes en curso'}`,period:referenceYears(ref.start,ref.end,ref.observations)} : undefined,id:model.id,label:assetNames[locale][model.id],value:current == null ? (locale === 'en' ? 'Not enough monthly data' : 'Datos mensuales insuficientes') : formatFlowAmount(current,locale),
       detail:[`1D${model.metricBasis === 'ending-nav' ? (locale === 'en' ? ' implied' : ' implícito') : ''} · ${formatFlowAmount(daily,locale)}`, cutoff && flowNotice(model,locale)].filter(Boolean).join(' · '),

@@ -249,3 +249,19 @@ test("reused Quantitative Analysis source metadata is translated in both languag
   assert.equal(spanish.historicalAdjustment, "Ajustado por splits y distribuciones");
   assert.equal(english.historicalAdjustment, "Adjusted for splits and distributions");
 });
+
+test("sector models, correlation and dispersion show their own retained cutoff outside the disclosure", () => {
+  const data: QuantRiskData = { ...automatedData, dataStatus: "delayed", refreshStatus: "retained", historicalRisk };
+  for (const locale of ["es", "en"] as const) {
+    const html = renderToStaticMarkup(createElement(QuantRiskPanel, { data, locale }));
+    assert.match(html, locale === "en" ? /Last validated snapshot retained/ : /Último corte conservado/);
+    assert.match(html, locale === "en" ? /Sector basket · Data through/ : /Cesta sectorial · Datos hasta/);
+    assert.match(html, /<time dateTime="2026-08-28">2026-08-28<\/time>/);
+    assert.doesNotMatch(html, /2026-11-24|2026-11-25|bg-sage/);
+    assert.deepEqual(buildQuantRiskPresentation(data,locale).dispersion, buildQuantRiskPresentation(automatedData,locale).dispersion);
+    for (const lastUpdated of ["", "2026-02-31", "2026-08-28 – 2026-11-24"]) {
+      const bad = renderToStaticMarkup(createElement(QuantRiskPanel, { data: {...data,lastUpdated}, locale }));
+      assert.doesNotMatch(bad, /data-quant-sector-date/);
+    }
+  }
+});

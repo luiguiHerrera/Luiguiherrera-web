@@ -1,9 +1,9 @@
 import { expectedOfrObservation, ofrWithinReleaseWindow } from '../dashboard/operations-targets.ts';
-import { isClosed } from '../research/mcclellan-core.mjs';
+import { isClosed, sessionDates } from '../research/mcclellan-core.mjs';
 import { expectedEthFlowSession } from '../dashboard/eth-capital-flows-source.mjs';
 import { btcFlowRefreshStatus, overnightFlowAvailability } from '../dashboard/capital-flows-source.mjs';
 import { scheduledDateFor, type ProcessId, type OperationJournal, type OperationReceipt, type OperationStatus } from './receipts.ts';
-import { flowKeys, type ObservationKey, type PublicObservations } from './supervisor-visible.ts';
+import { flowKeys, type ObservationKey, type ObservedDashboard } from './supervisor-visible.ts';
 
 const day = 86_400_000;
 const hour = 3_600_000;
@@ -14,7 +14,7 @@ const invocationWindow = 60 * minute, maximumRuntime = 5 * minute;
 const slotTimes: Record<ProcessId,string> = {
   'mcclellan':'23:00', 'ofr-fsi':'17:15', 'capital-flows':'07:00', 'historical-risk':'23:15', 'sector-models':'23:15', 'cboe-vx':'23:15',
 };
-export type ReaderEvidence = { es: PublicObservations | null; en: PublicObservations | null };
+export type ReaderEvidence = { es: ObservedDashboard | null; en: ObservedDashboard | null };
 export type CheckResult = {
   process: ProcessId | 'statistical-levels' | 'supervisor';
   status: OperationStatus;
@@ -24,6 +24,8 @@ export type CheckResult = {
   impact: string;
   intervention: boolean;
   checks?: { openIncident: {runId:string; scheduledDate:string; status:OperationStatus; cause:string|null; affected:string[]} | null;
+    deliveryIssues: string[];
+    vehicles?: {id:string;status:OperationStatus;error:string|null;effectiveDate:string|null}[];
     executionClaim: boolean; runId: string | null; startedAt: string | null; finishedAt: string | null;
     producerStatus: OperationStatus | null; stages: OperationJournal['recent'][number]['stages'] | null;
     initialRunId: string | null; retryOf: string | null; retryStartedAt: string | null; manualReceipts: number; lateStartSeconds: number | null; nativeSchedulerIdentityVerified: false; visibleParity: boolean | null; visibleEdition: boolean | null; scheduledDate: string; attempts: number };
@@ -46,6 +48,24 @@ function target(process: ProcessId, slot: number) {
   throw Error('CALENDAR_UNAVAILABLE');
 }
 
+/** Observe the displayed VIX only. A market close is a reference, never a FRED publication deadline. */
+export function inspectVixSpot(now: Date, {es,en}: ReaderEvidence) {
+  const left=es?.vixSpot, right=en?.vixSpot;
+  const parity=left && right ? left.date===right.date && left.level===right.level && left.status===right.status : null;
+  const result={es:left?.date ?? null,en:right?.date ?? null,parity};
+  let marketClose:string|null=null, gap:number|null=null;
+  try {
+    marketClose=target('historical-risk',now.getTime());
+    if (parity && left?.date && isClosed(left.date,now.toISOString())) {
+      gap=sessionDates(left.date,marketClose).length-1;
+    }
+  } catch { /* Missing calendar coverage is confined to this observation. */ }
+  const status=parity===null ? 'UNVERIFIED' : !parity ? 'LOCALE_MISMATCH'
+    : !left?.date || left.level===null || left.status==='unavailable' ? 'UNAVAILABLE'
+    : gap===null ? 'UNVERIFIED' : left.status==='delayed' ? 'DELAYED' : gap ? 'BEHIND_CLOSE' : 'ALIGNED';
+  return {...result,marketClose,gap,status};
+}
+
 export function operationalCheck(process: ProcessId, now: Date, enabledSince: Date,
   journal: OperationJournal | null | undefined, pages: ReaderEvidence): CheckResult {
   const times = plannedSlot(process, now);
@@ -66,14 +86,24 @@ export function operationalCheck(process: ProcessId, now: Date, enabledSince: Da
   const failedVehicles = (r:OperationReceipt) => r.items?.filter(i =>
     !['PUBLISHED','UNCHANGED','PENDING_SOURCE'].includes(i.status)).map(i => i.id) ?? [];
   const incident = journal?.openIncident;
+  const deliveryIssues:string[]=[];
+  const parity = pages.es && pages.en ? keys.every(k => {
+    const es=pages.es![k], en=pages.en![k];
+    return es.date === en.date && es.hash === en.hash && JSON.stringify(es.values) === JSON.stringify(en.values);
+  }) : null;
+  if (parity===null) deliveryIssues.push('PUBLIC_READ_UNAVAILABLE');
+  else if (!parity) deliveryIssues.push('LOCALE_MISMATCH');
   const checks: NonNullable<CheckResult['checks']> = {
+    deliveryIssues,
+    ...(process==='capital-flows' && receipt?.items ? {vehicles:receipt.items.map(({id,status,error,effectiveDate}) =>
+      ({id,status,error,effectiveDate}))} : {}),
     openIncident:incident ? {runId:incident.runId,scheduledDate:incident.scheduledDate,status:incident.status,
       cause:incident.error,affected:failedVehicles(incident)} : null,
     executionClaim: !!primary, initialRunId:primary?.runId ?? null, retryOf:receipt?.retryOf ?? null,
     retryStartedAt:receipt?.retryOf ? receipt.startedAt : null, manualReceipts:recorded.length-attempts.length, runId: receipt?.runId ?? null, startedAt: receipt?.startedAt ?? null,
     finishedAt: receipt?.finishedAt ?? null, producerStatus:receipt?.status ?? null, stages:receipt?.stages ?? null,
     lateStartSeconds:primary ? Math.max(0, Math.floor((Date.parse(primary.startedAt) - firstPossibleStart(slot) - invocationWindow) / 1000)) : null,
-    nativeSchedulerIdentityVerified:false, visibleParity:null, visibleEdition:null, scheduledDate: new Date(slot).toISOString().slice(0,10), attempts:attempts.length,
+    nativeSchedulerIdentityVerified:false, visibleParity:parity, visibleEdition:null, scheduledDate: new Date(slot).toISOString().slice(0,10), attempts:attempts.length,
   };
   const expected = target(process, slot);
   const result = (status:OperationStatus, cause:string|null, impact:string, intervention=false, affected?:string[]): CheckResult => {
@@ -96,10 +126,6 @@ export function operationalCheck(process: ProcessId, now: Date, enabledSince: Da
   if (!receipt.finishedAt) return result('VERIFICATION_FAILED','INVALID_RECEIPT','Terminal receipt has no completion time.',true);
   const mismatches: string[] = [], missing: string[] = [], stale: string[] = [];
   if (pages.es && pages.en) {
-    checks.visibleParity = keys.every(k => {
-      const es=pages.es![k], en=pages.en![k];
-      return es.date === en.date && es.hash === en.hash && JSON.stringify(es.values) === JSON.stringify(en.values);
-    });
     for (const k of keys) {
       const pub = pages.es[k];
       const fact = process === 'capital-flows' ? receipt.items?.find(i => i.id === k) : receipt;
@@ -120,6 +146,9 @@ export function operationalCheck(process: ProcessId, now: Date, enabledSince: Da
       }
     }
     checks.visibleEdition = mismatches.length ? false : missing.length ? null : true;
+    if (mismatches.length) deliveryIssues.push('PUBLIC_EDITION_MISMATCH');
+    if (missing.length) deliveryIssues.push('PUBLIC_EDITION_UNPROVEN');
+    if (stale.length) deliveryIssues.push('STALE');
   }
   if (!['PUBLISHED','UNCHANGED','PENDING_SOURCE'].includes(receipt.status)) {
     return result(receipt.status,receipt.error ?? 'PRODUCER_REPORTED_INCIDENT','See the last visible date and producer stages.',

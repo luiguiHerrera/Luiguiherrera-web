@@ -310,6 +310,7 @@ function TermStructureTable({
 export function VixTermStructureModule({ data }: VixTermStructureModuleProps) {
   const locale: Locale = usePathname().startsWith("/en") ? "en" : "es";
   const t = (value: string | null | undefined) => dashboardText(locale,value ?? "");
+  const current = data.sourceStatus === "automated" && !data.refreshStatus && data.settlementDate && data.publicationHash;
   const statusLabel = locale === "en" ? sourceStatusLabelsEn[data.sourceStatus] : sourceStatusLabels[data.sourceStatus];
   const [activePointLabel, setActivePointLabel] = useState<VixTermStructurePoint["label"] | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
@@ -328,7 +329,7 @@ export function VixTermStructureModule({ data }: VixTermStructureModuleProps) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className={dashboardModuleEyebrowClassName}>{locale === "en" ? "VIX term structure" : "Estructura temporal VIX"}</p>
         <span className="inline-flex items-center gap-2 text-[11px] font-normal text-muted/80" data-vix-status>
-          <span className="h-1 w-1 rounded-full bg-[#6f8f7b]/70" aria-hidden="true" />
+          <span className={`h-1 w-1 rounded-full ${current ? "bg-[#6f8f7b]/70" : "bg-brass"}`} aria-hidden="true" />
           {data.refreshStatus === "retained" ? (locale === "en" ? "Retained snapshot" : "Corte conservado") : statusLabel}
         </span>
       </div>

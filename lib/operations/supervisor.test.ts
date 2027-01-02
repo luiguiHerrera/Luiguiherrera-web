@@ -180,3 +180,57 @@ test('BTC waiting before second sync, missing after deadline, and unresolved inc
   const scanMinute=Number(match[2])*60+Number(match[1]);
   assert.ok(scanMinute>18*60+20 && scanMinute<23*60,'single daily check after recovery window and before the next night slot');
 });
+
+test('one retained receipt can coexist with stale data, a different edition and locale drift', () => {
+  const held={...good,status:'RETAINED' as const,error:'TRANSPORT' as const};
+  const old={...data,mcclellan:{...data.mcclellan,date:'2026-11-25'}};
+  const row=evaluate(held,now,{es:old,en:data});
+  assert.deepEqual([row.status,row.cause],['RETAINED','TRANSPORT']);
+  assert.deepEqual(row.checks?.deliveryIssues,['LOCALE_MISMATCH','PUBLIC_EDITION_MISMATCH','STALE']);
+  assert.deepEqual(operationalCheck(good.process,now,since,journal(held),{es:null,en:data}).checks?.deliveryIssues,
+    ['PUBLIC_READ_UNAVAILABLE']);
+  assert.deepEqual(evaluate(good).checks?.deliveryIssues,[]);
+});
+
+test('a partial check keeps independent vehicle causes and dates without private source fields', () => {
+  const item={previousDate:null,dataHash:sha,sourceRevision:'not-for-display',stages:blankStages(),status:'RETAINED' as const};
+  const row=evaluate({...good,process:'capital-flows',status:'PARTIAL',error:'STALE',scheduledDate:'2026-12-03',
+    startedAt:'2026-12-03T07:25:00.000Z',finishedAt:'2026-12-03T07:26:00.000Z',
+    items:[{...item,id:'ewj',effectiveDate:'2026-11-25',error:'TRANSPORT'},
+      {...item,id:'eth',effectiveDate:'2026-12-01',error:'PARTIAL_SOURCE'}]});
+  assert.deepEqual(row.checks?.vehicles,[
+    {id:'ewj',status:'RETAINED',effectiveDate:'2026-11-25',error:'TRANSPORT'},
+    {id:'eth',status:'RETAINED',effectiveDate:'2026-12-01',error:'PARTIAL_SOURCE'}]);
+  assert.deepEqual(row.affected,['ewj','eth']);
+});
+
+test('spot is observed through both existing pages without treating the market close as a FRED deadline', async () => {
+  const {inspectVixSpot}=await import('./supervisor.ts');
+  const at=new Date('2027-01-01T18:49:00Z');
+  const sector=JSON.parse(readFileSync(new URL('../dashboard/sector-risk-published.json',import.meta.url),'utf8'));
+  const risk=metricsFromRiskHistory(JSON.parse(readFileSync(new URL('../dashboard/risk-history-seed.json',import.meta.url),'utf8')));
+  const read=async (locale:'es'|'en')=>{
+    const tag=visibilityMarker(locale,commit,null,null,[],risk,sector.quantRisk,null,
+      {latestVix:16.82,lastObservationDate:'2026-12-30',dataStatus:'automated'});
+    const html='<div data-operations-observations="'+tag+'">';
+    assert.equal(readVisibilityMarker(html,locale,commit).vixSpot,undefined);
+    return readPublicDashboard(locale,commit,async()=>new Response(html,{headers:{'content-type':'text/html'}}));
+  };
+  const [es,en]=await Promise.all([read('es'),read('en')]);
+  assert.deepEqual(es.vixSpot,{date:'2026-12-30',level:16.82,status:'automated'});
+  assert.deepEqual(inspectVixSpot(at,{es,en}),{es:'2026-12-30',en:'2026-12-30',parity:true,
+    marketClose:'2026-12-31',gap:1,status:'BEHIND_CLOSE'});
+  const current={...es,vixSpot:{...es.vixSpot!,date:'2026-12-31'}};
+  assert.equal(inspectVixSpot(at,{es:current,en:current}).status,'ALIGNED');
+  for (const [spot,status] of [[{status:'delayed'},'DELAYED'],[{level:null},'UNAVAILABLE'],
+    [{date:'2027-01-01'},'UNVERIFIED']] as const) {
+    const page={...current,vixSpot:{...current.vixSpot,...spot}};
+    assert.equal(inspectVixSpot(at,{es:page,en:page}).status,status);
+    assert.equal(inspectVixSpot(at,{es:current,en:page}).status,'LOCALE_MISMATCH');
+  }
+  assert.equal(inspectVixSpot(at,{es,en:{...en,vixSpot:{...en.vixSpot!,level:19}}}).status,'LOCALE_MISMATCH');
+  assert.equal(inspectVixSpot(at,{es:null,en}).status,'UNVERIFIED');
+  assert.equal(inspectVixSpot(at,pages).status,'UNVERIFIED');
+  const withSpot={...data,vixSpot:es.vixSpot};
+  assert.deepEqual(evaluate(good,now,{es:withSpot,en:data}),evaluate(good));
+});

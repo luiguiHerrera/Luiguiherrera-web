@@ -17,6 +17,14 @@ type QuantRiskPanelProps = {
   locale?: "es" | "en";
 };
 
+// The server adapter also imports Node APIs. Keep only the validated observation label here.
+function basketDate(label: string) {
+  const dates = label.match(/\b\d{4}-\d{2}-\d{2}\b/g);
+  if (dates?.length !== 1) return null;
+  const instant = Date.parse(dates[0] + "T00:00:00Z");
+  return Number.isFinite(instant) && new Date(instant).toISOString().slice(0, 10) === dates[0] ? dates[0] : null;
+}
+
 function primaryMetricCellClass(index: number) {
   return [
     "min-w-0 px-3 py-3 sm:px-4",
@@ -29,6 +37,7 @@ export function QuantRiskPanel({ data, locale = "es" }: QuantRiskPanelProps) {
   const contextId = useId();
   const presentation = buildQuantRiskPresentation(data, locale);
   const { copy } = presentation;
+  const sectorDate = basketDate(data.lastUpdated);
 
   return (
     <section
@@ -45,6 +54,9 @@ export function QuantRiskPanel({ data, locale = "es" }: QuantRiskPanelProps) {
         <div className="max-w-3xl">
           <DashboardModuleHeading headingLevel="h3">{copy.title}</DashboardModuleHeading>
           <p className="mt-3 text-sm leading-6 text-muted md:text-base">{copy.description}</p>
+          {sectorDate && <p className="mt-2 text-xs text-muted" data-quant-sector-date>
+            {locale === "en" ? "Sector basket" : "Cesta sectorial"} · {copy.dataThrough} <time dateTime={sectorDate}>{sectorDate}</time>
+          </p>}
         </div>
 
       </div>

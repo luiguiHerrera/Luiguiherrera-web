@@ -109,6 +109,9 @@ export default function PriceParticipationCard({ input, locale = "es", asOf }: {
   const month = useMemo(() => input ? buildPriceParticipationMonthSummary(input, asOf) : null, [input, asOf]);
   const reading = useMemo(() => participationReading(month, input), [month, input]);
   const monthCaption = monthLabel(month?.month, locale);
+  const readingText = month?.reason === "no-current-month-observations" && view?.refreshStatus !== "unavailable"
+    ? (locale === "en" ? "No common close for this month yet." : "Aún no hay un cierre común para este mes.")
+    : PARTICIPATION_READINGS[reading.id][locale === "en" ? 1 : 0];
   const sectorMonthAvailable = month?.status !== "unavailable" && (month?.participation.covered ?? 0) > 0;
   const rows = view?.rows ?? [];
   const priceSeries = [
@@ -123,7 +126,7 @@ export default function PriceParticipationCard({ input, locale = "es", asOf }: {
   const incomplete = view?.warnings.some(code => code === "insufficient-history" || code === "missing-spy-endpoint" || code === "missing-rsp-endpoint");
   return <section className={styles.card} aria-labelledby={`${id}-title`} data-price-participation>
     <div className={overviewStyles.overview} data-dashboard-overview="price-participation">
-      <div className={overviewStyles.heading}><h2 id={`${id}-title`}>{copy.title}</h2><p>{copy.subtitle}<span className={styles.jointReading} data-participation-reading={reading.id}>{PARTICIPATION_READINGS[reading.id][locale === "en" ? 1 : 0]}</span><span className={styles.captionDate}>{copy.cutoff}: <time dateTime={view?.cutoffDate ?? undefined}>{date(view?.cutoffDate, locale)}</time></span></p></div>
+      <div className={overviewStyles.heading}><h2 id={`${id}-title`}>{copy.title}</h2><p>{copy.subtitle}<span className={styles.jointReading} data-participation-reading={reading.id}>{readingText}</span><span className={styles.captionDate}>{copy.cutoff}: <time dateTime={view?.cutoffDate ?? undefined}>{date(view?.cutoffDate, locale)}</time></span></p></div>
       <dl className={overviewStyles.grid} data-columns="5" data-price-month={month?.month}>
         <div className={overviewStyles.item} data-overview-item="spy"><dt className={styles.metricLabel}>{copy.spy}<Help label={copy.spy} text={help.spy} locale={locale} /></dt><dd className={`${overviewStyles.value} ${styles.metricValue}`}>{number(view?.spy.close, locale)}<small>{copy.usd}</small></dd><dd className={overviewStyles.detail}>{copy.return}: <strong className={styles.metricReturn} data-price-tone={month?.spyReturnPct != null && month.spyReturnPct < 0 ? "negative" : undefined}>{number(month?.spyReturnPct, locale, 2, true)}{month?.spyReturnPct == null ? "" : "%"}</strong></dd><dd className={overviewStyles.date}>{monthCaption}</dd></div>
         <div className={overviewStyles.item} data-overview-item="rsp-spy"><dt className={styles.metricLabel}>{copy.relative}<Help label={copy.relative} text={help.relative} locale={locale} /></dt><dd className={overviewStyles.value} data-price-tone={month?.relativePp != null && month.relativePp < 0 ? "negative" : undefined}>{number(month?.relativePp, locale, 2, true)}</dd><dd className={overviewStyles.detail}>{copy.pp}</dd><dd className={overviewStyles.date}>{monthCaption}</dd></div>
@@ -137,7 +140,8 @@ export default function PriceParticipationCard({ input, locale = "es", asOf }: {
     {view && (view.refreshStatus === "delayed" || view.refreshStatus === "pending" || view.refreshStatus === "unassessed") &&
       <p className={styles.notice} role="status">{copy[view.refreshStatus]} · {date(view.priceAvailableThrough, locale)}.</p>}
     {lagged ? <p className={styles.notice}>{copy.lag} <span>{copy.priceThrough}: {date(view?.priceAvailableThrough, locale)} · {copy.breadthThrough}: {date(view?.breadthAvailableThrough, locale)}.</span></p> : null}
-    {view?.breadth?.stale && !lagged ? <p className={styles.notice}>{copy.breadthPending}</p> : null}
+    {view?.breadth?.retained ? <p className={styles.notice} role="status">McClellan · {locale === "en" ? "Retained snapshot" : "Corte conservado"} · {date(view.breadth.sourceCutoffDate, locale)}</p>
+      : view?.breadth?.stale && !lagged ? <p className={styles.notice}>{copy.breadthPending}</p> : null}
     <details data-detail-disclosure data-dashboard-section="price-participation">
       <summary><span className={styles.openLabel}>{copy.open}</span><span className={styles.closeLabel}>{copy.close}</span><span data-dashboard-section-indicator aria-hidden="true" /></summary>
       <div className={styles.detail} id={`${id}-detail`} data-dashboard-section-body>

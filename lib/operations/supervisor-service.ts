@@ -3,7 +3,7 @@ import { inspectPublicationCoverage } from '../statistical-levels/publication-co
 import { lastDueProducerDay } from '../statistical-levels/operational-freshness.ts';
 import { matchesBearer, readHostedJournal } from './hosted.ts';
 import { operationProcesses } from './receipts.ts';
-import { operationalCheck, type CheckResult } from './supervisor.ts';
+import { inspectVixSpot, operationalCheck, type CheckResult } from './supervisor.ts';
 import { readPublicDashboard } from './supervisor-visible.ts';
 
 const headers = {'Cache-Control':'private, no-store', 'X-Robots-Tag':'noindex'};
@@ -59,7 +59,8 @@ export async function inspectOperations(request: Request, dependencies = {
     catch { return {process:id,status:'VERIFICATION_FAILED',cause:'SUPERVISOR_CHECK_FAILED',expected:null,
       visible:null,impact:'The operational verifier could not complete its check.',intervention:true}; }
   });
-  const result = {version:1,checkedAt:now.toISOString(),commit,enabledSince:start,processes:[...processes,independent]};
+  const result = {version:1,checkedAt:now.toISOString(),commit,enabledSince:start,processes:[...processes,independent],
+    vixSpot:inspectVixSpot(now,{es,en})};
   // 200 identifies an available report. The consumers evaluate each process separately.
   return Response.json(result,{status:200,headers});
 }
